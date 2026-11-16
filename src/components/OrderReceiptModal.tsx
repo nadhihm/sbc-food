@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useCart } from '@/context/CartContext';
-import { CheckCircle2, Clock, Store, X, MapPin } from 'lucide-react';
+import { CheckCircle2, Clock, Store, X, MapPin, GraduationCap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface OrderReceiptModalProps {
@@ -45,7 +45,7 @@ export default function OrderReceiptModal({
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
             className="relative bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-100 z-10"
           >
-            <div className="bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 text-white p-6 text-center relative">
+            <div className="bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950 text-white p-6 text-center relative border-b border-blue-800/40">
               <motion.button
                 whileTap={{ scale: 0.9 }}
                 type="button"
@@ -56,19 +56,24 @@ export default function OrderReceiptModal({
                 <X className="w-4 h-4" />
               </motion.button>
 
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-[10px] font-bold text-blue-200 mb-3">
+                <GraduationCap className="w-3 h-3 text-blue-300" />
+                <span>SENTRA SBC BLU UIN RADEN FATAH</span>
+              </div>
+
               <motion.div
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', delay: 0.15 }}
-                className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center mx-auto mb-3 text-emerald-600 shadow-lg"
+                className="w-14 h-14 bg-emerald-500 rounded-2xl flex items-center justify-center mx-auto mb-3 text-white shadow-lg shadow-emerald-500/30"
               >
                 <CheckCircle2 className="w-8 h-8" />
               </motion.div>
 
-              <h3 className="text-lg font-extrabold text-white mb-0.5">
-                Pesanan Berhasil Dibuat!
+              <h3 className="text-lg font-black text-white mb-0.5">
+                Pesanan Berhasil Terbit!
               </h3>
-              <p className="text-xs text-emerald-100 font-mono tracking-wider font-bold">
+              <p className="text-xs text-blue-200 font-mono tracking-wider font-bold">
                 {activeOrder.id}
               </p>
             </div>
@@ -76,7 +81,7 @@ export default function OrderReceiptModal({
             <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="flex items-center justify-between text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div className="flex items-center gap-2 text-slate-800 font-bold">
-                  <MapPin className="w-4 h-4 text-orange-600" />
+                  <MapPin className="w-4 h-4 text-blue-700" />
                   <span>
                     {activeOrder.tableNumber === 'Takeaway'
                       ? 'Bungkus / Takeaway'
@@ -94,18 +99,18 @@ export default function OrderReceiptModal({
                 <span
                   className={`font-extrabold px-2.5 py-0.5 rounded-md text-[11px] ${
                     activeOrder.paymentMethod === 'qris'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100 text-amber-800'
+                      ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                      : 'bg-amber-100 text-amber-800 border border-amber-200'
                   }`}
                 >
                   {activeOrder.paymentMethod === 'qris'
-                    ? 'QRIS (LUNAS)'
+                    ? 'QRIS BLU (LUNAS)'
                     : 'KASIR SENTRAL (MENUNGGU BAYAR)'}
                 </span>
               </div>
 
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-950/70 block mb-2">
                   Nomor Antrean Dapur Tiap Stan
                 </span>
 
@@ -113,16 +118,16 @@ export default function OrderReceiptModal({
                   {activeOrder.tenantOrders.map((tOrder) => (
                     <div
                       key={tOrder.tenantId}
-                      className="border-2 border-dashed border-slate-300 rounded-2xl p-3.5 bg-slate-50/70"
+                      className="border-2 border-dashed border-blue-200/80 rounded-2xl p-3.5 bg-blue-50/30"
                     >
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2">
-                          <Store className="w-4 h-4 text-orange-600" />
+                          <Store className="w-4 h-4 text-blue-700" />
                           <span className="text-xs font-bold text-slate-900">
                             {tOrder.tenantName}
                           </span>
                         </div>
-                        <div className="bg-orange-600 text-white font-black text-sm px-3 py-1 rounded-xl shadow-xs tracking-wider">
+                        <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white font-black text-sm px-3.5 py-1 rounded-xl shadow-xs tracking-wider">
                           {tOrder.queueNumber}
                         </div>
                       </div>
@@ -141,7 +146,7 @@ export default function OrderReceiptModal({
                                 </span>
                               )}
                             </span>
-                            <span className="text-slate-500 font-bold">
+                            <span className="text-slate-600 font-bold">
                               {formatRupiah(item.price * item.quantity)}
                             </span>
                           </div>
@@ -154,13 +159,13 @@ export default function OrderReceiptModal({
 
               <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-700">Total Pembayaran</span>
-                <span className="text-base font-black text-slate-900">
+                <span className="text-base font-black text-blue-950">
                   {formatRupiah(activeOrder.totalAmount)}
                 </span>
               </div>
 
-              <div className="bg-blue-50 border border-blue-200/80 text-blue-900 p-3 rounded-2xl text-[11px] leading-relaxed">
-                💡 <strong>Info Pengambilan:</strong> Nomor antrean di atas berlaku di masing-masing stan. Mohon perhatikan display stan saat pesanan dipanggil.
+              <div className="bg-blue-50 border border-blue-200 text-blue-900 p-3 rounded-2xl text-[11px] leading-relaxed">
+                💡 <strong>Info Pengambilan:</strong> Nomor antrean di atas berlaku di stan masing-masing. Silakan sebutkan nomor antrean saat pesanan Anda dipanggil di stan.
               </div>
             </div>
 
@@ -169,7 +174,7 @@ export default function OrderReceiptModal({
                 whileTap={{ scale: 0.98 }}
                 type="button"
                 onClick={onClose}
-                className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
+                className="w-full py-3.5 bg-blue-950 hover:bg-blue-900 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
               >
                 Selesai / Pesan Lagi
               </motion.button>

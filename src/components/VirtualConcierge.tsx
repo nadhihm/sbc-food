@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Bot, X, Sparkles, Send, Plus, Check } from 'lucide-react';
+import { Bot, X, Sparkles, Send, Plus, Check, GraduationCap } from 'lucide-react';
 import { MENU_ITEMS } from '@/data/mockData';
 import { MenuItem } from '@/types';
 import { useCart } from '@/context/CartContext';
@@ -24,7 +24,7 @@ export default function VirtualConcierge() {
     {
       id: '1',
       sender: 'bot',
-      text: 'Halo! Saya Asisten Virtual SBC Food. Mau cari makanan pedas, menu hemat, atau minuman segar? Tanya saya di sini ya!',
+      text: 'Halo! Saya Asisten Virtual SBC Food UIN Raden Fatah. Mau cari makanan pedas, menu hemat mahasiswa, atau minuman segar? Tanya saya di sini ya!',
     },
   ];
 
@@ -34,7 +34,7 @@ export default function VirtualConcierge() {
     { label: '🔥 Menu Pedas', query: 'pedas' },
     { label: '🥟 Pempek Palembang', query: 'pempek' },
     { label: '🥤 Minuman Segar', query: 'minuman' },
-    { label: '💰 Budget < 15k', query: 'hemat' },
+    { label: '💰 Budget Mahasiswa < 15k', query: 'hemat' },
   ];
 
   const handleSend = (userText: string) => {
@@ -115,9 +115,9 @@ export default function VirtualConcierge() {
         whileTap={{ scale: 0.94 }}
         type="button"
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-full shadow-xl shadow-orange-600/35 cursor-pointer"
+        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-900 via-indigo-900 to-orange-600 text-white rounded-full shadow-xl shadow-blue-950/30 cursor-pointer border border-white/20"
       >
-        <Bot className="w-5 h-5 text-amber-200" />
+        <Bot className="w-5 h-5 text-amber-300" />
         <span className="text-xs font-bold hidden sm:inline">Tanya Menu SBC</span>
         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
       </motion.button>
@@ -132,9 +132,9 @@ export default function VirtualConcierge() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="bg-white sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col h-full sm:h-[520px] overflow-hidden"
             >
-              <div className="p-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between">
+              <div className="p-4 bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-950 text-white flex items-center justify-between border-b border-blue-800/40">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-orange-600 flex items-center justify-center text-white shadow-xs">
+                  <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-xs">
                     <Bot className="w-4 h-4" />
                   </div>
                   <div>
@@ -142,25 +142,28 @@ export default function VirtualConcierge() {
                       <span>Asisten Virtual SBC</span>
                       <Sparkles className="w-3 h-3 text-amber-400" />
                     </h4>
-                    <p className="text-[10px] text-slate-400">Rekomendasi Menu Pintar</p>
+                    <p className="text-[10px] text-blue-200 flex items-center gap-1">
+                      <GraduationCap className="w-3 h-3 text-blue-300" />
+                      <span>UIN Raden Fatah Palembang</span>
+                    </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/60 transition cursor-pointer"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/60 transition cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="p-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              <div className="p-2.5 bg-blue-50/50 border-b border-blue-100 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
                 {quickPrompts.map((p, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => handleSend(p.query)}
-                    className="text-[10px] font-bold bg-white border border-slate-200 hover:border-orange-500 text-slate-700 hover:text-orange-700 px-3 py-1 rounded-full whitespace-nowrap transition cursor-pointer shrink-0 shadow-2xs"
+                    className="text-[10px] font-bold bg-white border border-blue-200 hover:border-blue-600 text-blue-900 hover:text-blue-700 px-3 py-1 rounded-full whitespace-nowrap transition cursor-pointer shrink-0 shadow-2xs"
                   >
                     {p.label}
                   </button>
@@ -180,7 +183,7 @@ export default function VirtualConcierge() {
                     <div
                       className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs ${
                         msg.sender === 'user'
-                          ? 'bg-orange-600 text-white rounded-br-xs shadow-xs'
+                          ? 'bg-blue-900 text-white rounded-br-xs shadow-xs'
                           : 'bg-white border border-slate-200 text-slate-800 rounded-bl-xs shadow-xs'
                       }`}
                     >
@@ -195,13 +198,13 @@ export default function VirtualConcierge() {
                             className="bg-white border border-slate-200 rounded-2xl p-2.5 flex items-center justify-between gap-2 shadow-xs"
                           >
                             <div className="min-w-0 flex-1">
-                              <span className="text-[10px] text-orange-600 font-bold block">
+                              <span className="text-[10px] text-blue-700 font-bold block">
                                 {item.tenantName}
                               </span>
                               <h5 className="text-xs font-bold text-slate-900 truncate">
                                 {item.name}
                               </h5>
-                              <span className="text-[11px] font-bold text-slate-600">
+                              <span className="text-[11px] font-bold text-orange-600">
                                 {formatRupiah(item.price)}
                               </span>
                             </div>
@@ -239,13 +242,13 @@ export default function VirtualConcierge() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleSend(input);
                   }}
-                  className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-600"
                 />
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   type="button"
                   onClick={() => handleSend(input)}
-                  className="p-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs transition cursor-pointer"
+                  className="p-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl shadow-xs transition cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                 </motion.button>

@@ -29,11 +29,11 @@ export default function TenantFilter({
     <div className="px-4 py-3 space-y-3">
       <div>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          <span className="text-xs font-bold uppercase tracking-wider text-blue-950/70">
             Daftar Stan SBC Food
           </span>
-          <span className="text-xs text-orange-600 font-bold">
-            {TENANTS.length} Stan Tersedia
+          <span className="text-xs text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+            {TENANTS.length} Stan Kampus
           </span>
         </div>
 
@@ -44,7 +44,7 @@ export default function TenantFilter({
             onClick={() => setSelectedTenantId('all')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
               selectedTenantId === 'all'
-                ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                ? 'bg-blue-900 text-white border-blue-900 shadow-sm shadow-blue-900/30'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
@@ -94,7 +94,7 @@ export default function TenantFilter({
               onClick={() => setSelectedCategory(cat.id)}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 ${
                 isSelected
-                  ? 'bg-orange-100 text-orange-800 ring-1 ring-orange-400/40'
+                  ? 'bg-blue-900 text-white shadow-xs'
                   : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80'
               }`}
             >
