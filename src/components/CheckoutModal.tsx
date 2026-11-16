@@ -49,14 +49,15 @@ export default function CheckoutModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-5">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity"
             onClick={onClose}
           />
 
-          <div className="relative bg-white rounded-lg max-w-lg w-full shadow-2xl overflow-hidden border border-slate-300 z-10">
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+          <div className="relative bg-white rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-300 z-10 my-auto">
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
               <div>
                 <h3 className="text-base sm:text-lg font-extrabold text-blue-950">
                   Pembayaran Terpusat SBC
@@ -74,8 +75,9 @@ export default function CheckoutModal({
               </button>
             </div>
 
-            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-              <div className="bg-slate-50 rounded-lg p-4 border border-slate-300">
+            {/* Modal Body */}
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0 bg-white">
+              <div className="bg-slate-50 rounded-lg p-3.5 border border-slate-300">
                 <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
                   <span className="text-slate-600 font-medium">Pemesan</span>
                   <span className="font-extrabold text-slate-900">{customerName || 'Mahasiswa'}</span>
@@ -116,7 +118,7 @@ export default function CheckoutModal({
                 <div className="space-y-2.5">
                   <div
                     onClick={() => setPaymentMethod('qris')}
-                    className={`p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${
+                    className={`p-3.5 sm:p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${
                       paymentMethod === 'qris'
                         ? 'border-blue-900 bg-blue-50/70 shadow-xs'
                         : 'border-slate-300 hover:border-slate-400 bg-white'
@@ -148,7 +150,7 @@ export default function CheckoutModal({
 
                   <div
                     onClick={() => setPaymentMethod('tunai_kasir')}
-                    className={`p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${
+                    className={`p-3.5 sm:p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${
                       paymentMethod === 'tunai_kasir'
                         ? 'border-blue-900 bg-blue-50/70 shadow-xs'
                         : 'border-slate-300 hover:border-slate-400 bg-white'
@@ -181,29 +183,29 @@ export default function CheckoutModal({
               </div>
 
               {paymentMethod === 'qris' && (
-                <div className="bg-blue-950 text-white rounded-lg p-5 text-center shadow-xs border border-blue-800">
-                  <div className="inline-flex items-center gap-1.5 text-xs text-blue-300 font-bold mb-2.5">
+                <div className="bg-blue-950 text-white rounded-lg p-4 text-center shadow-xs border border-blue-800">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-blue-300 font-bold mb-2">
                     <ShieldCheck className="w-4 h-4" />
                     <span>NMID: ID10202611SBC01 (UIN RADEN FATAH)</span>
                   </div>
 
-                  <div className="w-40 h-40 mx-auto bg-white rounded-lg p-3 flex flex-col items-center justify-center shadow-md">
+                  <div className="w-36 h-36 mx-auto bg-white rounded-lg p-2.5 flex flex-col items-center justify-center shadow-md">
                     <div className="w-full h-full border border-slate-300 rounded flex flex-col items-center justify-center text-slate-900">
-                      <QrCode className="w-24 h-24 text-slate-900" />
-                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-500 mt-1">
+                      <QrCode className="w-20 h-20 text-slate-900" />
+                      <span className="text-[8px] font-black uppercase tracking-widest text-slate-500 mt-1">
                         QRIS RESMI SBC
                       </span>
                     </div>
                   </div>
 
-                  <p className="text-xs text-blue-200 mt-3 leading-relaxed">
+                  <p className="text-xs text-blue-200 mt-2.5 leading-relaxed">
                     Klik konfirmasi di bawah untuk memproses dan menerbitkan nomor antrean tiap stan.
                   </p>
                 </div>
               )}
 
               {paymentMethod === 'tunai_kasir' && (
-                <div className="bg-blue-50 border border-blue-200 text-blue-950 rounded-lg p-4 text-xs sm:text-sm leading-relaxed">
+                <div className="bg-blue-50 border border-blue-200 text-blue-950 rounded-lg p-3.5 text-xs sm:text-sm leading-relaxed">
                   <p className="font-bold mb-1">Petunjuk Pembayaran Tunai:</p>
                   <p className="text-xs text-blue-900">
                     Setelah konfirmasi, silakan sebutkan kode pesanan Anda ke Kasir Sentral BLU di loket sentral agar pesanan segera dimasak di dapur masing-masing stan.
@@ -212,12 +214,13 @@ export default function CheckoutModal({
               )}
             </div>
 
-            <div className="p-5 border-t border-slate-200 bg-white">
+            {/* Modal Footer */}
+            <div className="p-3.5 sm:p-4 border-t border-slate-200 bg-slate-50 shrink-0">
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleConfirmOrder}
-                className="w-full py-4 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-sm rounded-lg shadow-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full py-3.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs sm:text-sm rounded-lg shadow-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <>
@@ -226,7 +229,7 @@ export default function CheckoutModal({
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-5 h-5" />
+                    <CheckCircle2 className="w-4 h-4" />
                     <span>Konfirmasi & Buat Pesanan ({formatRupiah(totalPrice)})</span>
                   </>
                 )}

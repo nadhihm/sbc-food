@@ -146,30 +146,22 @@ export default function Header({
       {/* Table Selection Modal (Initial & Interactive) */}
       <AnimatePresence>
         {showTableModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-xs"
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+            <div
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
               onClick={() => {
                 if (tableNumber) setShowTableModal(false);
               }}
             />
 
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 15 }}
-              className="relative bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-slate-300 z-10"
-            >
-              <div className="flex items-start justify-between mb-2">
+            <div className="relative bg-white rounded-lg max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-300 z-10 my-auto overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-start justify-between shrink-0">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-800 text-xs font-bold mb-1.5 border border-blue-200">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-800 text-xs font-bold mb-1 border border-blue-200">
                     <GraduationCap className="w-3.5 h-3.5 text-blue-700" />
                     <span>Sentra SBC UIN Raden Fatah</span>
                   </div>
-                  <h3 className="text-lg font-extrabold text-blue-950">
+                  <h3 className="text-base sm:text-lg font-black text-blue-950">
                     Selamat Datang! Mau Duduk di Mana?
                   </h3>
                 </div>
@@ -177,82 +169,84 @@ export default function Header({
                   <button
                     type="button"
                     onClick={() => setShowTableModal(false)}
-                    className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 )}
               </div>
 
-              <p className="text-xs text-slate-600 mb-5">
-                Silakan pilih opsi makan di tempat dengan nomor meja Anda, atau pilih bungkus (Takeaway).
-              </p>
+              <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-4 bg-white">
+                <p className="text-xs text-slate-600">
+                  Silakan pilih opsi makan di tempat dengan nomor meja Anda, atau pilih bungkus (Takeaway).
+                </p>
 
-              {/* Dine-in vs Takeaway Toggle */}
-              <div className="flex gap-2.5 mb-5">
-                <button
-                  type="button"
-                  onClick={() => setOrderType('dine-in')}
-                  className={`flex-1 py-3 px-3 rounded-lg text-xs sm:text-sm font-bold border transition cursor-pointer flex items-center justify-center gap-2 ${
-                    orderType === 'dine-in'
-                      ? 'bg-blue-900 border-blue-900 text-white shadow-xs'
-                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <MapPin className="w-4 h-4" />
-                  <span>Makan di Tempat</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOrderType('takeaway')}
-                  className={`flex-1 py-3 px-3 rounded-lg text-xs sm:text-sm font-bold border transition cursor-pointer flex items-center justify-center gap-2 ${
-                    orderType === 'takeaway'
-                      ? 'bg-blue-900 border-blue-900 text-white shadow-xs'
-                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Bungkus (Takeaway)</span>
-                </button>
+                {/* Dine-in vs Takeaway Toggle */}
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setOrderType('dine-in')}
+                    className={`flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold border transition cursor-pointer flex items-center justify-center gap-2 ${
+                      orderType === 'dine-in'
+                        ? 'bg-blue-900 border-blue-900 text-white shadow-xs'
+                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <MapPin className="w-4 h-4" />
+                    <span>Makan di Tempat</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrderType('takeaway')}
+                    className={`flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold border transition cursor-pointer flex items-center justify-center gap-2 ${
+                      orderType === 'takeaway'
+                        ? 'bg-blue-900 border-blue-900 text-white shadow-xs'
+                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>Bungkus (Takeaway)</span>
+                  </button>
+                </div>
+
+                {/* Table Numbers Grid (Only for Dine-in) */}
+                {orderType === 'dine-in' && (
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                        Pilih Nomor Meja SBC Food
+                      </label>
+                      <span className="text-xs font-semibold text-blue-900">
+                        Terpilih: <strong>Meja {tempTable}</strong>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-5 gap-2">
+                      {Array.from({ length: 15 }, (_, i) => {
+                        const num = (i + 1).toString().padStart(2, '0');
+                        const isSelected = tempTable === num;
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => setTempTable(num)}
+                            className={`py-2.5 text-sm font-black rounded-lg border transition cursor-pointer ${
+                              isSelected
+                                ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
+                                : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100 hover:border-slate-400'
+                            }`}
+                          >
+                            {num}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Table Numbers Grid (Only for Dine-in) */}
-              {orderType === 'dine-in' && (
-                <div className="mb-6">
-                  <div className="flex items-center justify-between mb-2.5">
-                    <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      Pilih Nomor Meja SBC Food
-                    </label>
-                    <span className="text-xs font-semibold text-blue-900">
-                      Meja Terpilih: <strong>Meja {tempTable}</strong>
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-5 gap-2">
-                    {Array.from({ length: 15 }, (_, i) => {
-                      const num = (i + 1).toString().padStart(2, '0');
-                      const isSelected = tempTable === num;
-                      return (
-                        <button
-                          key={num}
-                          type="button"
-                          onClick={() => setTempTable(num)}
-                          className={`py-3 text-sm font-black rounded-lg border transition cursor-pointer ${
-                            isSelected
-                              ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
-                              : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100 hover:border-slate-400'
-                          }`}
-                        >
-                          {num}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
               {/* Submit CTA */}
-              <div className="pt-2 border-t border-slate-200 flex justify-end gap-2">
+              <div className="p-3.5 sm:p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2 shrink-0">
                 {tableNumber && (
                   <button
                     type="button"
@@ -275,7 +269,7 @@ export default function Header({
                   </span>
                 </button>
               </div>
-            </motion.div>
+            </div>
           </div>
         )}
       </AnimatePresence>
