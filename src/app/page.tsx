@@ -1,69 +1,193 @@
-import Image from "next/image";
+'use client';
+
+import React, { useState, useMemo } from 'react';
+import Header from '@/components/Header';
+import Banner from '@/components/Banner';
+import TenantFilter from '@/components/TenantFilter';
+import MenuCard from '@/components/MenuCard';
+import CartDrawer from '@/components/CartDrawer';
+import CheckoutModal from '@/components/CheckoutModal';
+import OrderReceiptModal from '@/components/OrderReceiptModal';
+import OrdersHistoryModal from '@/components/OrdersHistoryModal';
+import VirtualConcierge from '@/components/VirtualConcierge';
+import { MENU_ITEMS, TENANTS } from '@/data/mockData';
+import { useCart } from '@/context/CartContext';
+import { ShoppingBag, ArrowRight, UtensilsCrossed } from 'lucide-react';
+import { Order } from '@/types';
 
 export default function Home() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedTenantId, setSelectedTenantId] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
+  const { totalItems, totalPrice, setActiveOrder } = useCart();
+
+  const filteredMenuItems = useMemo(() => {
+    return MENU_ITEMS.filter((item) => {
+      const matchTenant =
+        selectedTenantId === 'all' || item.tenantId === selectedTenantId;
+      const matchCategory =
+        selectedCategory === 'all' || item.category === selectedCategory;
+      const matchQuery =
+        !searchQuery.trim() ||
+        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.tenantName.toLowerCase().includes(searchQuery.toLowerCase());
+
+      return matchTenant && matchCategory && matchQuery;
+    });
+  }, [selectedTenantId, selectedCategory, searchQuery]);
+
+  const activeTenantName = useMemo(() => {
+    if (selectedTenantId === 'all') return 'Semua Menu SBC';
+    const t = TENANTS.find((item) => item.id === selectedTenantId);
+    return t ? t.name : 'Stan Kuliner';
+  }, [selectedTenantId]);
+
+  const handleSelectHistoricalOrder = (order: Order) => {
+    setActiveOrder(order);
+    setIsReceiptOpen(true);
+  };
+
+  const formatRupiah = (val: number) => {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      maximumFractionDigits: 0,
+    }).format(val);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-screen bg-slate-50 flex flex-col pb-24">
+      {/* Top App Header */}
+      <Header
+        onOpenCart={() => setIsCartOpen(true)}
+        onOpenHistory={() => setIsHistoryOpen(true)}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+      />
+
+      {/* Main Container */}
+      <main className="max-w-4xl mx-auto w-full flex-1">
+        {/* Banner */}
+        <Banner />
+
+        {/* Tenant and Category Filter Pills */}
+        <TenantFilter
+          selectedTenantId={selectedTenantId}
+          setSelectedTenantId={setSelectedTenantId}
+          selectedCategory={selectedCategory}
+          setSelectedCategory={setSelectedCategory}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+
+        {/* Section Heading */}
+        <div className="px-4 py-2 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 tracking-tight">
+              {activeTenantName}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Menampilkan {filteredMenuItems.length} pilihan menu tersedia
+            </p>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Menu Grid */}
+        <div className="px-4 py-2">
+          {filteredMenuItems.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center my-6 shadow-xs">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
+                <UtensilsCrossed className="w-7 h-7" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-800 mb-1">
+                Menu Tidak Ditemukan
+              </h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
+                Tidak ada menu yang cocok dengan kata kunci &quot;{searchQuery}&quot;. Coba cari nama makanan lain atau reset filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedTenantId('all');
+                  setSelectedCategory('all');
+                }}
+                className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl hover:bg-slate-800 transition cursor-pointer"
+              >
+                Tampilkan Semua Menu
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {filteredMenuItems.map((item) => (
+                <MenuCard key={item.id} item={item} />
+              ))}
+            </div>
+          )}
         </div>
       </main>
+
+      {/* Floating Bottom Cart Bar (Mobile) */}
+      {totalItems > 0 && (
+        <div className="fixed bottom-4 left-4 right-4 z-40 max-w-lg mx-auto">
+          <div
+            onClick={() => setIsCartOpen(true)}
+            className="bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between cursor-pointer hover:bg-slate-800 transition border border-slate-700/50"
+          >
+            <div className="flex items-center gap-3">
+              <div className="relative w-10 h-10 rounded-xl bg-orange-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
+                <ShoppingBag className="w-5 h-5" />
+                <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-orange-600 rounded-full flex items-center justify-center text-[10px] font-extrabold shadow">
+                  {totalItems}
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-400 block">Total Keranjang</span>
+                <span className="text-sm font-bold text-white">
+                  {formatRupiah(totalPrice)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-orange-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs">
+              <span>Buka Keranjang</span>
+              <ArrowRight className="w-4 h-4" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Virtual Concierge Floating Assistant */}
+      <VirtualConcierge />
+
+      {/* Modals & Drawers */}
+      <CartDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        onProceedCheckout={() => setIsCheckoutOpen(true)}
+      />
+
+      <CheckoutModal
+        isOpen={isCheckoutOpen}
+        onClose={() => setIsCheckoutOpen(false)}
+        onSuccess={() => setIsReceiptOpen(true)}
+      />
+
+      <OrderReceiptModal
+        isOpen={isReceiptOpen}
+        onClose={() => setIsReceiptOpen(false)}
+      />
+
+      <OrdersHistoryModal
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        onSelectOrder={handleSelectHistoricalOrder}
+      />
     </div>
   );
 }

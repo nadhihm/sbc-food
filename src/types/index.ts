@@ -1,0 +1,61 @@
+export interface Tenant {
+  id: string;
+  name: string;
+  category: string;
+  location: string;
+  rating: number;
+  isOpen: boolean;
+  avatar: string;
+}
+
+export interface MenuItem {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  name: string;
+  description: string;
+  price: number;
+  category: 'makanan' | 'minuman' | 'snack';
+  imageUrl: string;
+  isPopular?: boolean;
+  isAvailable: boolean;
+  spicyLevel?: number;
+}
+
+export interface CartItem {
+  menuItem: MenuItem;
+  quantity: number;
+  notes?: string;
+}
+
+export interface OrderItem {
+  menuId: string;
+  menuName: string;
+  tenantId: string;
+  tenantName: string;
+  price: number;
+  quantity: number;
+  notes?: string;
+}
+
+export interface TenantSubOrder {
+  tenantId: string;
+  tenantName: string;
+  queueNumber: string;
+  status: 'antri' | 'dimasak' | 'siap' | 'selesai';
+  items: OrderItem[];
+  subtotal: number;
+}
+
+export interface Order {
+  id: string;
+  customerName: string;
+  tableNumber: string;
+  orderType: 'dine-in' | 'takeaway';
+  paymentMethod: 'qris' | 'tunai_kasir';
+  paymentStatus: 'menunggu_pembayaran' | 'lunas';
+  overallStatus: 'diproses' | 'siap_ambil' | 'selesai';
+  createdAt: string;
+  totalAmount: number;
+  tenantOrders: TenantSubOrder[];
+}
