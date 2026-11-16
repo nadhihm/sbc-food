@@ -14,6 +14,7 @@ import { MENU_ITEMS, TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { ShoppingBag, ArrowRight, UtensilsCrossed } from 'lucide-react';
 import { Order } from '@/types';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -63,8 +64,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col pb-24">
-      {/* Top App Header */}
+    <div className="min-h-screen bg-slate-50 flex flex-col pb-28">
       <Header
         onOpenCart={() => setIsCartOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
@@ -72,12 +72,9 @@ export default function Home() {
         setSearchQuery={setSearchQuery}
       />
 
-      {/* Main Container */}
       <main className="max-w-4xl mx-auto w-full flex-1">
-        {/* Banner */}
         <Banner />
 
-        {/* Tenant and Category Filter Pills */}
         <TenantFilter
           selectedTenantId={selectedTenantId}
           setSelectedTenantId={setSelectedTenantId}
@@ -85,22 +82,24 @@ export default function Home() {
           setSelectedCategory={setSelectedCategory}
         />
 
-        {/* Section Heading */}
         <div className="px-4 py-2 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900 tracking-tight">
+            <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
               {activeTenantName}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 font-medium">
               Menampilkan {filteredMenuItems.length} pilihan menu tersedia
             </p>
           </div>
         </div>
 
-        {/* Menu Grid */}
         <div className="px-4 py-2">
           {filteredMenuItems.length === 0 ? (
-            <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center my-6 shadow-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="bg-white rounded-3xl border border-slate-200 p-8 text-center my-6 shadow-xs"
+            >
               <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
                 <UtensilsCrossed className="w-7 h-7" />
               </div>
@@ -108,7 +107,7 @@ export default function Home() {
                 Menu Tidak Ditemukan
               </h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
-                Tidak ada menu yang cocok dengan kata kunci &quot;{searchQuery}&quot;. Coba cari nama makanan lain atau reset filter.
+                Tidak ada menu yang cocok dengan &quot;{searchQuery}&quot;. Coba cari nama makanan lain.
               </p>
               <button
                 type="button"
@@ -117,11 +116,11 @@ export default function Home() {
                   setSelectedTenantId('all');
                   setSelectedCategory('all');
                 }}
-                className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl hover:bg-slate-800 transition cursor-pointer"
+                className="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition cursor-pointer"
               >
                 Tampilkan Semua Menu
               </button>
-            </div>
+            </motion.div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {filteredMenuItems.map((item) => (
@@ -132,40 +131,47 @@ export default function Home() {
         </div>
       </main>
 
-      {/* Floating Bottom Cart Bar (Mobile) */}
-      {totalItems > 0 && (
-        <div className="fixed bottom-4 left-4 right-4 z-40 max-w-lg mx-auto">
-          <div
-            onClick={() => setIsCartOpen(true)}
-            className="bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between cursor-pointer hover:bg-slate-800 transition border border-slate-700/50"
+      <AnimatePresence>
+        {totalItems > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 30, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 30, scale: 0.95 }}
+            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+            className="fixed bottom-4 left-4 right-4 z-40 max-w-lg mx-auto"
           >
-            <div className="flex items-center gap-3">
-              <div className="relative w-10 h-10 rounded-xl bg-orange-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
-                <ShoppingBag className="w-5 h-5" />
-                <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-orange-600 rounded-full flex items-center justify-center text-[10px] font-extrabold shadow">
-                  {totalItems}
-                </span>
+            <div
+              onClick={() => setIsCartOpen(true)}
+              className="bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between cursor-pointer hover:bg-slate-800 transition border border-slate-700/50"
+            >
+              <div className="flex items-center gap-3">
+                <div className="relative w-10 h-10 rounded-xl bg-orange-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
+                  <ShoppingBag className="w-5 h-5" />
+                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-orange-600 rounded-full flex items-center justify-center text-[10px] font-extrabold shadow">
+                    {totalItems}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 font-medium block">
+                    Total Keranjang
+                  </span>
+                  <span className="text-sm font-extrabold text-white">
+                    {formatRupiah(totalPrice)}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-[11px] text-slate-400 block">Total Keranjang</span>
-                <span className="text-sm font-bold text-white">
-                  {formatRupiah(totalPrice)}
-                </span>
+
+              <div className="flex items-center gap-1.5 bg-orange-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs">
+                <span>Buka Keranjang</span>
+                <ArrowRight className="w-4 h-4" />
               </div>
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-            <div className="flex items-center gap-1.5 bg-orange-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs">
-              <span>Buka Keranjang</span>
-              <ArrowRight className="w-4 h-4" />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Virtual Concierge Floating Assistant */}
       <VirtualConcierge />
 
-      {/* Modals & Drawers */}
       <CartDrawer
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}

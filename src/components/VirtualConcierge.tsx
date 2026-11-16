@@ -5,6 +5,7 @@ import { Bot, X, Sparkles, Send, Plus, Check } from 'lucide-react';
 import { MENU_ITEMS } from '@/data/mockData';
 import { MenuItem } from '@/types';
 import { useCart } from '@/context/CartContext';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface ChatMessage {
   id: string;
@@ -23,17 +24,17 @@ export default function VirtualConcierge() {
     {
       id: '1',
       sender: 'bot',
-      text: 'Halo! Saya Asisten Virtual SBC Food. Mau makan apa hari ini? Kamu bisa ketik atau pilih rekomendasi cepat di bawah ini ya!',
+      text: 'Halo! Saya Asisten Virtual SBC Food. Mau cari makanan pedas, menu hemat, atau minuman segar? Tanya saya di sini ya!',
     },
   ];
 
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
 
   const quickPrompts = [
-    { label: '🔥 Menu Pedas Mantap', query: 'pedas' },
-    { label: '🥟 Pempek Khas Palembang', query: 'pempek' },
+    { label: '🔥 Menu Pedas', query: 'pedas' },
+    { label: '🥟 Pempek Palembang', query: 'pempek' },
     { label: '🥤 Minuman Segar', query: 'minuman' },
-    { label: '💰 Budget < 15 Ribu', query: 'hemat' },
+    { label: '💰 Budget < 15k', query: 'hemat' },
   ];
 
   const handleSend = (userText: string) => {
@@ -48,7 +49,6 @@ export default function VirtualConcierge() {
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
 
-    // Rule-based smart matching
     setTimeout(() => {
       const q = userText.toLowerCase();
       let matched: MenuItem[] = [];
@@ -56,16 +56,16 @@ export default function VirtualConcierge() {
 
       if (q.includes('pedas') || q.includes('geprek') || q.includes('sambal')) {
         matched = MENU_ITEMS.filter((m) => (m.spicyLevel && m.spicyLevel > 0) || m.name.toLowerCase().includes('geprek'));
-        botReply = 'Ini rekomendasi menu pedas mantap di SBC Food yang paling favorit:';
+        botReply = 'Rekomendasi menu pedas mantap di SBC Food yang paling favorit:';
       } else if (q.includes('pempek') || q.includes('cuko') || q.includes('palembang') || q.includes('kapal')) {
         matched = MENU_ITEMS.filter((m) => m.tenantId === 't-pempek');
-        botReply = 'Untuk cita rasa asli Palembang dari Stan Pempek Cek Ayu, ini pilihannya:';
+        botReply = 'Cita rasa khas Palembang dari Stan Pempek Cek Ayu:';
       } else if (q.includes('minum') || q.includes('haus') || q.includes('jus') || q.includes('segar') || q.includes('kopi')) {
         matched = MENU_ITEMS.filter((m) => m.category === 'minuman');
-        botReply = 'Pelepas dahaga dari Stan Jus Segar dan Kopi SBC:';
+        botReply = 'Pelepas dahaga segar dari Stan Jus Buah & Kopi SBC:';
       } else if (q.includes('hemat') || q.includes('murah') || q.includes('15') || q.includes('budget')) {
         matched = MENU_ITEMS.filter((m) => m.price <= 14000);
-        botReply = 'Menu ramah kantong mahasiswa (di bawah Rp 15.000):';
+        botReply = 'Menu ramah kantong mahasiswa di bawah Rp 15.000:';
       } else {
         matched = MENU_ITEMS.filter(
           (m) =>
@@ -77,7 +77,7 @@ export default function VirtualConcierge() {
           botReply = `Berikut menu yang cocok dengan "${userText}":`;
         } else {
           matched = MENU_ITEMS.filter((m) => m.isPopular);
-          botReply = `Maaf, belum menemukan menu yang persis "${userText}". Tapi ini rekomendasi terlaris hari ini di SBC Food:`;
+          botReply = `Belum menemukan menu persis "${userText}". Tapi ini menu terlaris hari ini di SBC Food:`;
         }
       }
 
@@ -89,7 +89,7 @@ export default function VirtualConcierge() {
       };
 
       setMessages((prev) => [...prev, botMsg]);
-    }, 400);
+    }, 350);
   };
 
   const handleAddFromBot = (item: MenuItem) => {
@@ -110,141 +110,150 @@ export default function VirtualConcierge() {
 
   return (
     <>
-      {/* Floating Widget Button */}
-      <button
+      <motion.button
+        whileHover={{ scale: 1.06 }}
+        whileTap={{ scale: 0.94 }}
         type="button"
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-full shadow-lg shadow-orange-600/30 hover:scale-105 active:scale-95 transition cursor-pointer"
+        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-full shadow-xl shadow-orange-600/35 cursor-pointer"
       >
         <Bot className="w-5 h-5 text-amber-200" />
         <span className="text-xs font-bold hidden sm:inline">Tanya Menu SBC</span>
-        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-      </button>
+        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+      </motion.button>
 
-      {/* Chat Dialog Window */}
-      {isOpen && (
-        <div className="fixed inset-0 sm:inset-auto sm:bottom-20 sm:right-5 z-50 sm:w-96 bg-white sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col h-full sm:h-[520px] overflow-hidden">
-          {/* Header */}
-          <div className="p-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-orange-600 flex items-center justify-center text-white">
-                <Bot className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-xs font-bold flex items-center gap-1.5">
-                  <span>Asisten Virtual SBC</span>
-                  <Sparkles className="w-3 h-3 text-amber-400" />
-                </h4>
-                <p className="text-[10px] text-slate-400">Rekomendasi Menu Pintar</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/60 transition cursor-pointer"
+      <AnimatePresence>
+        {isOpen && (
+          <div className="fixed inset-0 sm:inset-auto sm:bottom-20 sm:right-5 z-50 sm:w-96 flex flex-col">
+            <motion.div
+              initial={{ opacity: 0, y: 30, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 30, scale: 0.95 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="bg-white sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col h-full sm:h-[520px] overflow-hidden"
             >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Quick Prompts */}
-          <div className="p-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-            {quickPrompts.map((p, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleSend(p.query)}
-                className="text-[10px] font-semibold bg-white border border-slate-200 hover:border-orange-500 text-slate-700 hover:text-orange-700 px-2.5 py-1 rounded-full whitespace-nowrap transition cursor-pointer shrink-0"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Messages Body */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/50">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${
-                  msg.sender === 'user' ? 'items-end' : 'items-start'
-                }`}
-              >
-                <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs ${
-                    msg.sender === 'user'
-                      ? 'bg-orange-600 text-white rounded-br-xs'
-                      : 'bg-white border border-slate-200 text-slate-800 rounded-bl-xs shadow-xs'
-                  }`}
-                >
-                  <p className="leading-relaxed">{msg.text}</p>
-                </div>
-
-                {/* Recommendations Cards */}
-                {msg.recommendations && msg.recommendations.length > 0 && (
-                  <div className="mt-2 space-y-2 w-full max-w-[90%]">
-                    {msg.recommendations.map((item) => (
-                      <div
-                        key={item.id}
-                        className="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-xs"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <span className="text-[10px] text-orange-600 font-semibold block">
-                            {item.tenantName}
-                          </span>
-                          <h5 className="text-xs font-bold text-slate-900 truncate">
-                            {item.name}
-                          </h5>
-                          <span className="text-[11px] font-semibold text-slate-600">
-                            {formatRupiah(item.price)}
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleAddFromBot(item)}
-                          className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
-                            addedIds.includes(item.id)
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-orange-50 hover:bg-orange-100 text-orange-700'
-                          }`}
-                        >
-                          {addedIds.includes(item.id) ? (
-                            <Check className="w-3.5 h-3.5" />
-                          ) : (
-                            <Plus className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
-                    ))}
+              <div className="p-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-orange-600 flex items-center justify-center text-white shadow-xs">
+                    <Bot className="w-4 h-4" />
                   </div>
-                )}
+                  <div>
+                    <h4 className="text-xs font-bold flex items-center gap-1.5">
+                      <span>Asisten Virtual SBC</span>
+                      <Sparkles className="w-3 h-3 text-amber-400" />
+                    </h4>
+                    <p className="text-[10px] text-slate-400">Rekomendasi Menu Pintar</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/60 transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-            ))}
-          </div>
 
-          {/* Input Footer */}
-          <div className="p-3 border-t border-slate-200 bg-white flex items-center gap-2">
-            <input
-              type="text"
-              placeholder="Tanya menu... (contoh: yang pedas)"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSend(input);
-              }}
-              className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
-            />
-            <button
-              type="button"
-              onClick={() => handleSend(input)}
-              className="p-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl transition cursor-pointer"
-            >
-              <Send className="w-4 h-4" />
-            </button>
+              <div className="p-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                {quickPrompts.map((p, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSend(p.query)}
+                    className="text-[10px] font-bold bg-white border border-slate-200 hover:border-orange-500 text-slate-700 hover:text-orange-700 px-3 py-1 rounded-full whitespace-nowrap transition cursor-pointer shrink-0 shadow-2xs"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/50">
+                {messages.map((msg) => (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    key={msg.id}
+                    className={`flex flex-col ${
+                      msg.sender === 'user' ? 'items-end' : 'items-start'
+                    }`}
+                  >
+                    <div
+                      className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs ${
+                        msg.sender === 'user'
+                          ? 'bg-orange-600 text-white rounded-br-xs shadow-xs'
+                          : 'bg-white border border-slate-200 text-slate-800 rounded-bl-xs shadow-xs'
+                      }`}
+                    >
+                      <p className="leading-relaxed">{msg.text}</p>
+                    </div>
+
+                    {msg.recommendations && msg.recommendations.length > 0 && (
+                      <div className="mt-2 space-y-2 w-full max-w-[90%]">
+                        {msg.recommendations.map((item) => (
+                          <div
+                            key={item.id}
+                            className="bg-white border border-slate-200 rounded-2xl p-2.5 flex items-center justify-between gap-2 shadow-xs"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <span className="text-[10px] text-orange-600 font-bold block">
+                                {item.tenantName}
+                              </span>
+                              <h5 className="text-xs font-bold text-slate-900 truncate">
+                                {item.name}
+                              </h5>
+                              <span className="text-[11px] font-bold text-slate-600">
+                                {formatRupiah(item.price)}
+                              </span>
+                            </div>
+
+                            <motion.button
+                              whileTap={{ scale: 0.9 }}
+                              type="button"
+                              onClick={() => handleAddFromBot(item)}
+                              className={`p-2 rounded-xl text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+                                addedIds.includes(item.id)
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-orange-50 hover:bg-orange-100 text-orange-700'
+                              }`}
+                            >
+                              {addedIds.includes(item.id) ? (
+                                <Check className="w-3.5 h-3.5" />
+                              ) : (
+                                <Plus className="w-3.5 h-3.5" />
+                              )}
+                            </motion.button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </motion.div>
+                ))}
+              </div>
+
+              <div className="p-3 border-t border-slate-200 bg-white flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Ketik menu... (contoh: yang pedas)"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSend(input);
+                  }}
+                  className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                />
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  type="button"
+                  onClick={() => handleSend(input)}
+                  className="p-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs transition cursor-pointer"
+                >
+                  <Send className="w-4 h-4" />
+                </motion.button>
+              </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
     </>
   );
 }

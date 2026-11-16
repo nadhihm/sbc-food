@@ -3,6 +3,7 @@
 import React from 'react';
 import { TENANTS } from '@/data/mockData';
 import { Store, Flame, Coffee, CupSoda } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 interface TenantFilterProps {
   selectedTenantId: string;
@@ -26,77 +27,80 @@ export default function TenantFilter({
 
   return (
     <div className="px-4 py-3 space-y-3">
-      {/* Tenant Carousel / Pills */}
       <div>
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Daftar Stan SBC Food
           </span>
-          <span className="text-xs text-orange-600 font-semibold">
-            {TENANTS.length} Stan Aktif
+          <span className="text-xs text-orange-600 font-bold">
+            {TENANTS.length} Stan Tersedia
           </span>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <button
+        <div className="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-none">
+          <motion.button
+            whileTap={{ scale: 0.95 }}
             type="button"
             onClick={() => setSelectedTenantId('all')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer shrink-0 border ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
               selectedTenantId === 'all'
-                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
             <span>Semua Stan</span>
-          </button>
+          </motion.button>
 
           {TENANTS.map((tenant) => {
             const isSelected = selectedTenantId === tenant.id;
             return (
-              <button
+              <motion.button
                 key={tenant.id}
+                whileTap={{ scale: 0.95 }}
                 type="button"
                 onClick={() => setSelectedTenantId(tenant.id)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer shrink-0 border ${
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
                   isSelected
-                    ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                    ? 'bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-600/25'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                <span>{tenant.avatar}</span>
+                <span className="text-base">{tenant.avatar}</span>
                 <span>{tenant.name}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-md font-normal ${
-                    isSelected ? 'bg-orange-700 text-orange-100' : 'bg-slate-100 text-slate-500'
+                  className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold ${
+                    isSelected
+                      ? 'bg-orange-700/80 text-orange-100'
+                      : 'bg-slate-100 text-slate-600'
                   }`}
                 >
                   ★ {tenant.rating}
                 </span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
       </div>
 
-      {/* Category Pills */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
         {categories.map((cat) => {
           const Icon = cat.icon;
           const isSelected = selectedCategory === cat.id;
           return (
-            <button
+            <motion.button
               key={cat.id}
+              whileTap={{ scale: 0.95 }}
               type="button"
               onClick={() => setSelectedCategory(cat.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer shrink-0 ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 ${
                 isSelected
-                  ? 'bg-orange-100 text-orange-800 font-semibold'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-orange-100 text-orange-800 ring-1 ring-orange-400/40'
+                  : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{cat.label}</span>
-            </button>
+            </motion.button>
           );
         })}
       </div>
