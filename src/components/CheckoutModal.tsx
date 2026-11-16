@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useCart } from '@/context/CartContext';
 import { QrCode, Banknote, ShieldCheck, CheckCircle2, X, Store, Loader2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -43,100 +43,89 @@ export default function CheckoutModal({
       setIsSubmitting(false);
       onClose();
       onSuccess();
-    }, 600);
+    }, 500);
   };
 
   return (
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+          <div
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={onClose}
           />
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 15 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 15 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="relative bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-100 z-10"
-          >
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/90">
+          <div className="relative bg-white rounded-lg max-w-lg w-full shadow-2xl overflow-hidden border border-slate-300 z-10">
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base sm:text-lg font-extrabold text-blue-950">
                   Pembayaran Terpusat SBC
                 </h3>
                 <p className="text-xs text-slate-500">
                   Kasir & QRIS Terintegrasi BLU UIN Raden Fatah
                 </p>
               </div>
-              <motion.button
-                whileTap={{ scale: 0.9 }}
+              <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition cursor-pointer"
+                className="p-1.5 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-200 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
-              </motion.button>
+              </button>
             </div>
 
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-              <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/90">
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-500 font-medium">Pemesan</span>
-                  <span className="font-bold text-slate-900">{customerName || 'Nadhin'}</span>
+              <div className="bg-slate-50 rounded-lg p-4 border border-slate-300">
+                <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
+                  <span className="text-slate-600 font-medium">Pemesan</span>
+                  <span className="font-extrabold text-slate-900">{customerName || 'Mahasiswa'}</span>
                 </div>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-500 font-medium">Layanan</span>
-                  <span className="font-bold text-slate-900">
-                    {orderType === 'dine-in' ? `Makan di Tempat (Meja ${tableNumber})` : 'Bungkus (Takeaway)'}
+                <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
+                  <span className="text-slate-600 font-medium">Layanan</span>
+                  <span className="font-extrabold text-slate-900">
+                    {orderType === 'dine-in' ? `Makan di Tempat (Meja ${tableNumber || '01'})` : 'Bungkus (Takeaway)'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-500 font-medium">Stan Dipesan</span>
-                  <div className="flex flex-wrap gap-1 justify-end max-w-[210px]">
+                <div className="flex items-center justify-between text-xs sm:text-sm mb-2.5">
+                  <span className="text-slate-600 font-medium">Stan Dipesan</span>
+                  <div className="flex flex-wrap gap-1 justify-end max-w-[240px]">
                     {tenantGroups.map((g) => (
                       <span
                         key={g.tenantId}
-                        className="inline-flex items-center gap-1 bg-white border border-slate-200 px-2 py-0.5 rounded-md text-[10px] font-bold text-blue-900"
+                        className="inline-flex items-center gap-1 bg-white border border-slate-300 px-2 py-0.5 rounded text-xs font-bold text-blue-950"
                       >
-                        <Store className="w-2.5 h-2.5 text-blue-600" />
+                        <Store className="w-3 h-3 text-blue-700" />
                         <span>{g.tenantName}</span>
                       </span>
                     ))}
                   </div>
                 </div>
-                <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700">Total Tagihan</span>
-                  <span className="text-base font-black text-blue-900">
+                <div className="pt-2.5 border-t border-slate-300 flex items-center justify-between">
+                  <span className="text-xs sm:text-sm font-bold text-slate-800">Total Tagihan</span>
+                  <span className="text-lg font-black text-blue-950">
                     {formatRupiah(totalPrice)}
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Metode Pembayaran Terpusat
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                  Pilih Metode Pembayaran
                 </label>
 
                 <div className="space-y-2.5">
-                  <motion.div
-                    whileTap={{ scale: 0.98 }}
+                  <div
                     onClick={() => setPaymentMethod('qris')}
-                    className={`p-3.5 rounded-2xl border-2 transition cursor-pointer flex items-start gap-3.5 ${
+                    className={`p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${
                       paymentMethod === 'qris'
-                        ? 'border-blue-600 bg-blue-50/60 shadow-xs'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
+                        ? 'border-blue-900 bg-blue-50/70 shadow-xs'
+                        : 'border-slate-300 hover:border-slate-400 bg-white'
                     }`}
                   >
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${
                         paymentMethod === 'qris'
-                          ? 'bg-blue-600 text-white shadow-sm'
+                          ? 'bg-blue-900 text-white shadow-xs'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -144,32 +133,31 @@ export default function CheckoutModal({
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-slate-900">
+                        <span className="text-xs sm:text-sm font-extrabold text-slate-900">
                           QRIS SBC Food (Lunas Otomatis)
                         </span>
-                        <span className="text-[10px] font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">
+                        <span className="text-[11px] font-bold text-blue-900 bg-blue-100 px-2 py-0.5 rounded">
                           INSTAN
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      <p className="text-xs text-slate-600 mt-0.5 leading-snug">
                         BCA, Mandiri, BRI, Gopay, OVO, ShopeePay, Dana.
                       </p>
                     </div>
-                  </motion.div>
+                  </div>
 
-                  <motion.div
-                    whileTap={{ scale: 0.98 }}
+                  <div
                     onClick={() => setPaymentMethod('tunai_kasir')}
-                    className={`p-3.5 rounded-2xl border-2 transition cursor-pointer flex items-start gap-3.5 ${
+                    className={`p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${
                       paymentMethod === 'tunai_kasir'
-                        ? 'border-blue-600 bg-blue-50/60 shadow-xs'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
+                        ? 'border-blue-900 bg-blue-50/70 shadow-xs'
+                        : 'border-slate-300 hover:border-slate-400 bg-white'
                     }`}
                   >
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${
                         paymentMethod === 'tunai_kasir'
-                          ? 'bg-blue-600 text-white shadow-sm'
+                          ? 'bg-blue-900 text-white shadow-xs'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -177,68 +165,59 @@ export default function CheckoutModal({
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-slate-900">
+                        <span className="text-xs sm:text-sm font-extrabold text-slate-900">
                           Bayar Tunai di Kasir Sentral BLU
                         </span>
-                        <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                        <span className="text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
                           LOKET 1 & 2
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      <p className="text-xs text-slate-600 mt-0.5 leading-snug">
                         Tunjukkan kode pesanan ke kasir sentral untuk bayar tunai.
                       </p>
                     </div>
-                  </motion.div>
+                  </div>
                 </div>
               </div>
 
               {paymentMethod === 'qris' && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-blue-950 text-white rounded-2xl p-4 text-center shadow-inner"
-                >
-                  <div className="inline-flex items-center gap-1.5 text-xs text-blue-300 font-bold mb-2">
+                <div className="bg-blue-950 text-white rounded-lg p-5 text-center shadow-xs border border-blue-800">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-blue-300 font-bold mb-2.5">
                     <ShieldCheck className="w-4 h-4" />
-                    <span>NMID: ID10202611SBC01</span>
+                    <span>NMID: ID10202611SBC01 (UIN RADEN FATAH)</span>
                   </div>
 
-                  <div className="w-36 h-36 mx-auto bg-white rounded-2xl p-2.5 flex flex-col items-center justify-center relative shadow-lg">
-                    <div className="w-full h-full border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center text-slate-900">
-                      <QrCode className="w-20 h-20 text-slate-800" />
-                      <span className="text-[8px] font-black uppercase tracking-widest text-slate-400 mt-1">
-                        QRIS DINAMIS
+                  <div className="w-40 h-40 mx-auto bg-white rounded-lg p-3 flex flex-col items-center justify-center shadow-md">
+                    <div className="w-full h-full border border-slate-300 rounded flex flex-col items-center justify-center text-slate-900">
+                      <QrCode className="w-24 h-24 text-slate-900" />
+                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-500 mt-1">
+                        QRIS RESMI SBC
                       </span>
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-blue-200 mt-2.5">
-                    Klik konfirmasi di bawah untuk memproses dan menerbitkan tiket antrean tiap stan.
+                  <p className="text-xs text-blue-200 mt-3 leading-relaxed">
+                    Klik konfirmasi di bawah untuk memproses dan menerbitkan nomor antrean tiap stan.
                   </p>
-                </motion.div>
+                </div>
               )}
 
               {paymentMethod === 'tunai_kasir' && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-blue-50 border border-blue-200 text-blue-900 rounded-2xl p-3.5 text-xs leading-relaxed"
-                >
-                  <p className="font-bold mb-1">Informasi Kasir Sentral:</p>
-                  <p className="text-[11px] text-blue-800">
-                    Setelah konfirmasi, tunjukkan nomor pesanan ke Kasir BLU di loket sentral agar pesanan segera diteruskan ke dapur stan.
+                <div className="bg-blue-50 border border-blue-200 text-blue-950 rounded-lg p-4 text-xs sm:text-sm leading-relaxed">
+                  <p className="font-bold mb-1">Petunjuk Pembayaran Tunai:</p>
+                  <p className="text-xs text-blue-900">
+                    Setelah konfirmasi, silakan sebutkan kode pesanan Anda ke Kasir Sentral BLU di loket sentral agar pesanan segera dimasak di dapur masing-masing stan.
                   </p>
-                </motion.div>
+                </div>
               )}
             </div>
 
-            <div className="p-5 border-t border-slate-100 bg-white">
-              <motion.button
-                whileTap={{ scale: 0.98 }}
+            <div className="p-5 border-t border-slate-200 bg-white">
+              <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleConfirmOrder}
-                className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full py-4 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-sm rounded-lg shadow-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <>
@@ -247,13 +226,13 @@ export default function CheckoutModal({
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-4 h-4" />
+                    <CheckCircle2 className="w-5 h-5" />
                     <span>Konfirmasi & Buat Pesanan ({formatRupiah(totalPrice)})</span>
                   </>
                 )}
-              </motion.button>
+              </button>
             </div>
-          </motion.div>
+          </div>
         </div>
       )}
     </AnimatePresence>

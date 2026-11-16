@@ -29,35 +29,68 @@ interface CartContextType {
   createOrder: (paymentMethod: 'qris' | 'tunai_kasir') => Order;
   activeOrder: Order | null;
   setActiveOrder: (order: Order | null) => void;
+  showTableModal: boolean;
+  setShowTableModal: (show: boolean) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const STORAGE_KEY_ORDERS = 'sbc_food_orders_v1';
 const STORAGE_KEY_CART = 'sbc_food_cart_v1';
+const STORAGE_KEY_TABLE = 'sbc_food_table_v1';
+const STORAGE_KEY_TYPE = 'sbc_food_type_v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [customerName, setCustomerName] = useState<string>('Nadhin');
-  const [tableNumber, setTableNumber] = useState<string>('04');
+  const [customerName, setCustomerName] = useState<string>('Mahasiswa');
+  const [tableNumber, setTableNumber] = useState<string>('');
   const [orderType, setOrderType] = useState<'dine-in' | 'takeaway'>('dine-in');
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [showTableModal, setShowTableModal] = useState<boolean>(false);
 
   useEffect(() => {
     try {
       const savedCart = localStorage.getItem(STORAGE_KEY_CART);
-      if (savedCart) {
-        setCart(JSON.parse(savedCart));
-      }
+      if (savedCart) setCart(JSON.parse(savedCart));
+
       const savedOrders = localStorage.getItem(STORAGE_KEY_ORDERS);
-      if (savedOrders) {
-        setOrders(JSON.parse(savedOrders));
+      if (savedOrders) setOrders(JSON.parse(savedOrders));
+
+      const savedTable = localStorage.getItem(STORAGE_KEY_TABLE);
+      const savedType = localStorage.getItem(STORAGE_KEY_TYPE) as 'dine-in' | 'takeaway' | null;
+
+      if (savedTable) {
+        setTableNumber(savedTable);
+      } else {
+        setShowTableModal(true);
       }
+
+      if (savedType) {
+        setOrderType(savedType);
+      }
+    } catch {
+      setShowTableModal(true);
+    }
+  }, []);
+
+  const handleSetTable = (table: string) => {
+    setTableNumber(table);
+    try {
+      localStorage.setItem(STORAGE_KEY_TABLE, table);
     } catch {
       // LocalStorage fallback
     }
-  }, []);
+  };
+
+  const handleSetOrderType = (type: 'dine-in' | 'takeaway') => {
+    setOrderType(type);
+    try {
+      localStorage.setItem(STORAGE_KEY_TYPE, type);
+    } catch {
+      // LocalStorage fallback
+    }
+  };
 
   useEffect(() => {
     try {
@@ -176,8 +209,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const newOrder: Order = {
       id: orderId,
-      customerName: customerName.trim() || 'Pelanggan',
-      tableNumber: orderType === 'dine-in' ? tableNumber : 'Takeaway',
+      customerName: customerName.trim() || 'Mahasiswa',
+      tableNumber: orderType === 'dine-in' ? (tableNumber || '01') : 'Takeaway',
       orderType,
       paymentMethod,
       paymentStatus: paymentMethod === 'qris' ? 'lunas' : 'menunggu_pembayaran',
@@ -207,9 +240,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         customerName,
         setCustomerName,
         tableNumber,
-        setTableNumber,
+        setTableNumber: handleSetTable,
         orderType,
-        setOrderType,
+        setOrderType: handleSetOrderType,
         totalItems,
         totalPrice,
         tenantGroups,
@@ -217,6 +250,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         createOrder,
         activeOrder,
         setActiveOrder,
+        showTableModal,
+        setShowTableModal,
       }}
     >
       {children}

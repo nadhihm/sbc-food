@@ -3,7 +3,7 @@
 import React from 'react';
 import { useCart } from '@/context/CartContext';
 import { CheckCircle2, Clock, Store, X, MapPin, GraduationCap } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 
 interface OrderReceiptModalProps {
   isOpen: boolean;
@@ -30,47 +30,32 @@ export default function OrderReceiptModal({
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+          <div
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={onClose}
           />
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: 20 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="relative bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-100 z-10"
-          >
-            <div className="bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950 text-white p-6 text-center relative border-b border-blue-800/40">
-              <motion.button
-                whileTap={{ scale: 0.9 }}
+          <div className="relative bg-white rounded-lg max-w-lg w-full shadow-2xl overflow-hidden border border-slate-300 z-10">
+            <div className="bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950 text-white p-6 text-center relative border-b border-blue-800">
+              <button
                 type="button"
                 onClick={onClose}
                 aria-label="Tutup rincian tiket"
-                className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition cursor-pointer"
+                className="absolute top-4 right-4 p-2 rounded-md bg-blue-900/80 hover:bg-rose-700 text-white transition cursor-pointer border border-blue-700"
               >
-                <X className="w-4 h-4" />
-              </motion.button>
+                <X className="w-5 h-5" />
+              </button>
 
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-[10px] font-bold text-blue-200 mb-3">
-                <GraduationCap className="w-3 h-3 text-blue-300" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-blue-500/20 border border-blue-400/30 text-xs font-bold text-blue-200 mb-3">
+                <GraduationCap className="w-4 h-4 text-blue-300" />
                 <span>SENTRA SBC BLU UIN RADEN FATAH</span>
               </div>
 
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', delay: 0.15 }}
-                className="w-14 h-14 bg-emerald-500 rounded-2xl flex items-center justify-center mx-auto mb-3 text-white shadow-lg shadow-emerald-500/30"
-              >
+              <div className="w-14 h-14 bg-emerald-600 rounded-lg flex items-center justify-center mx-auto mb-3 text-white shadow-sm">
                 <CheckCircle2 className="w-8 h-8" />
-              </motion.div>
+              </div>
 
-              <h3 className="text-lg font-black text-white mb-0.5">
+              <h3 className="text-xl font-black text-white mb-0.5">
                 Pesanan Berhasil Terbit!
               </h3>
               <p className="text-xs text-blue-200 font-mono tracking-wider font-bold">
@@ -79,28 +64,28 @@ export default function OrderReceiptModal({
             </div>
 
             <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
-              <div className="flex items-center justify-between text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <div className="flex items-center gap-2 text-slate-800 font-bold">
-                  <MapPin className="w-4 h-4 text-blue-700" />
+              <div className="flex items-center justify-between text-xs sm:text-sm bg-slate-50 p-3.5 rounded-lg border border-slate-300">
+                <div className="flex items-center gap-2 text-slate-900 font-extrabold">
+                  <MapPin className="w-4 h-4 text-blue-800" />
                   <span>
                     {activeOrder.tableNumber === 'Takeaway'
                       ? 'Bungkus / Takeaway'
                       : `Meja ${activeOrder.tableNumber}`}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-slate-500 font-medium">
-                  <Clock className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-1.5 text-slate-600 font-medium">
+                  <Clock className="w-4 h-4" />
                   <span>{activeOrder.createdAt} WIB</span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <span className="text-slate-600 font-medium">Status Pembayaran</span>
+              <div className="flex items-center justify-between p-3.5 rounded-lg bg-slate-50 border border-slate-300 text-xs sm:text-sm">
+                <span className="text-slate-600 font-semibold">Status Pembayaran</span>
                 <span
-                  className={`font-extrabold px-2.5 py-0.5 rounded-md text-[11px] ${
+                  className={`font-black px-3 py-1 rounded text-xs ${
                     activeOrder.paymentMethod === 'qris'
-                      ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                      : 'bg-amber-100 text-amber-800 border border-amber-200'
+                      ? 'bg-blue-100 text-blue-900 border border-blue-300'
+                      : 'bg-amber-100 text-amber-900 border border-amber-300'
                   }`}
                 >
                   {activeOrder.paymentMethod === 'qris'
@@ -110,7 +95,7 @@ export default function OrderReceiptModal({
               </div>
 
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-950/70 block mb-2">
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700 block mb-2.5">
                   Nomor Antrean Dapur Tiap Stan
                 </span>
 
@@ -118,35 +103,35 @@ export default function OrderReceiptModal({
                   {activeOrder.tenantOrders.map((tOrder) => (
                     <div
                       key={tOrder.tenantId}
-                      className="border-2 border-dashed border-blue-200/80 rounded-2xl p-3.5 bg-blue-50/30"
+                      className="border-2 border-dashed border-blue-300 rounded-lg p-4 bg-blue-50/40"
                     >
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center justify-between mb-2.5">
                         <div className="flex items-center gap-2">
-                          <Store className="w-4 h-4 text-blue-700" />
-                          <span className="text-xs font-bold text-slate-900">
+                          <Store className="w-4 h-4 text-blue-900" />
+                          <span className="text-sm font-extrabold text-slate-900">
                             {tOrder.tenantName}
                           </span>
                         </div>
-                        <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white font-black text-sm px-3.5 py-1 rounded-xl shadow-xs tracking-wider">
+                        <div className="bg-blue-950 text-white font-black text-base px-4 py-1.5 rounded-md shadow-xs tracking-wider">
                           {tOrder.queueNumber}
                         </div>
                       </div>
 
-                      <div className="space-y-1.5 pt-2 border-t border-slate-200">
+                      <div className="space-y-2 pt-2.5 border-t border-slate-200">
                         {tOrder.items.map((item, idx) => (
                           <div
                             key={idx}
-                            className="flex items-center justify-between text-xs"
+                            className="flex items-center justify-between text-xs sm:text-sm"
                           >
-                            <span className="text-slate-700 font-medium">
+                            <span className="text-slate-800 font-medium">
                               {item.quantity}x {item.menuName}
                               {item.notes && (
-                                <span className="text-[10px] text-amber-800 block italic">
+                                <span className="text-xs text-amber-800 block italic">
                                   ({item.notes})
                                 </span>
                               )}
                             </span>
-                            <span className="text-slate-600 font-bold">
+                            <span className="text-slate-900 font-bold">
                               {formatRupiah(item.price * item.quantity)}
                             </span>
                           </div>
@@ -157,29 +142,28 @@ export default function OrderReceiptModal({
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">Total Pembayaran</span>
-                <span className="text-base font-black text-blue-950">
+              <div className="pt-2.5 border-t border-slate-300 flex items-center justify-between">
+                <span className="text-sm font-bold text-slate-700">Total Pembayaran</span>
+                <span className="text-lg font-black text-blue-950">
                   {formatRupiah(activeOrder.totalAmount)}
                 </span>
               </div>
 
-              <div className="bg-blue-50 border border-blue-200 text-blue-900 p-3 rounded-2xl text-[11px] leading-relaxed">
+              <div className="bg-blue-50 border border-blue-200 text-blue-950 p-4 rounded-lg text-xs leading-relaxed">
                 💡 <strong>Info Pengambilan:</strong> Nomor antrean di atas berlaku di stan masing-masing. Silakan sebutkan nomor antrean saat pesanan Anda dipanggil di stan.
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-100 bg-white">
-              <motion.button
-                whileTap={{ scale: 0.98 }}
+            <div className="p-4 border-t border-slate-200 bg-white">
+              <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-3.5 bg-blue-950 hover:bg-blue-900 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
+                className="w-full py-3.5 bg-blue-950 hover:bg-blue-900 text-white font-extrabold text-sm rounded-lg shadow-xs transition cursor-pointer"
               >
-                Selesai / Pesan Lagi
-              </motion.button>
+                Selesai / Pesan Menu Lagi
+              </button>
             </div>
-          </motion.div>
+          </div>
         </div>
       )}
     </AnimatePresence>

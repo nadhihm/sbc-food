@@ -26,81 +26,78 @@ export default function TenantFilter({
   ];
 
   return (
-    <div className="px-4 py-3 space-y-3">
+    <div className="px-4 sm:px-6 py-4 space-y-3.5">
       <div>
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="flex items-center justify-between mb-2.5">
+          <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-600">
             Daftar Stan SBC Food
           </span>
-          <span className="text-xs text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+          <span className="text-xs sm:text-sm text-blue-900 font-bold bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200">
             {TENANTS.length} Stan Kampus
           </span>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-none">
-          <motion.button
-            whileTap={{ scale: 0.95 }}
+        <div className="flex items-center gap-2.5 overflow-x-auto pb-1.5 scrollbar-none">
+          <button
             type="button"
             onClick={() => setSelectedTenantId('all')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
               selectedTenantId === 'all'
-                ? 'bg-blue-950 text-white border-blue-950 shadow-sm shadow-blue-950/20'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
             }`}
           >
             <span>Semua Stan</span>
-          </motion.button>
+          </button>
 
           {TENANTS.map((tenant) => {
             const isSelected = selectedTenantId === tenant.id;
             return (
-              <motion.button
+              <button
                 key={tenant.id}
-                whileTap={{ scale: 0.95 }}
                 type="button"
                 onClick={() => setSelectedTenantId(tenant.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
                   isSelected
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/25'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
+                    : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
                 }`}
               >
                 <span className="text-base">{tenant.avatar}</span>
                 <span>{tenant.name}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold ${
+                  className={`text-xs px-2 py-0.5 rounded font-bold ${
                     isSelected
-                      ? 'bg-blue-700 text-blue-100'
+                      ? 'bg-blue-800 text-blue-100'
                       : 'bg-slate-100 text-slate-600'
                   }`}
                 >
                   ★ {tenant.rating}
                 </span>
-              </motion.button>
+              </button>
             );
           })}
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         {categories.map((cat) => {
           const Icon = cat.icon;
           const isSelected = selectedCategory === cat.id;
           return (
-            <motion.button
+            <button
               key={cat.id}
-              whileTap={{ scale: 0.95 }}
               type="button"
               onClick={() => setSelectedCategory(cat.id)}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 border ${
                 isSelected
-                  ? 'bg-blue-950 text-white shadow-xs'
-                  : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80'
+                  ? 'bg-blue-950 text-white border-blue-950 shadow-xs'
+                  : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-4 h-4" />
               <span>{cat.label}</span>
-            </motion.button>
+            </button>
           );
         })}
       </div>

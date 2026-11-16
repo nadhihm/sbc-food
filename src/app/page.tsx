@@ -72,7 +72,7 @@ export default function Home() {
         setSearchQuery={setSearchQuery}
       />
 
-      <main className="max-w-4xl mx-auto w-full flex-1">
+      <main className="max-w-6xl mx-auto w-full flex-1">
         <Banner />
 
         <TenantFilter
@@ -82,32 +82,28 @@ export default function Home() {
           setSelectedCategory={setSelectedCategory}
         />
 
-        <div className="px-4 py-2 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-2.5 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-extrabold text-blue-950 tracking-tight">
+            <h2 className="text-lg sm:text-xl font-black text-blue-950 tracking-tight">
               {activeTenantName}
             </h2>
-            <p className="text-xs text-slate-500 font-medium">
+            <p className="text-xs sm:text-sm text-slate-500 font-medium">
               Menampilkan {filteredMenuItems.length} pilihan menu tersedia
             </p>
           </div>
         </div>
 
-        <div className="px-4 py-2">
+        <div className="px-4 sm:px-6 py-2">
           {filteredMenuItems.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="bg-white rounded-3xl border border-slate-200 p-8 text-center my-6 shadow-xs"
-            >
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
-                <UtensilsCrossed className="w-7 h-7" />
+            <div className="bg-white rounded-lg border border-slate-300 p-10 text-center my-6 shadow-xs">
+              <div className="w-16 h-16 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
+                <UtensilsCrossed className="w-8 h-8" />
               </div>
-              <h3 className="text-sm font-bold text-slate-800 mb-1">
+              <h3 className="text-base font-bold text-slate-900 mb-1">
                 Menu Tidak Ditemukan
               </h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
-                Tidak ada menu yang cocok dengan &quot;{searchQuery}&quot;. Coba cari nama makanan lain.
+              <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto mb-4">
+                Tidak ada menu yang cocok dengan kata kunci &quot;{searchQuery}&quot;. Silakan coba cari menu lain.
               </p>
               <button
                 type="button"
@@ -116,13 +112,13 @@ export default function Home() {
                   setSelectedTenantId('all');
                   setSelectedCategory('all');
                 }}
-                className="px-4 py-2 bg-blue-950 text-white text-xs font-bold rounded-xl hover:bg-blue-900 transition cursor-pointer"
+                className="px-5 py-2.5 bg-blue-900 text-white text-xs sm:text-sm font-bold rounded-lg hover:bg-blue-800 transition cursor-pointer"
               >
                 Tampilkan Semua Menu
               </button>
-            </motion.div>
+            </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
               {filteredMenuItems.map((item) => (
                 <MenuCard key={item.id} item={item} />
               ))}
@@ -133,40 +129,34 @@ export default function Home() {
 
       <AnimatePresence>
         {totalItems > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 30, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 30, scale: 0.95 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-            className="fixed bottom-4 left-4 right-4 z-40 max-w-lg mx-auto"
-          >
+          <div className="fixed bottom-4 left-4 right-4 z-40 max-w-xl mx-auto">
             <div
               onClick={() => setIsCartOpen(true)}
-              className="bg-blue-950 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between cursor-pointer hover:bg-blue-900 transition border border-blue-800/60"
+              className="bg-blue-950 text-white rounded-lg p-3.5 shadow-2xl flex items-center justify-between cursor-pointer hover:bg-blue-900 transition border border-blue-800"
             >
               <div className="flex items-center gap-3">
-                <div className="relative w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
-                  <ShoppingBag className="w-5 h-5" />
-                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-blue-900 rounded-full flex items-center justify-center text-[10px] font-black shadow">
+                <div className="relative w-11 h-11 rounded-md bg-blue-900 flex items-center justify-center text-white font-bold text-xs shadow-xs border border-blue-700">
+                  <ShoppingBag className="w-5 h-5 text-blue-100" />
+                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-blue-950 rounded-full flex items-center justify-center text-xs font-black shadow">
                     {totalItems}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-blue-200 font-medium block">
-                    Total Keranjang
+                  <span className="text-xs text-blue-200 font-medium block">
+                    Total Pesanan ({totalItems} item)
                   </span>
-                  <span className="text-sm font-black text-white">
+                  <span className="text-base sm:text-lg font-black text-white">
                     {formatRupiah(totalPrice)}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition">
+              <div className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm px-4 py-2.5 rounded-md shadow-xs transition">
                 <span>Buka Keranjang</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
             </div>
-          </motion.div>
+          </div>
         )}
       </AnimatePresence>
 
