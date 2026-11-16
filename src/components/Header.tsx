@@ -37,13 +37,13 @@ export default function Header({
               <motion.div
                 whileHover={{ rotate: 10, scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-orange-500 flex items-center justify-center text-white shadow-md shadow-blue-900/20"
+                className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-800 to-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-900/25"
               >
                 <Utensils className="w-5 h-5" />
               </motion.div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-extrabold text-slate-900 tracking-tight text-lg">
+                  <span className="font-extrabold text-blue-950 tracking-tight text-lg">
                     SBC Food
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80 px-2 py-0.5 rounded-full tracking-wide">
@@ -51,8 +51,8 @@ export default function Header({
                     <span>BLU UIN RF</span>
                   </span>
                 </div>
-                <p className="text-[11px] text-blue-900/70 font-semibold hidden sm:block">
-                  Sentra Kuliner Mahasiswa UIN Raden Fatah
+                <p className="text-[11px] text-slate-500 font-semibold hidden sm:block">
+                  Smart Foodcourt UIN Raden Fatah
                 </p>
               </div>
             </div>
@@ -87,7 +87,7 @@ export default function Header({
                 whileTap={{ scale: 0.92 }}
                 type="button"
                 onClick={onOpenCart}
-                className="relative flex items-center gap-2 px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-md shadow-orange-600/25 transition cursor-pointer"
+                className="relative flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25 transition cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span className="hidden sm:inline">Keranjang</span>
@@ -97,7 +97,7 @@ export default function Header({
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
                       exit={{ scale: 0 }}
-                      className="w-5 h-5 rounded-full bg-white text-orange-600 text-xs font-extrabold flex items-center justify-center shadow-xs"
+                      className="w-5 h-5 rounded-full bg-white text-blue-700 text-xs font-black flex items-center justify-center shadow-xs"
                     >
                       {totalItems}
                     </motion.span>
@@ -194,7 +194,7 @@ export default function Header({
                           onClick={() => setTempTable(num)}
                           className={`py-2 text-xs font-extrabold rounded-xl border transition cursor-pointer ${
                             tempTable === num
-                              ? 'bg-blue-700 text-white border-blue-700 shadow-sm'
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
                               : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                           }`}
                         >
@@ -217,7 +217,7 @@ export default function Header({
                 <button
                   type="button"
                   onClick={handleSaveTable}
-                  className="px-5 py-2 text-xs font-bold bg-blue-700 hover:bg-blue-800 text-white rounded-xl cursor-pointer shadow-sm shadow-blue-800/30"
+                  className="px-5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl cursor-pointer shadow-sm shadow-blue-600/30"
                 >
                   Simpan Meja
                 </button>

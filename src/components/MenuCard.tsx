@@ -53,13 +53,13 @@ export default function MenuCard({ item }: MenuCardProps) {
               className="object-cover group-hover:scale-105 transition-transform duration-500"
             />
 
-            <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-md text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg">
+            <div className="absolute top-3 left-3 bg-blue-950/80 backdrop-blur-md text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg">
               {item.tenantName}
             </div>
 
             <div className="absolute top-3 right-3 flex flex-col gap-1 items-end">
               {item.isPopular && (
-                <span className="bg-amber-500 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-lg shadow-sm">
+                <span className="bg-blue-600 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-lg shadow-sm">
                   FAVORIT
                 </span>
               )}
@@ -73,7 +73,7 @@ export default function MenuCard({ item }: MenuCardProps) {
           </div>
 
           <div className="p-4">
-            <h3 className="font-extrabold text-slate-900 text-sm leading-snug line-clamp-1 mb-1 group-hover:text-orange-600 transition-colors">
+            <h3 className="font-extrabold text-slate-900 text-sm leading-snug line-clamp-1 mb-1 group-hover:text-blue-600 transition-colors">
               {item.name}
             </h3>
             <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed mb-3">
@@ -87,7 +87,7 @@ export default function MenuCard({ item }: MenuCardProps) {
             <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
               Harga
             </span>
-            <span className="text-sm font-extrabold text-orange-600">
+            <span className="text-sm font-black text-blue-900">
               {formatRupiah(item.price)}
             </span>
           </div>
@@ -108,7 +108,7 @@ export default function MenuCard({ item }: MenuCardProps) {
                 whileTap={{ scale: 0.93 }}
                 type="button"
                 onClick={() => addToCart(item)}
-                className="flex items-center gap-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-orange-600/30 transition cursor-pointer"
+                className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-blue-600/30 transition cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah</span>
@@ -117,24 +117,24 @@ export default function MenuCard({ item }: MenuCardProps) {
               <motion.div
                 initial={{ scale: 0.9 }}
                 animate={{ scale: 1 }}
-                className="flex items-center bg-orange-50 border border-orange-200 rounded-xl px-1.5 py-1"
+                className="flex items-center bg-blue-50 border border-blue-200 rounded-xl px-1.5 py-1"
               >
                 <motion.button
                   whileTap={{ scale: 0.85 }}
                   type="button"
                   onClick={() => updateQuantity(item.id, -1)}
-                  className="p-1 text-orange-700 hover:bg-orange-200/60 rounded-lg transition cursor-pointer"
+                  className="p-1 text-blue-800 hover:bg-blue-200/60 rounded-lg transition cursor-pointer"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </motion.button>
-                <span className="text-xs font-extrabold text-orange-900 px-2 min-w-[24px] text-center">
+                <span className="text-xs font-black text-blue-950 px-2 min-w-[24px] text-center">
                   {totalQtyInCart}
                 </span>
                 <motion.button
                   whileTap={{ scale: 0.85 }}
                   type="button"
                   onClick={() => addToCart(item)}
-                  className="p-1 text-orange-700 hover:bg-orange-200/60 rounded-lg transition cursor-pointer"
+                  className="p-1 text-blue-800 hover:bg-blue-200/60 rounded-lg transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </motion.button>
@@ -176,7 +176,7 @@ export default function MenuCard({ item }: MenuCardProps) {
               </div>
 
               <p className="text-xs text-slate-500 mb-3">
-                Tambahkan catatan khusus untuk: <strong className="text-slate-800">{item.name}</strong>
+                Tambahkan preferensi untuk: <strong className="text-slate-800">{item.name}</strong>
               </p>
 
               <textarea
@@ -184,7 +184,7 @@ export default function MenuCard({ item }: MenuCardProps) {
                 placeholder="Contoh: Sambal dipisah, es sedikit, tidak pakai bawang..."
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 text-slate-800 placeholder-slate-400 mb-4 resize-none"
+                className="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 text-slate-800 placeholder-slate-400 mb-4 resize-none"
               />
 
               <div className="flex justify-end gap-2">
@@ -199,7 +199,7 @@ export default function MenuCard({ item }: MenuCardProps) {
                   whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={handleAddWithNote}
-                  className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-xl cursor-pointer shadow-sm shadow-orange-600/30"
+                  className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl cursor-pointer shadow-sm shadow-blue-600/30"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Simpan & Tambah</span>

@@ -102,9 +102,9 @@ export default function CheckoutModal({
                     {tenantGroups.map((g) => (
                       <span
                         key={g.tenantId}
-                        className="inline-flex items-center gap-1 bg-white border border-slate-200 px-2 py-0.5 rounded-md text-[10px] font-bold text-slate-700"
+                        className="inline-flex items-center gap-1 bg-white border border-slate-200 px-2 py-0.5 rounded-md text-[10px] font-bold text-blue-900"
                       >
-                        <Store className="w-2.5 h-2.5 text-orange-600" />
+                        <Store className="w-2.5 h-2.5 text-blue-600" />
                         <span>{g.tenantName}</span>
                       </span>
                     ))}
@@ -112,7 +112,7 @@ export default function CheckoutModal({
                 </div>
                 <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-700">Total Tagihan</span>
-                  <span className="text-base font-black text-orange-600">
+                  <span className="text-base font-black text-blue-900">
                     {formatRupiah(totalPrice)}
                   </span>
                 </div>
@@ -129,14 +129,14 @@ export default function CheckoutModal({
                     onClick={() => setPaymentMethod('qris')}
                     className={`p-3.5 rounded-2xl border-2 transition cursor-pointer flex items-start gap-3.5 ${
                       paymentMethod === 'qris'
-                        ? 'border-orange-600 bg-orange-50/60 shadow-xs'
+                        ? 'border-blue-600 bg-blue-50/60 shadow-xs'
                         : 'border-slate-200 hover:border-slate-300 bg-white'
                     }`}
                   >
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                         paymentMethod === 'qris'
-                          ? 'bg-orange-600 text-white shadow-sm'
+                          ? 'bg-blue-600 text-white shadow-sm'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -147,7 +147,7 @@ export default function CheckoutModal({
                         <span className="text-xs font-extrabold text-slate-900">
                           QRIS SBC Food (Lunas Otomatis)
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">
                           INSTAN
                         </span>
                       </div>
@@ -162,14 +162,14 @@ export default function CheckoutModal({
                     onClick={() => setPaymentMethod('tunai_kasir')}
                     className={`p-3.5 rounded-2xl border-2 transition cursor-pointer flex items-start gap-3.5 ${
                       paymentMethod === 'tunai_kasir'
-                        ? 'border-orange-600 bg-orange-50/60 shadow-xs'
+                        ? 'border-blue-600 bg-blue-50/60 shadow-xs'
                         : 'border-slate-200 hover:border-slate-300 bg-white'
                     }`}
                   >
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                         paymentMethod === 'tunai_kasir'
-                          ? 'bg-orange-600 text-white shadow-sm'
+                          ? 'bg-blue-600 text-white shadow-sm'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -196,9 +196,9 @@ export default function CheckoutModal({
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-slate-900 text-white rounded-2xl p-4 text-center shadow-inner"
+                  className="bg-blue-950 text-white rounded-2xl p-4 text-center shadow-inner"
                 >
-                  <div className="inline-flex items-center gap-1.5 text-xs text-orange-400 font-bold mb-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-blue-300 font-bold mb-2">
                     <ShieldCheck className="w-4 h-4" />
                     <span>NMID: ID10202611SBC01</span>
                   </div>
@@ -212,7 +212,7 @@ export default function CheckoutModal({
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-slate-300 mt-2.5">
+                  <p className="text-[11px] text-blue-200 mt-2.5">
                     Klik konfirmasi di bawah untuk memproses dan menerbitkan tiket antrean tiap stan.
                   </p>
                 </motion.div>
@@ -222,10 +222,10 @@ export default function CheckoutModal({
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3.5 text-xs leading-relaxed"
+                  className="bg-blue-50 border border-blue-200 text-blue-900 rounded-2xl p-3.5 text-xs leading-relaxed"
                 >
                   <p className="font-bold mb-1">Informasi Kasir Sentral:</p>
-                  <p className="text-[11px] text-amber-800">
+                  <p className="text-[11px] text-blue-800">
                     Setelah konfirmasi, tunjukkan nomor pesanan ke Kasir BLU di loket sentral agar pesanan segera diteruskan ke dapur stan.
                   </p>
                 </motion.div>
@@ -238,7 +238,7 @@ export default function CheckoutModal({
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleConfirmOrder}
-                className="w-full py-3.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <>

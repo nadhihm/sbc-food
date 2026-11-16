@@ -29,7 +29,7 @@ export default function TenantFilter({
     <div className="px-4 py-3 space-y-3">
       <div>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-950/70">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Daftar Stan SBC Food
           </span>
           <span className="text-xs text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
@@ -44,7 +44,7 @@ export default function TenantFilter({
             onClick={() => setSelectedTenantId('all')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
               selectedTenantId === 'all'
-                ? 'bg-blue-900 text-white border-blue-900 shadow-sm shadow-blue-900/30'
+                ? 'bg-blue-950 text-white border-blue-950 shadow-sm shadow-blue-950/20'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
@@ -61,7 +61,7 @@ export default function TenantFilter({
                 onClick={() => setSelectedTenantId(tenant.id)}
                 className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
                   isSelected
-                    ? 'bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-600/25'
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/25'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -70,7 +70,7 @@ export default function TenantFilter({
                 <span
                   className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold ${
                     isSelected
-                      ? 'bg-orange-700/80 text-orange-100'
+                      ? 'bg-blue-700 text-blue-100'
                       : 'bg-slate-100 text-slate-600'
                   }`}
                 >
@@ -94,7 +94,7 @@ export default function TenantFilter({
               onClick={() => setSelectedCategory(cat.id)}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 ${
                 isSelected
-                  ? 'bg-blue-900 text-white shadow-xs'
+                  ? 'bg-blue-950 text-white shadow-xs'
                   : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80'
               }`}
             >

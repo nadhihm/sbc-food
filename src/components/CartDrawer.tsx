@@ -61,14 +61,14 @@ export default function CartDrawer({
             >
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/90">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
                     <ShoppingBag className="w-4 h-4" />
                   </div>
                   <div>
                     <h2 className="text-sm font-bold text-slate-900">
                       Keranjang Pesanan ({totalItems})
                     </h2>
-                    <p className="text-[11px] text-slate-500">Sentra Kuliner SBC Food</p>
+                    <p className="text-[11px] text-slate-500">Sentra Kuliner SBC Food UIN RF</p>
                   </div>
                 </div>
 
@@ -93,9 +93,9 @@ export default function CartDrawer({
                 </div>
               </div>
 
-              <div className="px-5 py-3 bg-orange-50/70 border-b border-orange-100 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 text-slate-700 font-semibold">
-                  <MapPin className="w-4 h-4 text-orange-600" />
+              <div className="px-5 py-3 bg-blue-50/60 border-b border-blue-100 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2 text-blue-950 font-bold">
+                  <MapPin className="w-4 h-4 text-blue-700" />
                   <span>
                     {orderType === 'dine-in' ? `Dine-in (Meja ${tableNumber})` : 'Bungkus / Takeaway'}
                   </span>
@@ -107,7 +107,7 @@ export default function CartDrawer({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Nama Anda"
-                    className="bg-white border border-orange-200 rounded-lg px-2 py-0.5 text-xs font-bold text-slate-800 w-24 text-right focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className="bg-white border border-blue-200 rounded-lg px-2 py-0.5 text-xs font-bold text-blue-950 w-24 text-right focus:outline-none focus:ring-1 focus:ring-blue-600"
                   />
                 </div>
               </div>
@@ -128,7 +128,7 @@ export default function CartDrawer({
                       whileTap={{ scale: 0.95 }}
                       type="button"
                       onClick={onClose}
-                      className="px-5 py-2.5 bg-orange-600 text-white text-xs font-bold rounded-xl hover:bg-orange-700 shadow-sm shadow-orange-600/30 transition cursor-pointer"
+                      className="px-5 py-2.5 bg-blue-600 text-white text-xs font-bold rounded-xl hover:bg-blue-700 shadow-sm shadow-blue-600/30 transition cursor-pointer"
                     >
                       Pilih Menu Sekarang
                     </motion.button>
@@ -142,12 +142,12 @@ export default function CartDrawer({
                     >
                       <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-200/80">
                         <div className="flex items-center gap-2">
-                          <Store className="w-4 h-4 text-orange-600" />
-                          <span className="text-xs font-extrabold text-slate-900">
+                          <Store className="w-4 h-4 text-blue-700" />
+                          <span className="text-xs font-extrabold text-blue-950">
                             {group.tenantName}
                           </span>
                         </div>
-                        <span className="text-[11px] font-bold text-orange-700 bg-orange-100/70 px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] font-bold text-blue-800 bg-blue-100 px-2.5 py-0.5 rounded-md">
                           Subtotal: {formatRupiah(group.subtotal)}
                         </span>
                       </div>
@@ -172,7 +172,7 @@ export default function CartDrawer({
                               <h4 className="text-xs font-bold text-slate-900 truncate">
                                 {cartItem.menuItem.name}
                               </h4>
-                              <span className="text-xs font-bold text-orange-600 block">
+                              <span className="text-xs font-black text-blue-900 block">
                                 {formatRupiah(cartItem.menuItem.price)}
                               </span>
                               {cartItem.notes && (
@@ -223,7 +223,7 @@ export default function CartDrawer({
                 <div className="p-5 border-t border-slate-200 bg-white space-y-3">
                   <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
                     <span>Stan Kuliner Dipesan</span>
-                    <span className="font-bold text-slate-800">
+                    <span className="font-bold text-blue-950">
                       {tenantGroups.length} Stan
                     </span>
                   </div>
@@ -232,7 +232,7 @@ export default function CartDrawer({
                       <span className="text-[11px] text-slate-400 font-semibold block uppercase tracking-wider">
                         Total Tagihan
                       </span>
-                      <span className="text-lg font-black text-slate-900">
+                      <span className="text-lg font-black text-blue-950">
                         {formatRupiah(totalPrice)}
                       </span>
                     </div>
@@ -243,7 +243,7 @@ export default function CartDrawer({
                         onClose();
                         onProceedCheckout();
                       }}
-                      className="flex items-center gap-2 px-5 py-3.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-orange-600/30 transition cursor-pointer"
+                      className="flex items-center gap-2 px-5 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition cursor-pointer"
                     >
                       <span>Lanjut Checkout</span>
                       <ArrowRight className="w-4 h-4" />

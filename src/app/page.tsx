@@ -45,7 +45,7 @@ export default function Home() {
   }, [selectedTenantId, selectedCategory, searchQuery]);
 
   const activeTenantName = useMemo(() => {
-    if (selectedTenantId === 'all') return 'Semua Menu SBC';
+    if (selectedTenantId === 'all') return 'Semua Menu SBC Food';
     const t = TENANTS.find((item) => item.id === selectedTenantId);
     return t ? t.name : 'Stan Kuliner';
   }, [selectedTenantId]);
@@ -84,7 +84,7 @@ export default function Home() {
 
         <div className="px-4 py-2 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-base font-extrabold text-blue-950 tracking-tight">
               {activeTenantName}
             </h2>
             <p className="text-xs text-slate-500 font-medium">
@@ -116,7 +116,7 @@ export default function Home() {
                   setSelectedTenantId('all');
                   setSelectedCategory('all');
                 }}
-                className="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition cursor-pointer"
+                className="px-4 py-2 bg-blue-950 text-white text-xs font-bold rounded-xl hover:bg-blue-900 transition cursor-pointer"
               >
                 Tampilkan Semua Menu
               </button>
@@ -142,26 +142,26 @@ export default function Home() {
           >
             <div
               onClick={() => setIsCartOpen(true)}
-              className="bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between cursor-pointer hover:bg-slate-800 transition border border-slate-700/50"
+              className="bg-blue-950 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between cursor-pointer hover:bg-blue-900 transition border border-blue-800/60"
             >
               <div className="flex items-center gap-3">
-                <div className="relative w-10 h-10 rounded-xl bg-orange-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
+                <div className="relative w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
                   <ShoppingBag className="w-5 h-5" />
-                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-orange-600 rounded-full flex items-center justify-center text-[10px] font-extrabold shadow">
+                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-blue-900 rounded-full flex items-center justify-center text-[10px] font-black shadow">
                     {totalItems}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-slate-400 font-medium block">
+                  <span className="text-[11px] text-blue-200 font-medium block">
                     Total Keranjang
                   </span>
-                  <span className="text-sm font-extrabold text-white">
+                  <span className="text-sm font-black text-white">
                     {formatRupiah(totalPrice)}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-orange-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs">
+              <div className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition">
                 <span>Buka Keranjang</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
