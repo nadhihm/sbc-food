@@ -71,17 +71,8 @@ export default function Header({
               </div>
             </div>
 
-            {/* Actions: Table Badge, Orders History, Stan Switcher, Cart */}
+            {/* Actions: Table Badge, Orders History, Cart */}
             <div className="flex items-center gap-2.5">
-              <Link
-                href="/stan"
-                className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold border border-blue-200 transition cursor-pointer"
-                title="Buka Layar Dapur Stan"
-              >
-                <ChefHat className="w-4 h-4 text-blue-700" />
-                <span>Dapur Stan</span>
-              </Link>
-
               <button
                 type="button"
                 onClick={() => setShowTableModal(true)}
