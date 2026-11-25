@@ -84,11 +84,10 @@ export default function OrderReceiptModal({
               <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-300 text-xs sm:text-sm">
                 <span className="text-slate-600 font-semibold">Status Pembayaran</span>
                 <span
-                  className={`font-black px-2.5 py-0.5 rounded text-xs ${
-                    activeOrder.paymentMethod === 'qris'
+                  className={`font-black px-2.5 py-0.5 rounded text-xs ${activeOrder.paymentMethod === 'qris'
                       ? 'bg-blue-100 text-blue-900 border border-blue-300'
                       : 'bg-amber-100 text-amber-900 border border-amber-300'
-                  }`}
+                    }`}
                 >
                   {activeOrder.paymentMethod === 'qris'
                     ? 'QRIS BLU (LUNAS)'

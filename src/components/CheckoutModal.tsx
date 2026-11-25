@@ -118,18 +118,16 @@ export default function CheckoutModal({
                 <div className="space-y-2.5">
                   <div
                     onClick={() => setPaymentMethod('qris')}
-                    className={`p-3.5 sm:p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${
-                      paymentMethod === 'qris'
+                    className={`p-3.5 sm:p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${paymentMethod === 'qris'
                         ? 'border-blue-900 bg-blue-50/70 shadow-xs'
                         : 'border-slate-300 hover:border-slate-400 bg-white'
-                    }`}
+                      }`}
                   >
                     <div
-                      className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${
-                        paymentMethod === 'qris'
+                      className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${paymentMethod === 'qris'
                           ? 'bg-blue-900 text-white shadow-xs'
                           : 'bg-slate-100 text-slate-600'
-                      }`}
+                        }`}
                     >
                       <QrCode className="w-5 h-5" />
                     </div>
@@ -150,18 +148,16 @@ export default function CheckoutModal({
 
                   <div
                     onClick={() => setPaymentMethod('tunai_kasir')}
-                    className={`p-3.5 sm:p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${
-                      paymentMethod === 'tunai_kasir'
+                    className={`p-3.5 sm:p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${paymentMethod === 'tunai_kasir'
                         ? 'border-blue-900 bg-blue-50/70 shadow-xs'
                         : 'border-slate-300 hover:border-slate-400 bg-white'
-                    }`}
+                      }`}
                   >
                     <div
-                      className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${
-                        paymentMethod === 'tunai_kasir'
+                      className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${paymentMethod === 'tunai_kasir'
                           ? 'bg-blue-900 text-white shadow-xs'
                           : 'bg-slate-100 text-slate-600'
-                      }`}
+                        }`}
                     >
                       <Banknote className="w-5 h-5" />
                     </div>

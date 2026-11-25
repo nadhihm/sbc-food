@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { MenuItem, CartItem, Order, TenantSubOrder } from '@/types';
 
 interface TenantGroup {
@@ -31,6 +31,11 @@ interface CartContextType {
   setActiveOrder: (order: Order | null) => void;
   showTableModal: boolean;
   setShowTableModal: (show: boolean) => void;
+  updateTenantOrderStatus: (
+    orderId: string,
+    tenantId: string,
+    status: 'antri' | 'dimasak' | 'siap' | 'selesai'
+  ) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -49,30 +54,43 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [showTableModal, setShowTableModal] = useState<boolean>(false);
 
-  useEffect(() => {
+  const loadFromStorage = useCallback(() => {
     try {
-      const savedCart = localStorage.getItem(STORAGE_KEY_CART);
-      if (savedCart) setCart(JSON.parse(savedCart));
-
       const savedOrders = localStorage.getItem(STORAGE_KEY_ORDERS);
       if (savedOrders) setOrders(JSON.parse(savedOrders));
+
+      const savedCart = localStorage.getItem(STORAGE_KEY_CART);
+      if (savedCart) setCart(JSON.parse(savedCart));
 
       const savedTable = localStorage.getItem(STORAGE_KEY_TABLE);
       const savedType = localStorage.getItem(STORAGE_KEY_TYPE) as 'dine-in' | 'takeaway' | null;
 
       if (savedTable) {
         setTableNumber(savedTable);
-      } else {
-        setShowTableModal(true);
       }
 
       if (savedType) {
         setOrderType(savedType);
       }
     } catch {
-      setShowTableModal(true);
+      // LocalStorage fallback
     }
   }, []);
+
+  useEffect(() => {
+    loadFromStorage();
+    const savedTable = localStorage.getItem(STORAGE_KEY_TABLE);
+    if (!savedTable) setShowTableModal(true);
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY_ORDERS || e.key === STORAGE_KEY_CART) {
+        loadFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, [loadFromStorage]);
 
   const handleSetTable = (table: string) => {
     setTableNumber(table);
@@ -223,10 +241,60 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       tenantOrders,
     };
 
-    setOrders((prev) => [newOrder, ...prev]);
+    setOrders((prev) => {
+      const updated = [newOrder, ...prev];
+      try {
+        localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(updated));
+      } catch {
+        // Fallback
+      }
+      return updated;
+    });
+
     setActiveOrder(newOrder);
     clearCart();
     return newOrder;
+  };
+
+  const updateTenantOrderStatus = (
+    orderId: string,
+    tenantId: string,
+    status: 'antri' | 'dimasak' | 'siap' | 'selesai'
+  ) => {
+    setOrders((prev) => {
+      const updated = prev.map((ord) => {
+        if (ord.id !== orderId) return ord;
+
+        const updatedTenantOrders = ord.tenantOrders.map((to) => {
+          if (to.tenantId === tenantId) {
+            return { ...to, status };
+          }
+          return to;
+        });
+
+        const allFinished = updatedTenantOrders.every((to) => to.status === 'selesai');
+        const anyReady = updatedTenantOrders.some((to) => to.status === 'siap');
+        const newOverallStatus: 'selesai' | 'siap_ambil' | 'diproses' = allFinished
+          ? 'selesai'
+          : anyReady
+          ? 'siap_ambil'
+          : 'diproses';
+
+        return {
+          ...ord,
+          tenantOrders: updatedTenantOrders,
+          overallStatus: newOverallStatus,
+        };
+      });
+
+      try {
+        localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(updated));
+      } catch {
+        // Fallback
+      }
+
+      return updated;
+    });
   };
 
   return (
@@ -252,6 +320,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setActiveOrder,
         showTableModal,
         setShowTableModal,
+        updateTenantOrderStatus,
       }}
     >
       {children}
