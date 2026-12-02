@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { TENANTS } from '@/data/mockData';
+import { useCart } from '@/context/CartContext';
 import { Store, Flame, Coffee, CupSoda } from 'lucide-react';
-import { motion } from 'framer-motion';
 
 interface TenantFilterProps {
   selectedTenantId: string;
@@ -18,6 +18,8 @@ export default function TenantFilter({
   selectedCategory,
   setSelectedCategory,
 }: TenantFilterProps) {
+  const { isTenantOpen } = useCart();
+
   const categories = [
     { id: 'all', label: 'Semua Menu', icon: Store },
     { id: 'makanan', label: 'Makanan Berat', icon: Flame },
@@ -52,6 +54,7 @@ export default function TenantFilter({
 
           {TENANTS.map((tenant) => {
             const isSelected = selectedTenantId === tenant.id;
+            const open = isTenantOpen(tenant.id);
             return (
               <button
                 key={tenant.id}
@@ -60,20 +63,28 @@ export default function TenantFilter({
                 className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
                   isSelected
                     ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
+                    : !open
+                    ? 'bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200/70'
                     : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
                 }`}
               >
                 <span className="text-base">{tenant.avatar}</span>
                 <span>{tenant.name}</span>
-                <span
-                  className={`text-xs px-2 py-0.5 rounded font-bold ${
-                    isSelected
-                      ? 'bg-blue-800 text-blue-100'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  ★ {tenant.rating}
-                </span>
+                {!open ? (
+                  <span className="text-[10px] px-2 py-0.5 rounded font-black uppercase bg-rose-100 text-rose-700">
+                    Tutup
+                  </span>
+                ) : (
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded font-bold ${
+                      isSelected
+                        ? 'bg-blue-800 text-blue-100'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    ★ {tenant.rating}
+                  </span>
+                )}
               </button>
             );
           })}

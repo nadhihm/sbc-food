@@ -36,6 +36,14 @@ interface CartContextType {
     tenantId: string,
     status: 'antri' | 'dimasak' | 'siap' | 'selesai'
   ) => void;
+  confirmOrderPayment: (orderId: string) => void;
+  closedTenants: string[];
+  soldOutMenuIds: string[];
+  toggleTenantOpen: (tenantId: string) => void;
+  toggleMenuAvailability: (menuId: string) => void;
+  resetTenantStock: (menuIds: string[]) => void;
+  isTenantOpen: (tenantId: string) => boolean;
+  isMenuAvailable: (menuId: string, tenantId?: string) => boolean;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -44,6 +52,8 @@ const STORAGE_KEY_ORDERS = 'sbc_food_orders_v1';
 const STORAGE_KEY_CART = 'sbc_food_cart_v1';
 const STORAGE_KEY_TABLE = 'sbc_food_table_v1';
 const STORAGE_KEY_TYPE = 'sbc_food_type_v1';
+const STORAGE_KEY_CLOSED_TENANTS = 'sbc_food_closed_tenants_v1';
+const STORAGE_KEY_SOLD_OUT_MENUS = 'sbc_food_sold_out_menus_v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -53,6 +63,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [showTableModal, setShowTableModal] = useState<boolean>(false);
+  const [closedTenants, setClosedTenants] = useState<string[]>([]);
+  const [soldOutMenuIds, setSoldOutMenuIds] = useState<string[]>([]);
 
   const loadFromStorage = useCallback(() => {
     try {
@@ -72,6 +84,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (savedType) {
         setOrderType(savedType);
       }
+
+      const savedClosed = localStorage.getItem(STORAGE_KEY_CLOSED_TENANTS);
+      if (savedClosed) setClosedTenants(JSON.parse(savedClosed));
+
+      const savedSoldOut = localStorage.getItem(STORAGE_KEY_SOLD_OUT_MENUS);
+      if (savedSoldOut) setSoldOutMenuIds(JSON.parse(savedSoldOut));
     } catch {
       // LocalStorage fallback
     }
@@ -83,7 +101,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (!savedTable) setShowTableModal(true);
 
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY_ORDERS || e.key === STORAGE_KEY_CART) {
+      if (
+        e.key === STORAGE_KEY_ORDERS ||
+        e.key === STORAGE_KEY_CART ||
+        e.key === STORAGE_KEY_CLOSED_TENANTS ||
+        e.key === STORAGE_KEY_SOLD_OUT_MENUS
+      ) {
         loadFromStorage();
       }
     };
@@ -126,7 +149,62 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [orders]);
 
+  const isTenantOpen = useCallback(
+    (tenantId: string) => !closedTenants.includes(tenantId),
+    [closedTenants]
+  );
+
+  const isMenuAvailable = useCallback(
+    (menuId: string, tenantId?: string) => {
+      if (soldOutMenuIds.includes(menuId)) return false;
+      if (tenantId && closedTenants.includes(tenantId)) return false;
+      return true;
+    },
+    [soldOutMenuIds, closedTenants]
+  );
+
+  const toggleTenantOpen = (tenantId: string) => {
+    setClosedTenants((prev) => {
+      const updated = prev.includes(tenantId)
+        ? prev.filter((id) => id !== tenantId)
+        : [...prev, tenantId];
+      try {
+        localStorage.setItem(STORAGE_KEY_CLOSED_TENANTS, JSON.stringify(updated));
+      } catch {
+        // Fallback
+      }
+      return updated;
+    });
+  };
+
+  const toggleMenuAvailability = (menuId: string) => {
+    setSoldOutMenuIds((prev) => {
+      const updated = prev.includes(menuId)
+        ? prev.filter((id) => id !== menuId)
+        : [...prev, menuId];
+      try {
+        localStorage.setItem(STORAGE_KEY_SOLD_OUT_MENUS, JSON.stringify(updated));
+      } catch {
+        // Fallback
+      }
+      return updated;
+    });
+  };
+
+  const resetTenantStock = (menuIds: string[]) => {
+    setSoldOutMenuIds((prev) => {
+      const updated = prev.filter((id) => !menuIds.includes(id));
+      try {
+        localStorage.setItem(STORAGE_KEY_SOLD_OUT_MENUS, JSON.stringify(updated));
+      } catch {
+        // Fallback
+      }
+      return updated;
+    });
+  };
+
   const addToCart = (item: MenuItem, notes: string = '') => {
+    if (!isMenuAvailable(item.id, item.tenantId)) return;
     setCart((prev) => {
       const existingIndex = prev.findIndex(
         (ci) => ci.menuItem.id === item.id && (ci.notes || '') === notes
@@ -237,6 +315,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         hour: '2-digit',
         minute: '2-digit',
       }),
+      createdAtTimestamp: now.getTime(),
       totalAmount: totalPrice,
       tenantOrders,
     };
@@ -297,6 +376,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const confirmOrderPayment = (orderId: string) => {
+    setOrders((prev) => {
+      const updated = prev.map((ord) =>
+        ord.id === orderId ? { ...ord, paymentStatus: 'lunas' as const } : ord
+      );
+      try {
+        localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(updated));
+      } catch {
+        // Fallback
+      }
+      return updated;
+    });
+  };
+
   return (
     <CartContext.Provider
       value={{
@@ -321,6 +414,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         showTableModal,
         setShowTableModal,
         updateTenantOrderStatus,
+        confirmOrderPayment,
+        closedTenants,
+        soldOutMenuIds,
+        toggleTenantOpen,
+        toggleMenuAvailability,
+        resetTenantStock,
+        isTenantOpen,
+        isMenuAvailable,
       }}
     >
       {children}

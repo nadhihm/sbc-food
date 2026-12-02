@@ -56,6 +56,7 @@ export interface Order {
   paymentStatus: 'menunggu_pembayaran' | 'lunas';
   overallStatus: 'diproses' | 'siap_ambil' | 'selesai';
   createdAt: string;
+  createdAtTimestamp?: number;
   totalAmount: number;
   tenantOrders: TenantSubOrder[];
 }

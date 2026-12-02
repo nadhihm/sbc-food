@@ -12,9 +12,12 @@ interface MenuCardProps {
 }
 
 export default function MenuCard({ item }: MenuCardProps) {
-  const { cart, addToCart, updateQuantity } = useCart();
+  const { cart, addToCart, updateQuantity, isTenantOpen, isMenuAvailable } = useCart();
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [note, setNote] = useState('');
+
+  const stallOpen = isTenantOpen(item.tenantId);
+  const available = isMenuAvailable(item.id, item.tenantId);
 
   const cartEntries = cart.filter((ci) => ci.menuItem.id === item.id);
   const totalQtyInCart = cartEntries.reduce((acc, ci) => acc + ci.quantity, 0);
@@ -35,7 +38,11 @@ export default function MenuCard({ item }: MenuCardProps) {
 
   return (
     <>
-      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow duration-200 flex flex-col justify-between group">
+      <div
+        className={`bg-white rounded-lg border border-slate-200 overflow-hidden shadow-xs transition-shadow duration-200 flex flex-col justify-between group ${
+          !available ? 'opacity-75' : 'hover:shadow-md'
+        }`}
+      >
         <div>
           <div className="relative w-full h-48 bg-slate-100 overflow-hidden">
             <Image
@@ -43,8 +50,18 @@ export default function MenuCard({ item }: MenuCardProps) {
               alt={item.name}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover group-hover:scale-102 transition-transform duration-300"
+              className={`object-cover transition-transform duration-300 ${
+                !available ? 'grayscale' : 'group-hover:scale-102'
+              }`}
             />
+
+            {!available && (
+              <div className="absolute inset-0 bg-slate-950/55 flex items-center justify-center z-10">
+                <span className="px-3.5 py-1.5 rounded-md bg-rose-700 text-white text-xs font-black tracking-wider uppercase shadow">
+                  {!stallOpen ? 'Stan Sedang Tutup' : 'Stok Habis'}
+                </span>
+              </div>
+            )}
 
             <div className="absolute top-2.5 left-2.5 bg-blue-950/90 text-white text-xs font-bold px-2.5 py-1 rounded">
               {item.tenantName}
@@ -86,44 +103,56 @@ export default function MenuCard({ item }: MenuCardProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowNoteModal(true)}
-              className="p-2.5 rounded-lg border border-slate-300 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
-              title="Tambah Catatan"
-            >
-              <MessageSquare className="w-4 h-4" />
-            </button>
-
-            {totalQtyInCart === 0 ? (
+            {!available ? (
               <button
                 type="button"
-                onClick={() => addToCart(item)}
-                className="flex items-center gap-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-lg shadow-xs transition cursor-pointer"
+                disabled
+                className="bg-slate-200 text-slate-500 text-xs sm:text-sm font-bold px-4 py-2.5 rounded-lg cursor-not-allowed"
               >
-                <Plus className="w-4 h-4" />
-                <span>Tambah</span>
+                {!stallOpen ? 'Stan Tutup' : 'Habis'}
               </button>
             ) : (
-              <div className="flex items-center bg-blue-50 border border-blue-300 rounded-lg px-2 py-1">
+              <>
                 <button
                   type="button"
-                  onClick={() => updateQuantity(item.id, -1)}
-                  className="p-1 text-blue-900 hover:bg-blue-200/70 rounded transition cursor-pointer"
+                  onClick={() => setShowNoteModal(true)}
+                  className="p-2.5 rounded-lg border border-slate-300 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
+                  title="Tambah Catatan"
                 >
-                  <Minus className="w-4 h-4" />
+                  <MessageSquare className="w-4 h-4" />
                 </button>
-                <span className="text-sm font-black text-blue-950 px-2.5 min-w-[28px] text-center">
-                  {totalQtyInCart}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => addToCart(item)}
-                  className="p-1 text-blue-900 hover:bg-blue-200/70 rounded transition cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
+
+                {totalQtyInCart === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => addToCart(item)}
+                    className="flex items-center gap-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-lg shadow-xs transition cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Tambah</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center bg-blue-50 border border-blue-300 rounded-lg px-2 py-1">
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(item.id, -1)}
+                      className="p-1 text-blue-900 hover:bg-blue-200/70 rounded transition cursor-pointer"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="text-sm font-black text-blue-950 px-2.5 min-w-[28px] text-center">
+                      {totalQtyInCart}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => addToCart(item)}
+                      className="p-1 text-blue-900 hover:bg-blue-200/70 rounded transition cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

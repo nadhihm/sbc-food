@@ -17,7 +17,7 @@ interface ChatMessage {
 export default function VirtualConcierge() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
-  const { addToCart } = useCart();
+  const { addToCart, isMenuAvailable } = useCart();
   const [addedIds, setAddedIds] = useState<string[]>([]);
 
   const initialMessages: ChatMessage[] = [
@@ -51,23 +51,24 @@ export default function VirtualConcierge() {
 
     setTimeout(() => {
       const q = userText.toLowerCase();
+      const availableMenus = MENU_ITEMS.filter((m) => isMenuAvailable(m.id, m.tenantId));
       let matched: MenuItem[] = [];
       let botReply = '';
 
       if (q.includes('pedas') || q.includes('geprek') || q.includes('sambal')) {
-        matched = MENU_ITEMS.filter((m) => (m.spicyLevel && m.spicyLevel > 0) || m.name.toLowerCase().includes('geprek'));
+        matched = availableMenus.filter((m) => (m.spicyLevel && m.spicyLevel > 0) || m.name.toLowerCase().includes('geprek'));
         botReply = 'Rekomendasi menu pedas mantap di SBC Food yang paling favorit:';
       } else if (q.includes('pempek') || q.includes('cuko') || q.includes('palembang') || q.includes('kapal')) {
-        matched = MENU_ITEMS.filter((m) => m.tenantId === 't-pempek');
+        matched = availableMenus.filter((m) => m.tenantId === 't-pempek');
         botReply = 'Cita rasa khas Palembang dari Stan Pempek Cek Ayu:';
       } else if (q.includes('minum') || q.includes('haus') || q.includes('jus') || q.includes('segar') || q.includes('kopi')) {
-        matched = MENU_ITEMS.filter((m) => m.category === 'minuman');
+        matched = availableMenus.filter((m) => m.category === 'minuman');
         botReply = 'Pelepas dahaga segar dari Stan Jus Buah & Kopi SBC:';
       } else if (q.includes('hemat') || q.includes('murah') || q.includes('15') || q.includes('budget')) {
-        matched = MENU_ITEMS.filter((m) => m.price <= 14000);
+        matched = availableMenus.filter((m) => m.price <= 14000);
         botReply = 'Menu ramah kantong mahasiswa di bawah Rp 15.000:';
       } else {
-        matched = MENU_ITEMS.filter(
+        matched = availableMenus.filter(
           (m) =>
             m.name.toLowerCase().includes(q) ||
             m.description.toLowerCase().includes(q) ||
@@ -76,8 +77,8 @@ export default function VirtualConcierge() {
         if (matched.length > 0) {
           botReply = `Berikut menu yang cocok dengan "${userText}":`;
         } else {
-          matched = MENU_ITEMS.filter((m) => m.isPopular);
-          botReply = `Belum menemukan menu persis "${userText}". Tapi ini menu terlaris hari ini di SBC Food:`;
+          matched = availableMenus.filter((m) => m.isPopular);
+          botReply = `Belum menemukan menu persis "${userText}". Tapi ini menu terlaris yang tersedia saat ini:`;
         }
       }
 
