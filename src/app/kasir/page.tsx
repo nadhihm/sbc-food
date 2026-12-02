@@ -69,6 +69,7 @@ interface AuditEntry {
 const STORAGE_KEY_KASIR_AUTH = 'sbc_kasir_auth_v1';
 const STORAGE_KEY_KASIR_ANNOUNCED = 'sbc_kasir_announced_orders_v1';
 const STORAGE_KEY_KASIR_AUDIT = 'sbc_kasir_audit_v1';
+const TENANT_ONLY_USERNAMES = new Set(['kantin3d', 'pempek', 'jus', 'kopi']);
 
 let kasirAudioCtx: AudioContext | null = null;
 
@@ -132,6 +133,7 @@ export default function KasirPortalPage() {
   const [loginError, setLoginError] = useState('');
   const [usernameError, setUsernameError] = useState('');
   const [passwordError, setPasswordError] = useState('');
+  const [fieldsUnlocked, setFieldsUnlocked] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'loket' | 'walkin' | 'laporan' | 'kontrol'>('loket');
@@ -275,6 +277,12 @@ export default function KasirPortalPage() {
       return;
     }
 
+    if (TENANT_ONLY_USERNAMES.has(cleanUser)) {
+      setUsernameError('Akun stan hanya berlaku di halaman /stan.');
+      setLoginError('Akun mitra stan tidak memiliki akses ke Portal Kasir BLU. Silakan login melalui /stan.');
+      return;
+    }
+
     setIsLoggingIn(true);
     try {
       const res = await fetch('/api/kasir/login', {
@@ -312,6 +320,7 @@ export default function KasirPortalPage() {
     setUsernameError('');
     setPasswordError('');
     setShowPassword(false);
+    setFieldsUnlocked(false);
     setActiveTab('loket');
     knownPendingCashRef.current = null;
     try {
@@ -658,9 +667,18 @@ export default function KasirPortalPage() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} noValidate className="space-y-4">
+          <form
+            id="kasir-login-form"
+            onSubmit={handleLogin}
+            noValidate
+            autoComplete="off"
+            className="space-y-4"
+          >
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label
+                htmlFor="kasir-username"
+                className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+              >
                 Username Kasir / BLU
               </label>
               <div className="relative">
@@ -670,8 +688,14 @@ export default function KasirPortalPage() {
                   }`}
                 />
                 <input
+                  id="kasir-username"
+                  name="kasir_username_field"
                   type="text"
-                  autoComplete="username"
+                  autoComplete="off"
+                  data-lpignore="true"
+                  readOnly={!fieldsUnlocked}
+                  onFocus={() => setFieldsUnlocked(true)}
+                  onPointerDown={() => setFieldsUnlocked(true)}
                   placeholder="Masukkan username petugas"
                   value={usernameInput}
                   onChange={(e) => {
@@ -695,7 +719,10 @@ export default function KasirPortalPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label
+                htmlFor="kasir-password"
+                className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+              >
                 Password
               </label>
               <div className="relative">
@@ -705,8 +732,14 @@ export default function KasirPortalPage() {
                   }`}
                 />
                 <input
+                  id="kasir-password"
+                  name="kasir_password_field"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  readOnly={!fieldsUnlocked}
+                  onFocus={() => setFieldsUnlocked(true)}
+                  onPointerDown={() => setFieldsUnlocked(true)}
                   placeholder="Masukkan password petugas"
                   value={passwordInput}
                   onChange={(e) => {

@@ -42,6 +42,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (['kantin3d', 'pempek', 'jus', 'kopi'].includes(username)) {
+      return NextResponse.json(
+        { ok: false, message: 'Akun stan tidak berwenang mengakses portal kasir. Gunakan halaman /stan.' },
+        { status: 403 }
+      );
+    }
+
     if (supabase) {
       const { data, error } = await supabase.rpc('verify_cashier_login', {
         p_username: username,

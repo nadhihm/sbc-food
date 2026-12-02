@@ -44,6 +44,7 @@ interface AuthenticatedTenant {
 }
 
 const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
+const CASHIER_ONLY_USERNAMES = new Set(['kasir01', 'adminblu']);
 
 const STORAGE_KEY_AUTH = 'sbc_tenant_auth_v1';
 
@@ -292,6 +293,7 @@ export default function StanKitchenPage() {
   const [loginError, setLoginError] = useState<string>('');
   const [usernameError, setUsernameError] = useState<string>('');
   const [passwordError, setPasswordError] = useState<string>('');
+  const [fieldsUnlocked, setFieldsUnlocked] = useState<boolean>(false);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'antrean' | 'stok' | 'omzet'>('antrean');
   const [statusFilter, setStatusFilter] = useState<'all' | 'antri' | 'dimasak' | 'siap' | 'selesai'>('all');
@@ -354,6 +356,12 @@ export default function StanKitchenPage() {
       return;
     }
 
+    if (CASHIER_ONLY_USERNAMES.has(cleanUser)) {
+      setUsernameError('Akun kasir/BLU hanya dapat digunakan di halaman /kasir.');
+      setLoginError('Akun Kasir Sentral / Admin BLU tidak bisa masuk ke menu Stan. Silakan login melalui /kasir.');
+      return;
+    }
+
     if (!supabase) {
       setLoginError('Konfigurasi server database Supabase belum tersedia.');
       return;
@@ -372,7 +380,7 @@ export default function StanKitchenPage() {
       }
 
       const row = Array.isArray(data) ? data[0] : data;
-      if (row && row.tenant_id) {
+      if (row && row.tenant_id && KNOWN_TENANT_IDS.has(row.tenant_id)) {
         const safeSession: AuthenticatedTenant = {
           tenantId: row.tenant_id,
           username: row.username,
@@ -406,6 +414,7 @@ export default function StanKitchenPage() {
     setUsernameError('');
     setPasswordError('');
     setShowPassword(false);
+    setFieldsUnlocked(false);
     try {
       localStorage.removeItem(STORAGE_KEY_AUTH);
     } catch {
@@ -764,9 +773,18 @@ export default function StanKitchenPage() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} noValidate className="space-y-4">
+          <form
+            id="stan-login-form"
+            onSubmit={handleLogin}
+            noValidate
+            autoComplete="off"
+            className="space-y-4"
+          >
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label
+                htmlFor="stan-username"
+                className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+              >
                 Username Stan
               </label>
               <div className="relative">
@@ -776,8 +794,14 @@ export default function StanKitchenPage() {
                   }`}
                 />
                 <input
+                  id="stan-username"
+                  name="stan_username_field"
                   type="text"
-                  autoComplete="username"
+                  autoComplete="off"
+                  data-lpignore="true"
+                  readOnly={!fieldsUnlocked}
+                  onFocus={() => setFieldsUnlocked(true)}
+                  onPointerDown={() => setFieldsUnlocked(true)}
                   placeholder="Masukkan username stan"
                   value={usernameInput}
                   onChange={(e) => {
@@ -801,7 +825,10 @@ export default function StanKitchenPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label
+                htmlFor="stan-password"
+                className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+              >
                 Password Stan
               </label>
               <div className="relative">
@@ -811,8 +838,14 @@ export default function StanKitchenPage() {
                   }`}
                 />
                 <input
+                  id="stan-password"
+                  name="stan_password_field"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  readOnly={!fieldsUnlocked}
+                  onFocus={() => setFieldsUnlocked(true)}
+                  onPointerDown={() => setFieldsUnlocked(true)}
                   placeholder="Masukkan password stan"
                   value={passwordInput}
                   onChange={(e) => {
