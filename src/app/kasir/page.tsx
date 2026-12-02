@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { TENANTS } from '@/data/mockData';
+import { TENANTS, MENU_ITEMS } from '@/data/mockData';
+import { CartItem, MenuItem, Order } from '@/types';
 import {
   useCart,
   getOrderDeadlineMs,
@@ -35,6 +36,14 @@ import {
   MapPin,
   Wallet,
   XCircle,
+  Printer,
+  Plus,
+  Minus,
+  ShoppingBag,
+  Trash2,
+  SlidersHorizontal,
+  X,
+  History,
 } from 'lucide-react';
 
 interface CashierSession {
@@ -45,8 +54,21 @@ interface CashierSession {
   counter: string;
 }
 
+interface AuditEntry {
+  orderId: string;
+  customerName: string;
+  verifiedBy: string;
+  verifiedRole: string;
+  verifiedAt: string;
+  paymentMethod: 'qris' | 'tunai_kasir';
+  totalAmount: number;
+  cashReceived?: number;
+  changeAmount?: number;
+}
+
 const STORAGE_KEY_KASIR_AUTH = 'sbc_kasir_auth_v1';
 const STORAGE_KEY_KASIR_ANNOUNCED = 'sbc_kasir_announced_orders_v1';
+const STORAGE_KEY_KASIR_AUDIT = 'sbc_kasir_audit_v1';
 
 let kasirAudioCtx: AudioContext | null = null;
 
@@ -112,7 +134,7 @@ export default function KasirPortalPage() {
   const [passwordError, setPasswordError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'loket' | 'laporan'>('loket');
+  const [activeTab, setActiveTab] = useState<'loket' | 'walkin' | 'laporan' | 'kontrol'>('loket');
   const [paymentFilter, setPaymentFilter] = useState<'pending' | 'lunas' | 'dibatalkan' | 'all'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [cashTenderedMap, setCashTenderedMap] = useState<Record<string, string>>({});
@@ -122,14 +144,34 @@ export default function KasirPortalPage() {
   const [copiedRecap, setCopiedRecap] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
+  // Audit & Thermal Receipt state
+  const [auditMap, setAuditMap] = useState<Record<string, AuditEntry>>({});
+  const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+
+  // Walk-In POS state
+  const [walkInTenantFilter, setWalkInTenantFilter] = useState<string>('all');
+  const [walkInSearch, setWalkInSearch] = useState<string>('');
+  const [walkInCart, setWalkInCart] = useState<CartItem[]>([]);
+  const [walkInCustomerName, setWalkInCustomerName] = useState<string>('');
+  const [walkInOrderType, setWalkInOrderType] = useState<'dine-in' | 'takeaway'>('dine-in');
+  const [walkInTable, setWalkInTable] = useState<string>('01');
+  const [walkInMethod, setWalkInMethod] = useState<'tunai_kasir' | 'qris'>('tunai_kasir');
+  const [walkInCash, setWalkInCash] = useState<string>('');
+  const [walkInError, setWalkInError] = useState<string>('');
+
   const knownPendingCashRef = useRef<Set<string> | null>(null);
 
-  const { orders, confirmOrderPayment, cancelOrder, syncStatus, isOrdersReady } = useCart();
-
-  useEffect(() => {
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const {
+    orders,
+    confirmOrderPayment,
+    cancelOrder,
+    createWalkInOrder,
+    toggleTenantOpen,
+    isTenantOpen,
+    isMenuAvailable,
+    syncStatus,
+    isOrdersReady,
+  } = useCart();
 
   useEffect(() => {
     try {
@@ -140,9 +182,18 @@ export default function KasirPortalPage() {
           setCurrentUser(parsed);
         }
       }
+      const savedAudit = localStorage.getItem(STORAGE_KEY_KASIR_AUDIT);
+      if (savedAudit) {
+        setAuditMap(JSON.parse(savedAudit));
+      }
     } catch {
       // Fallback
     }
+  }, []);
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
   }, []);
 
   useEffect(() => {
@@ -166,6 +217,40 @@ export default function KasirPortalPage() {
     const t = setTimeout(() => setToastMessage(''), 4000);
     return () => clearTimeout(t);
   }, [toastMessage]);
+
+  const recordAuditEntry = useCallback(
+    (
+      ord: Pick<Order, 'id' | 'customerName' | 'paymentMethod' | 'totalAmount'>,
+      cashReceived?: number
+    ) => {
+      if (!currentUser) return;
+      const entry: AuditEntry = {
+        orderId: ord.id,
+        customerName: ord.customerName,
+        verifiedBy: currentUser.fullName,
+        verifiedRole: currentUser.roleLabel,
+        verifiedAt: new Date().toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        paymentMethod: ord.paymentMethod,
+        totalAmount: ord.totalAmount,
+        cashReceived,
+        changeAmount:
+          typeof cashReceived === 'number' ? Math.max(0, cashReceived - ord.totalAmount) : undefined,
+      };
+      setAuditMap((prev) => {
+        const next = { ...prev, [ord.id]: entry };
+        try {
+          localStorage.setItem(STORAGE_KEY_KASIR_AUDIT, JSON.stringify(next));
+        } catch {
+          // Fallback
+        }
+        return next;
+      });
+    },
+    [currentUser]
+  );
 
   const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -206,6 +291,7 @@ export default function KasirPortalPage() {
 
       unlockKasirAudio();
       setCurrentUser(data.user);
+      setActiveTab('loket');
       try {
         localStorage.setItem(STORAGE_KEY_KASIR_AUTH, JSON.stringify(data.user));
       } catch {
@@ -226,6 +312,7 @@ export default function KasirPortalPage() {
     setUsernameError('');
     setPasswordError('');
     setShowPassword(false);
+    setActiveTab('loket');
     knownPendingCashRef.current = null;
     try {
       localStorage.removeItem(STORAGE_KEY_KASIR_AUTH);
@@ -249,7 +336,6 @@ export default function KasirPortalPage() {
     [orders]
   );
 
-  // Notify cashier when a brand-new unpaid cash order arrives
   useEffect(() => {
     if (!currentUser || !isOrdersReady) return;
 
@@ -281,7 +367,7 @@ export default function KasirPortalPage() {
     if (newlyArrived.length > 0) {
       if (soundEnabled) playKasirChime('new_cash');
       showToast(
-        `Tagihan tunai baru masuk: ${newlyArrived[0].customerName} (${newlyArrived[0].id})`
+        `Tagihan baru masuk: ${newlyArrived[0].customerName} (${newlyArrived[0].id})`
       );
     }
 
@@ -379,6 +465,31 @@ export default function KasirPortalPage() {
     });
   }, [orders, bluFeePercent]);
 
+  const walkInMenus = useMemo(() => {
+    return MENU_ITEMS.filter((m) => {
+      const matchTenant = walkInTenantFilter === 'all' || m.tenantId === walkInTenantFilter;
+      const matchSearch =
+        !walkInSearch.trim() ||
+        m.name.toLowerCase().includes(walkInSearch.toLowerCase()) ||
+        m.tenantName.toLowerCase().includes(walkInSearch.toLowerCase());
+      return matchTenant && matchSearch;
+    });
+  }, [walkInTenantFilter, walkInSearch]);
+
+  const walkInTotal = useMemo(
+    () => walkInCart.reduce((acc, ci) => acc + ci.menuItem.price * ci.quantity, 0),
+    [walkInCart]
+  );
+
+  const walkInCashNumeric = Number(walkInCash.replace(/\D/g, '')) || 0;
+  const walkInChange = walkInCashNumeric - walkInTotal;
+  const isWalkInUnderpaid =
+    walkInMethod === 'tunai_kasir' && walkInCash !== '' && walkInChange < 0;
+
+  const auditHistoryList = useMemo(() => {
+    return Object.values(auditMap).reverse();
+  }, [auditMap]);
+
   const formatRupiah = (val: number) => {
     return new Intl.NumberFormat('id-ID', {
       style: 'currency',
@@ -387,10 +498,76 @@ export default function KasirPortalPage() {
     }).format(val);
   };
 
-  const handleConfirmCashPayment = (orderId: string, customerName: string) => {
-    confirmOrderPayment(orderId);
+  const handleConfirmCashPayment = (ord: Order, cashReceived?: number) => {
+    confirmOrderPayment(ord.id);
+    recordAuditEntry(ord, cashReceived);
     if (soundEnabled) playKasirChime('verified');
-    showToast(`Pembayaran tunai ${orderId} (${customerName}) LUNAS. Tiket dapur otomatis terbuka!`);
+    showToast(`Pembayaran ${ord.id} (${ord.customerName}) LUNAS. Tiket dapur otomatis terbuka!`);
+  };
+
+  const handleAddWalkInItem = (menuItem: MenuItem) => {
+    if (!isMenuAvailable(menuItem.id, menuItem.tenantId)) return;
+    setWalkInCart((prev) => {
+      const idx = prev.findIndex((ci) => ci.menuItem.id === menuItem.id);
+      if (idx > -1) {
+        return prev.map((ci, i) =>
+          i === idx ? { ...ci, quantity: ci.quantity + 1 } : ci
+        );
+      }
+      return [...prev, { menuItem, quantity: 1 }];
+    });
+  };
+
+  const handleUpdateWalkInQty = (menuId: string, delta: number) => {
+    setWalkInCart((prev) =>
+      prev
+        .map((ci) => {
+          if (ci.menuItem.id !== menuId) return ci;
+          const nextQty = ci.quantity + delta;
+          return nextQty > 0 ? { ...ci, quantity: nextQty } : null;
+        })
+        .filter((ci): ci is CartItem => ci !== null)
+    );
+  };
+
+  const handleSubmitWalkIn = () => {
+    setWalkInError('');
+    if (walkInCart.length === 0) {
+      setWalkInError('Pilih minimal 1 menu terlebih dahulu.');
+      return;
+    }
+    if (!walkInCustomerName.trim()) {
+      setWalkInError('Nama pemesan wajib diisi.');
+      return;
+    }
+    if (isWalkInUnderpaid) {
+      setWalkInError('Uang tunai diterima kurang dari total tagihan.');
+      return;
+    }
+
+    const created = createWalkInOrder({
+      customerName: walkInCustomerName.trim(),
+      tableNumber: walkInTable,
+      orderType: walkInOrderType,
+      paymentMethod: walkInMethod,
+      items: walkInCart,
+    });
+
+    recordAuditEntry(
+      created,
+      walkInMethod === 'tunai_kasir'
+        ? walkInCash !== ''
+          ? walkInCashNumeric
+          : created.totalAmount
+        : undefined
+    );
+
+    if (soundEnabled) playKasirChime('verified');
+    setWalkInCart([]);
+    setWalkInCustomerName('');
+    setWalkInCash('');
+    setReceiptOrder(created);
+    showToast(`Pesanan Walk-In ${created.id} dibuat & diteruskan ke dapur stan!`);
   };
 
   const handleCopyBluSummary = () => {
@@ -593,6 +770,8 @@ export default function KasirPortalPage() {
     );
   }
 
+  const isAdminBlu = currentUser.role === 'admin_blu';
+
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col pb-20">
       {/* Top Navbar */}
@@ -607,8 +786,14 @@ export default function KasirPortalPage() {
                 <h1 className="text-sm sm:text-lg font-black tracking-tight text-white whitespace-nowrap">
                   Kasir Sentral SBC
                 </h1>
-                <span className="text-[10px] font-bold bg-blue-800 text-blue-200 px-1.5 sm:px-2 py-0.5 rounded border border-blue-700 whitespace-nowrap shrink-0">
-                  {currentUser.role === 'admin_blu' ? 'ADMIN BLU' : 'LOKET KASIR'}
+                <span
+                  className={`text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded border whitespace-nowrap shrink-0 ${
+                    isAdminBlu
+                      ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
+                      : 'bg-blue-800 text-blue-200 border-blue-700'
+                  }`}
+                >
+                  {isAdminBlu ? 'ADMIN BLU' : 'LOKET KASIR'}
                 </span>
               </div>
               <p className="text-[11px] text-blue-200 truncate">
@@ -687,17 +872,21 @@ export default function KasirPortalPage() {
               )}
             </div>
             <h2 className="text-lg sm:text-2xl font-black text-white">
-              Loket Pembayaran Terpusat & Keuangan BLU
+              {isAdminBlu
+                ? 'Pusat Kendali Keuangan & Operasional BLU'
+                : 'Loket Pembayaran Tunai & POS Walk-In'}
             </h2>
             <p className="text-xs text-blue-200 mt-0.5">
-              Verifikasi pembayaran tunai mahasiswa di sini untuk otomatis membuka tiket masak di layar dapur stan.
+              {isAdminBlu
+                ? 'Pantau omzet seluruh stan, atur persentase bagi hasil BLU, kontrol status stan, dan audit transaksi.'
+                : 'Verifikasi pembayaran tunai mahasiswa, layani pemesanan langsung di loket, dan cetak struk resmi.'}
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3">
             <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
               <span className="text-[10px] text-amber-200 block font-bold uppercase tracking-wider">
-                Menunggu Bayar Tunai
+                Menunggu Bayar
               </span>
               <span className="text-lg sm:text-xl font-black text-amber-300">
                 {pendingCashOrders.length} Antrean
@@ -706,28 +895,32 @@ export default function KasirPortalPage() {
 
             <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
               <span className="text-[10px] text-blue-200 block font-bold uppercase tracking-wider">
-                Omzet Lunas Sentra
+                {isAdminBlu ? 'Omzet Lunas Sentra' : 'Tunai Diterima Loket'}
               </span>
               <span className="text-lg sm:text-xl font-black text-emerald-300">
-                {formatRupiah(totalPaidAmount)}
+                {formatRupiah(isAdminBlu ? totalPaidAmount : cashPaidAmount)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs">
+        {/* Role-Aware Navigation Tabs */}
+        <div
+          className={`grid gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs ${
+            isAdminBlu ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+          }`}
+        >
           <button
             type="button"
             onClick={() => setActiveTab('loket')}
-            className={`py-2.5 px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-2 ${
+            className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
               activeTab === 'loket'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <Banknote className="w-4 h-4 shrink-0" />
-            <span>Loket Pembayaran Tunai</span>
+            <span className="truncate">Loket Bayar</span>
             {pendingCashOrders.length > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
@@ -741,22 +934,51 @@ export default function KasirPortalPage() {
 
           <button
             type="button"
+            onClick={() => setActiveTab('walkin')}
+            className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              activeTab === 'walkin'
+                ? 'bg-blue-900 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <ShoppingBag className="w-4 h-4 shrink-0" />
+            <span className="truncate">Input Walk-In</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('laporan')}
-            className={`py-2.5 px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-2 ${
+            className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
               activeTab === 'laporan'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <TrendingUp className="w-4 h-4 shrink-0" />
-            <span>Rekap Omzet & Bagi Hasil BLU</span>
+            <span className="truncate">
+              {isAdminBlu ? 'Omzet & BLU' : 'Setoran Shift'}
+            </span>
           </button>
+
+          {isAdminBlu && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('kontrol')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'kontrol'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              <span className="truncate">Stan & Audit</span>
+            </button>
+          )}
         </div>
 
         {/* TAB 1: LOKET PEMBAYARAN TUNAI */}
         {activeTab === 'loket' && (
           <div className="space-y-4">
-            {/* Search & Filter Row */}
             <div className="bg-white rounded-lg p-3.5 border border-slate-300 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
                 <button
@@ -828,12 +1050,12 @@ export default function KasirPortalPage() {
                 <Banknote className="w-12 h-12 text-slate-300 mx-auto mb-2" />
                 <h3 className="text-base font-bold text-slate-900 mb-1">
                   {paymentFilter === 'pending'
-                    ? 'Tidak Ada Tagihan Tunai Menunggu'
+                    ? 'Tidak Ada Tagihan Menunggu'
                     : 'Belum Ada Transaksi'}
                 </h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   {paymentFilter === 'pending'
-                    ? 'Semua pesanan tunai sudah lunas atau belum ada mahasiswa yang memilih pembayaran tunai di kasir.'
+                    ? 'Semua pesanan tunai sudah lunas atau belum ada mahasiswa yang menunggu pembayaran.'
                     : 'Data transaksi dari seluruh stan akan otomatis tampil di sini.'}
                 </p>
               </div>
@@ -850,6 +1072,7 @@ export default function KasirPortalPage() {
                   const cashNumeric = Number(cashStr.replace(/\D/g, '')) || 0;
                   const changeAmount = cashNumeric - ord.totalAmount;
                   const isUnderpaid = cashStr !== '' && changeAmount < 0;
+                  const auditInfo = auditMap[ord.id];
 
                   return (
                     <div
@@ -978,7 +1201,6 @@ export default function KasirPortalPage() {
                           </div>
                         ) : isPending ? (
                           <>
-                            {/* Cash Received & Change Calculator */}
                             {ord.paymentMethod === 'tunai_kasir' && (
                               <div className="bg-white border border-slate-300 rounded-lg p-3 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
@@ -1070,7 +1292,16 @@ export default function KasirPortalPage() {
                               <button
                                 type="button"
                                 disabled={ord.paymentMethod === 'tunai_kasir' && isUnderpaid}
-                                onClick={() => handleConfirmCashPayment(ord.id, ord.customerName)}
+                                onClick={() =>
+                                  handleConfirmCashPayment(
+                                    ord,
+                                    ord.paymentMethod === 'tunai_kasir'
+                                      ? cashStr !== ''
+                                        ? cashNumeric
+                                        : ord.totalAmount
+                                      : undefined
+                                  )
+                                }
                                 className="sm:col-span-2 py-2.5 px-3 bg-emerald-700 hover:bg-emerald-600 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -1083,9 +1314,25 @@ export default function KasirPortalPage() {
                             </div>
                           </>
                         ) : (
-                          <div className="flex items-center justify-between text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
-                            <span>Pembayaran terverifikasi — diteruskan ke dapur stan</span>
-                            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
+                              <span className="truncate">
+                                {auditInfo
+                                  ? `Diverifikasi: ${auditInfo.verifiedBy} • ${auditInfo.verifiedAt} WIB`
+                                  : ord.paymentMethod === 'qris'
+                                    ? 'Terbayar QRIS Sentral BLU'
+                                    : 'Pembayaran tunai terverifikasi'}
+                              </span>
+                              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setReceiptOrder(ord)}
+                              className="w-full py-2 bg-white hover:bg-blue-50 text-blue-950 border border-blue-300 font-bold text-xs rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <Printer className="w-3.5 h-3.5 text-blue-900" />
+                              <span>Cetak Struk Resmi Lunas</span>
+                            </button>
                           </div>
                         )}
                       </div>
@@ -1097,10 +1344,299 @@ export default function KasirPortalPage() {
           </div>
         )}
 
-        {/* TAB 2: REKAP OMZET & BAGI HASIL BLU */}
+        {/* TAB 2: INPUT PESANAN WALK-IN / OFFLINE POS */}
+        {activeTab === 'walkin' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+            {/* Left: Menu Picker */}
+            <div className="lg:col-span-2 bg-white rounded-lg border border-slate-300 shadow-xs p-4 space-y-3.5">
+              <div className="border-b border-slate-200 pb-3">
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                  Input Pemesanan Langsung di Loket (Walk-In POS)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Untuk tamu kampus, dosen, atau mahasiswa yang memesan langsung lewat petugas kasir.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setWalkInTenantFilter('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border shrink-0 cursor-pointer ${
+                      walkInTenantFilter === 'all'
+                        ? 'bg-blue-900 text-white border-blue-900'
+                        : 'bg-slate-50 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Semua Stan
+                  </button>
+                  {TENANTS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setWalkInTenantFilter(t.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border shrink-0 cursor-pointer ${
+                        walkInTenantFilter === t.id
+                          ? 'bg-blue-900 text-white border-blue-900'
+                          : 'bg-slate-50 text-slate-700 border-slate-300'
+                      }`}
+                    >
+                      {t.avatar} {t.name}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative sm:w-52">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={walkInSearch}
+                    onChange={(e) => setWalkInSearch(e.target.value)}
+                    placeholder="Cari menu..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-900 text-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {walkInMenus.map((m) => {
+                  const open = isTenantOpen(m.tenantId);
+                  const available = isMenuAvailable(m.id, m.tenantId);
+                  const inCart = walkInCart.find((ci) => ci.menuItem.id === m.id);
+
+                  return (
+                    <div
+                      key={m.id}
+                      className={`border rounded-lg p-3 flex items-center justify-between gap-2.5 ${
+                        available ? 'border-slate-200 bg-slate-50' : 'border-rose-200 bg-rose-50/40 opacity-70'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold text-blue-900 block">
+                          {m.tenantName}
+                        </span>
+                        <h4 className="text-xs font-bold text-slate-900 truncate">{m.name}</h4>
+                        <span className="text-xs font-black text-blue-950">
+                          {formatRupiah(m.price)}
+                        </span>
+                      </div>
+
+                      {!available ? (
+                        <span className="text-[10px] font-black text-rose-700 bg-rose-100 px-2 py-1 rounded border border-rose-200 shrink-0">
+                          {!open ? 'Stan Tutup' : 'Habis'}
+                        </span>
+                      ) : !inCart ? (
+                        <button
+                          type="button"
+                          onClick={() => handleAddWalkInItem(m)}
+                          className="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold rounded-md flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Pilih</span>
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1 bg-white border border-blue-300 rounded-md px-1.5 py-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateWalkInQty(m.id, -1)}
+                            className="p-1 text-blue-900 hover:bg-blue-50 rounded cursor-pointer"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="text-xs font-black text-blue-950 px-1.5">
+                            {inCart.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateWalkInQty(m.id, 1)}
+                            className="p-1 text-blue-900 hover:bg-blue-50 rounded cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right: Walk-In Checkout Form */}
+            <div className="bg-white rounded-lg border border-slate-300 shadow-xs p-4 space-y-3.5">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                <h3 className="text-sm font-extrabold text-blue-950">
+                  Ringkasan Order Loket
+                </h3>
+                {walkInCart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setWalkInCart([])}
+                    className="text-[11px] font-bold text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Kosongkan</span>
+                  </button>
+                )}
+              </div>
+
+              {walkInError && (
+                <div className="p-2.5 rounded-lg bg-red-50 border border-red-300 text-red-700 text-xs font-semibold flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                  <span>{walkInError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  Nama Pemesan <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={walkInCustomerName}
+                  onChange={(e) => {
+                    setWalkInCustomerName(e.target.value);
+                    if (walkInError) setWalkInError('');
+                  }}
+                  placeholder="Contoh: Pak Budi / Tamu BLU"
+                  className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-900 text-slate-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                    Layanan
+                  </label>
+                  <select
+                    value={walkInOrderType}
+                    onChange={(e) =>
+                      setWalkInOrderType(e.target.value as 'dine-in' | 'takeaway')
+                    }
+                    className="w-full px-2.5 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+                  >
+                    <option value="dine-in">Makan di Meja</option>
+                    <option value="takeaway">Bungkus</option>
+                  </select>
+                </div>
+
+                {walkInOrderType === 'dine-in' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                      Nomor Meja
+                    </label>
+                    <select
+                      value={walkInTable}
+                      onChange={(e) => setWalkInTable(e.target.value)}
+                      className="w-full px-2.5 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+                    >
+                      {Array.from({ length: 20 }, (_, i) =>
+                        String(i + 1).padStart(2, '0')
+                      ).map((num) => (
+                        <option key={num} value={num}>
+                          Meja {num}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Cart Items */}
+              <div className="border-t border-b border-slate-200 py-2.5 space-y-2 max-h-48 overflow-y-auto">
+                {walkInCart.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-4">
+                    Belum ada menu dipilih.
+                  </p>
+                ) : (
+                  walkInCart.map((ci) => (
+                    <div
+                      key={ci.menuItem.id}
+                      className="flex items-center justify-between text-xs gap-2"
+                    >
+                      <span className="text-slate-800 font-semibold truncate">
+                        {ci.quantity}x {ci.menuItem.name}
+                      </span>
+                      <span className="font-bold text-blue-950 shrink-0">
+                        {formatRupiah(ci.menuItem.price * ci.quantity)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-600">Total Tagihan</span>
+                <span className="text-lg font-black text-blue-950">
+                  {formatRupiah(walkInTotal)}
+                </span>
+              </div>
+
+              {/* Payment Method */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWalkInMethod('tunai_kasir')}
+                  className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${
+                    walkInMethod === 'tunai_kasir'
+                      ? 'bg-blue-900 text-white border-blue-900'
+                      : 'bg-slate-50 text-slate-700 border-slate-300'
+                  }`}
+                >
+                  Tunai Loket
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWalkInMethod('qris')}
+                  className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${
+                    walkInMethod === 'qris'
+                      ? 'bg-blue-900 text-white border-blue-900'
+                      : 'bg-slate-50 text-slate-700 border-slate-300'
+                  }`}
+                >
+                  QRIS Loket
+                </button>
+              </div>
+
+              {walkInMethod === 'tunai_kasir' && walkInTotal > 0 && (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-1.5">
+                  <input
+                    type="number"
+                    min={0}
+                    value={walkInCash}
+                    onChange={(e) => setWalkInCash(e.target.value)}
+                    placeholder="Uang diterima (kosongkan jika pas)"
+                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded text-slate-900"
+                  />
+                  {walkInCash !== '' && (
+                    <p
+                      className={`text-[11px] font-bold ${
+                        walkInChange >= 0 ? 'text-emerald-700' : 'text-red-600'
+                      }`}
+                    >
+                      {walkInChange >= 0
+                        ? `Kembalian: ${formatRupiah(walkInChange)}`
+                        : `Kurang ${formatRupiah(Math.abs(walkInChange))}`}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleSubmitWalkIn}
+                className="w-full py-3 bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Buat & Lunaskan + Cetak Struk</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: REKAP OMZET (Role-Aware: Shift Kasir vs Full BLU Admin) */}
         {activeTab === 'laporan' && (
           <div className="space-y-4">
-            {/* Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="bg-white rounded-lg p-4 border border-slate-300 shadow-xs">
                 <div className="flex items-center justify-between mb-1">
@@ -1143,145 +1679,434 @@ export default function KasirPortalPage() {
                   {formatRupiah(cashPaidAmount)}
                 </p>
                 <span className="text-[11px] text-slate-500">
-                  Menunggu bayar: {formatRupiah(totalPendingAmount)}
+                  Wajib disetor kasir ke bendahara BLU
                 </span>
               </div>
 
               <div className="bg-blue-950 text-white rounded-lg p-4 border border-blue-900 shadow-xs">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[11px] font-bold text-blue-200 uppercase tracking-wider">
-                    Hak Pengelola BLU ({bluFeePercent}%)
+                    {isAdminBlu ? `Hak Pengelola BLU (${bluFeePercent}%)` : 'Menunggu Pembayaran'}
                   </span>
                   <ShieldCheck className="w-4 h-4 text-amber-300" />
                 </div>
                 <p className="text-xl font-black text-amber-300">
-                  {formatRupiah(totalBluShare)}
+                  {formatRupiah(isAdminBlu ? totalBluShare : totalPendingAmount)}
                 </p>
                 <span className="text-[11px] text-blue-200">
-                  Hak bersih tenant: {formatRupiah(totalTenantNet)}
+                  {isAdminBlu
+                    ? `Hak bersih tenant: ${formatRupiah(totalTenantNet)}`
+                    : `${pendingCashOrders.length} transaksi belum lunas`}
                 </span>
               </div>
             </div>
 
-            {/* Fee Split Selector & Export Actions */}
-            <div className="bg-white rounded-lg p-4 border border-slate-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="text-xs font-bold text-slate-700">
-                  Skema Bagi Hasil BLU:
-                </span>
-                {[5, 10, 15].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => setBluFeePercent(pct)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                      bluFeePercent === pct
-                        ? 'bg-blue-900 text-white border-blue-900'
-                        : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
-                    }`}
-                  >
-                    {100 - pct}% Stan : {pct}% BLU
-                  </button>
-                ))}
+            {isAdminBlu ? (
+              <>
+                <div className="bg-white rounded-lg p-4 border border-slate-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-xs font-bold text-slate-700">
+                      Skema Bagi Hasil BLU:
+                    </span>
+                    {[5, 10, 15].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setBluFeePercent(pct)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                          bluFeePercent === pct
+                            ? 'bg-blue-900 text-white border-blue-900'
+                            : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {100 - pct}% Stan : {pct}% BLU
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyBluSummary}
+                      className="px-3.5 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedRecap ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-700" />
+                          <span>Tersalin!</span>
+                        </>
+                      ) : (
+                        <>
+                          <ClipboardCopy className="w-3.5 h-3.5" />
+                          <span>Salin Ringkasan</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleExportCsv}
+                      className="px-3.5 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Unduh CSV Excel</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-lg border border-slate-300 shadow-xs overflow-hidden">
+                  <div className="p-4 border-b border-slate-200">
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                      Rekap Pendapatan & Penyelesaian Bagi Hasil Per Stan
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Khusus otoritas Admin Keuangan BLU UIN Raden Fatah Palembang.
+                    </p>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase tracking-wider text-[11px]">
+                          <th className="py-3 px-4 font-bold">Nama Stan</th>
+                          <th className="py-3 px-3 font-bold text-center">Order</th>
+                          <th className="py-3 px-3 font-bold text-right">QRIS Lunas</th>
+                          <th className="py-3 px-3 font-bold text-right">Tunai Lunas</th>
+                          <th className="py-3 px-3 font-bold text-right">Total Lunas</th>
+                          <th className="py-3 px-3 font-bold text-right">
+                            Hak Stan ({100 - bluFeePercent}%)
+                          </th>
+                          <th className="py-3 px-4 font-bold text-right">
+                            Setoran BLU ({bluFeePercent}%)
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {tenantBreakdown.map((t) => (
+                          <tr key={t.id} className="hover:bg-slate-50/70">
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2">
+                                <span className="text-base">{t.avatar}</span>
+                                <div>
+                                  <span className="font-bold text-slate-900 block">{t.name}</span>
+                                  <span className="text-[11px] text-slate-500">{t.location}</span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 text-center font-bold text-slate-700">
+                              {t.txCount}
+                            </td>
+                            <td className="py-3 px-3 text-right font-semibold text-blue-900">
+                              {formatRupiah(t.qrisTotal)}
+                            </td>
+                            <td className="py-3 px-3 text-right font-semibold text-emerald-700">
+                              {formatRupiah(t.cashPaidTotal)}
+                            </td>
+                            <td className="py-3 px-3 text-right font-black text-slate-900">
+                              {formatRupiah(t.paidTotal)}
+                            </td>
+                            <td className="py-3 px-3 text-right font-bold text-emerald-800">
+                              {formatRupiah(t.netForTenant)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-bold text-blue-950">
+                              {formatRupiah(t.bluFee)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="bg-white rounded-lg p-5 border border-slate-300 shadow-xs space-y-3">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-3">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                      Ringkasan Setoran Shift Kasir Loket
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Pengaturan persentase bagi hasil BLU & laporan penuh stan hanya tersedia untuk akun <strong>Admin BLU</strong>.
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-bold bg-blue-50 text-blue-900 px-2.5 py-1 rounded border border-blue-200 shrink-0">
+                    Mode Kasir Loket
+                  </span>
+                </div>
+
+                {auditHistoryList.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    Belum ada transaksi yang diverifikasi pada sesi ini.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {auditHistoryList.slice(0, 10).map((entry) => (
+                      <div
+                        key={entry.orderId}
+                        className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                      >
+                        <div>
+                          <span className="font-mono font-bold text-blue-950">{entry.orderId}</span>
+                          <span className="text-slate-600 ml-2 font-semibold">{entry.customerName}</span>
+                          <span className="text-[11px] text-slate-500 block">
+                            {entry.verifiedBy} • {entry.verifiedAt} WIB
+                          </span>
+                        </div>
+                        <span className="font-black text-emerald-700 shrink-0">
+                          {formatRupiah(entry.totalAmount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
+            )}
+          </div>
+        )}
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyBluSummary}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  {copiedRecap ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>Tersalin!</span>
-                    </>
-                  ) : (
-                    <>
-                      <ClipboardCopy className="w-3.5 h-3.5" />
-                      <span>Salin Ringkasan</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="px-3.5 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Unduh CSV Excel</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Per-Tenant Settlement Table */}
-            <div className="bg-white rounded-lg border border-slate-300 shadow-xs overflow-hidden">
-              <div className="p-4 border-b border-slate-200">
+        {/* TAB 4 (ADMIN BLU ONLY): KONTROL STAN & JEJAK AUDIT */}
+        {activeTab === 'kontrol' && isAdminBlu && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-3">
+              <div className="border-b border-slate-200 pb-2.5">
                 <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                  Rekap Pendapatan & Penyelesaian Bagi Hasil Per Stan
+                  Kontrol Operasional Stan Sentra SBC (Admin BLU)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Rincian setoran masing-masing mitra kantin SBC UIN Raden Fatah Palembang.
+                  Buka atau tutup akses pemesanan stan secara terpusat (otomatis tersinkron ke mahasiswa & dapur).
                 </p>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase tracking-wider text-[11px]">
-                      <th className="py-3 px-4 font-bold">Nama Stan</th>
-                      <th className="py-3 px-3 font-bold text-center">Order</th>
-                      <th className="py-3 px-3 font-bold text-right">QRIS Lunas</th>
-                      <th className="py-3 px-3 font-bold text-right">Tunai Lunas</th>
-                      <th className="py-3 px-3 font-bold text-right">Total Lunas</th>
-                      <th className="py-3 px-3 font-bold text-right">
-                        Hak Stan ({100 - bluFeePercent}%)
-                      </th>
-                      <th className="py-3 px-4 font-bold text-right">
-                        Setoran BLU ({bluFeePercent}%)
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {tenantBreakdown.map((t) => (
-                      <tr key={t.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
-                            <span className="text-base">{t.avatar}</span>
-                            <div>
-                              <span className="font-bold text-slate-900 block">{t.name}</span>
-                              <span className="text-[11px] text-slate-500">{t.location}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 text-center font-bold text-slate-700">
-                          {t.txCount}
-                        </td>
-                        <td className="py-3 px-3 text-right font-semibold text-blue-900">
-                          {formatRupiah(t.qrisTotal)}
-                        </td>
-                        <td className="py-3 px-3 text-right font-semibold text-emerald-700">
-                          {formatRupiah(t.cashPaidTotal)}
-                        </td>
-                        <td className="py-3 px-3 text-right font-black text-slate-900">
-                          {formatRupiah(t.paidTotal)}
-                        </td>
-                        <td className="py-3 px-3 text-right font-bold text-emerald-800">
-                          {formatRupiah(t.netForTenant)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-bold text-blue-950">
-                          {formatRupiah(t.bluFee)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {TENANTS.map((t) => {
+                  const open = isTenantOpen(t.id);
+                  return (
+                    <div
+                      key={t.id}
+                      className="border border-slate-200 rounded-lg p-3.5 bg-slate-50 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-xl">{t.avatar}</span>
+                        <div className="min-w-0">
+                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                            {t.name}
+                          </h4>
+                          <span className="text-[11px] text-slate-500 block truncate">
+                            {t.location}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleTenantOpen(t.id);
+                          showToast(
+                            open
+                              ? `${t.name} ditutup oleh Admin BLU.`
+                              : `${t.name} dibuka kembali oleh Admin BLU.`
+                          );
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${
+                          open
+                            ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
+                            : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
+                        }`}
+                      >
+                        {open ? 'Status: Buka' : 'Status: Tutup'}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+
+            <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-3">
+              <div className="flex items-center gap-2 border-b border-slate-200 pb-2.5">
+                <History className="w-4 h-4 text-blue-900" />
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    Jejak Audit Verifikasi Kasir (*Audit Trail*)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Catatan petugas yang mengesahkan transaksi tunai & walk-in pada perangkat ini.
+                  </p>
+                </div>
+              </div>
+
+              {auditHistoryList.length === 0 ? (
+                <p className="text-xs text-slate-500 py-6 text-center">
+                  Belum ada log verifikasi kasir yang tercatat.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] uppercase">
+                        <th className="py-2.5 px-3 font-bold">Kode Order</th>
+                        <th className="py-2.5 px-3 font-bold">Pemesan</th>
+                        <th className="py-2.5 px-3 font-bold">Petugas Verifikator</th>
+                        <th className="py-2.5 px-3 font-bold">Jam</th>
+                        <th className="py-2.5 px-3 font-bold text-right">Nominal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {auditHistoryList.map((entry) => (
+                        <tr key={entry.orderId}>
+                          <td className="py-2.5 px-3 font-mono font-bold text-blue-950">
+                            {entry.orderId}
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-800">
+                            {entry.customerName}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-700">
+                            {entry.verifiedBy}{' '}
+                            <span className="text-[10px] text-slate-500">({entry.verifiedRole})</span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600">{entry.verifiedAt} WIB</td>
+                          <td className="py-2.5 px-3 text-right font-black text-emerald-700">
+                            {formatRupiah(entry.totalAmount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}
       </main>
+
+      {/* Thermal Receipt Print Modal */}
+      {receiptOrder && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+            onClick={() => setReceiptOrder(null)}
+          />
+          <div className="relative bg-white rounded-lg max-w-sm w-full shadow-2xl border border-slate-300 z-10 overflow-hidden">
+            <div className="p-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <span className="text-xs font-extrabold text-blue-950 flex items-center gap-1.5">
+                <Printer className="w-4 h-4" />
+                <span>Pratinjau Struk Thermal BLU</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setReceiptOrder(null)}
+                className="p-1 text-slate-500 hover:text-slate-800 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div id="thermal-receipt-print" className="p-5 font-mono text-xs text-slate-900 space-y-3 bg-white">
+              <div className="text-center border-b border-dashed border-slate-400 pb-2.5">
+                <p className="font-black text-sm">SENTRA KULINER SBC FOOD</p>
+                <p className="text-[10px]">BLU UIN RADEN FATAH PALEMBANG</p>
+                <p className="text-[10px] text-slate-600 mt-0.5">Struk Pembayaran Resmi Terpusat</p>
+              </div>
+
+              <div className="space-y-1 text-[11px] border-b border-dashed border-slate-400 pb-2.5">
+                <div className="flex justify-between">
+                  <span>No. Order:</span>
+                  <strong>{receiptOrder.id}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Waktu:</span>
+                  <span>{receiptOrder.createdAt} WIB</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Pemesan:</span>
+                  <strong>{receiptOrder.customerName}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Layanan:</span>
+                  <span>
+                    {receiptOrder.tableNumber === 'Takeaway'
+                      ? 'Takeaway'
+                      : `Meja ${receiptOrder.tableNumber}`}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 border-b border-dashed border-slate-400 pb-2.5">
+                {receiptOrder.tenantOrders.map((sub) => (
+                  <div key={sub.tenantId} className="space-y-1">
+                    <div className="flex justify-between font-black text-[11px]">
+                      <span>{sub.tenantName}</span>
+                      <span>[ANTREAN: {sub.queueNumber}]</span>
+                    </div>
+                    {sub.items.map((it, idx) => (
+                      <div key={idx} className="flex justify-between text-[11px]">
+                        <span>
+                          {it.quantity}x {it.menuName}
+                        </span>
+                        <span>{formatRupiah(it.price * it.quantity)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1 text-[11px] border-b border-dashed border-slate-400 pb-2.5">
+                <div className="flex justify-between text-xs font-black">
+                  <span>TOTAL BAYAR</span>
+                  <span>{formatRupiah(receiptOrder.totalAmount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Metode:</span>
+                  <span>
+                    {receiptOrder.paymentMethod === 'qris' ? 'QRIS SENTRAL' : 'TUNAI LOKET'}
+                  </span>
+                </div>
+                {auditMap[receiptOrder.id]?.cashReceived !== undefined && (
+                  <>
+                    <div className="flex justify-between">
+                      <span>Tunai Diterima:</span>
+                      <span>{formatRupiah(auditMap[receiptOrder.id].cashReceived!)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Kembalian:</span>
+                      <span>{formatRupiah(auditMap[receiptOrder.id].changeAmount || 0)}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="text-center space-y-1 pt-1">
+                <span className="inline-block border-2 border-slate-900 px-3 py-0.5 font-black text-xs tracking-widest">
+                  *** LUNAS ***
+                </span>
+                <p className="text-[10px] text-slate-600 pt-1">
+                  Kasir: {auditMap[receiptOrder.id]?.verifiedBy || currentUser.fullName}
+                </p>
+                <p className="text-[10px] text-slate-600">
+                  Tunjukkan nomor antrean di stan masing-masing.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 border-t border-slate-200 bg-slate-50 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setReceiptOrder(null)}
+                className="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-2 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print Struk</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

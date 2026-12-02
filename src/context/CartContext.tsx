@@ -49,6 +49,13 @@ interface CartContextType {
   tenantGroups: TenantGroup[];
   orders: Order[];
   createOrder: (paymentMethod: 'qris' | 'tunai_kasir') => Order;
+  createWalkInOrder: (params: {
+    customerName: string;
+    tableNumber: string;
+    orderType: 'dine-in' | 'takeaway';
+    paymentMethod: 'qris' | 'tunai_kasir';
+    items: CartItem[];
+  }) => Order;
   activeOrder: Order | null;
   setActiveOrder: (order: Order | null) => void;
   showTableModal: boolean;
@@ -637,6 +644,99 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return newOrder;
   };
 
+  const createWalkInOrder = (params: {
+    customerName: string;
+    tableNumber: string;
+    orderType: 'dine-in' | 'takeaway';
+    paymentMethod: 'qris' | 'tunai_kasir';
+    items: CartItem[];
+  }): Order => {
+    const now = new Date();
+    const orderNumber = Math.floor(1000 + Math.random() * 9000);
+    const orderId = `SBC-${now.getFullYear()}${(now.getMonth() + 1)
+      .toString()
+      .padStart(2, '0')}-${orderNumber}`;
+
+    const tenantPrefixes: Record<string, string> = {
+      't-3d': 'A',
+      't-pempek': 'B',
+      't-jus': 'C',
+      't-kopi': 'D',
+    };
+
+    const groupedMap = new Map<string, TenantGroup>();
+    params.items.forEach((ci) => {
+      const { tenantId, tenantName, price } = ci.menuItem;
+      if (!groupedMap.has(tenantId)) {
+        groupedMap.set(tenantId, { tenantId, tenantName, items: [], subtotal: 0 });
+      }
+      const g = groupedMap.get(tenantId)!;
+      g.items.push(ci);
+      g.subtotal += price * ci.quantity;
+    });
+
+    const groups = Array.from(groupedMap.values());
+    const tenantOrders: TenantSubOrder[] = groups.map((group, index) => {
+      const prefix = tenantPrefixes[group.tenantId] || String.fromCharCode(65 + index);
+      const existingCount = orders.filter((ord) =>
+        ord.tenantOrders.some((to) => to.tenantId === group.tenantId)
+      ).length;
+      const queueSeq = (existingCount + 1).toString().padStart(2, '0');
+      return {
+        tenantId: group.tenantId,
+        tenantName: group.tenantName,
+        queueNumber: `${prefix}-${queueSeq}`,
+        status: 'antri',
+        subtotal: group.subtotal,
+        items: group.items.map((it) => ({
+          menuId: it.menuItem.id,
+          menuName: it.menuItem.name,
+          tenantId: it.menuItem.tenantId,
+          tenantName: it.menuItem.tenantName,
+          price: it.menuItem.price,
+          quantity: it.quantity,
+          notes: it.notes,
+        })),
+      };
+    });
+
+    const grandTotal = params.items.reduce(
+      (sum, it) => sum + it.menuItem.price * it.quantity,
+      0
+    );
+
+    const newOrder: Order = {
+      id: orderId,
+      customerName: params.customerName.trim() || 'Tamu Loket',
+      tableNumber:
+        params.orderType === 'dine-in' ? params.tableNumber || '01' : 'Takeaway',
+      orderType: params.orderType,
+      paymentMethod: params.paymentMethod,
+      paymentStatus: 'lunas',
+      overallStatus: 'diproses',
+      createdAt: now.toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      createdAtTimestamp: now.getTime(),
+      totalAmount: grandTotal,
+      tenantOrders,
+    };
+
+    setOrders((prev) => {
+      const updated = [newOrder, ...prev];
+      try {
+        localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(updated));
+      } catch {
+        // Fallback
+      }
+      return updated;
+    });
+
+    persistOrderToSupabase(newOrder);
+    return newOrder;
+  };
+
   const updateTenantOrderStatus = (
     orderId: string,
     tenantId: string,
@@ -848,6 +948,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         tenantGroups,
         orders,
         createOrder,
+        createWalkInOrder,
         activeOrder,
         setActiveOrder,
         showTableModal,
