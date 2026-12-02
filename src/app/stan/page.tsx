@@ -24,6 +24,7 @@ import {
 
 interface TenantAccount {
   username: string;
+  password: string;
   tenantId: string;
   tenantName: string;
   location: string;
@@ -33,6 +34,7 @@ interface TenantAccount {
 const REGISTERED_TENANTS: TenantAccount[] = [
   {
     username: 'kantin3d',
+    password: 'Kantin3D#2026',
     tenantId: 't-3d',
     tenantName: 'Kantin 3D',
     location: 'Stan 01 - Sayap Kanan',
@@ -40,6 +42,7 @@ const REGISTERED_TENANTS: TenantAccount[] = [
   },
   {
     username: 'pempek',
+    password: 'Pempek#2026',
     tenantId: 't-pempek',
     tenantName: 'Pempek Cek Ayu',
     location: 'Stan 03 - Tengah',
@@ -47,6 +50,7 @@ const REGISTERED_TENANTS: TenantAccount[] = [
   },
   {
     username: 'jus',
+    password: 'JusSegar#2026',
     tenantId: 't-jus',
     tenantName: 'Aneka Jus Buah Segar',
     location: 'Stan 05 - Sayap Kiri',
@@ -54,6 +58,7 @@ const REGISTERED_TENANTS: TenantAccount[] = [
   },
   {
     username: 'kopi',
+    password: 'SbcKopi#2026',
     tenantId: 't-kopi',
     tenantName: 'SBC Coffee & Toast',
     location: 'Stan 07 - Pintu Masuk',
@@ -61,14 +66,18 @@ const REGISTERED_TENANTS: TenantAccount[] = [
   },
 ];
 
+type AuthenticatedTenant = Omit<TenantAccount, 'password'>;
+
 const STORAGE_KEY_AUTH = 'sbc_tenant_auth_v1';
 
 export default function StanKitchenPage() {
-  const [currentUser, setCurrentUser] = useState<TenantAccount | null>(null);
+  const [currentUser, setCurrentUser] = useState<AuthenticatedTenant | null>(null);
   const [usernameInput, setUsernameInput] = useState<string>('');
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string>('');
+  const [usernameError, setUsernameError] = useState<string>('');
+  const [passwordError, setPasswordError] = useState<string>('');
   const [isStallOpen, setIsStallOpen] = useState<boolean>(true);
   const [statusFilter, setStatusFilter] = useState<'all' | 'antri' | 'dimasak' | 'siap' | 'selesai'>('all');
 
@@ -80,7 +89,10 @@ export default function StanKitchenPage() {
       if (savedAuth) {
         const parsed = JSON.parse(savedAuth);
         const match = REGISTERED_TENANTS.find((t) => t.tenantId === parsed.tenantId);
-        if (match) setCurrentUser(match);
+        if (match) {
+          const { password: _password, ...safeSession } = match;
+          setCurrentUser(safeSession);
+        }
       }
     } catch {
       // LocalStorage fallback
@@ -90,32 +102,40 @@ export default function StanKitchenPage() {
   const handleLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setLoginError('');
+    setUsernameError('');
+    setPasswordError('');
 
     const cleanUser = usernameInput.trim().toLowerCase();
-    const cleanPass = passwordInput.trim();
+    const rawPass = passwordInput;
 
-    const found = REGISTERED_TENANTS.find((t) => t.username === cleanUser);
+    let hasEmptyField = false;
+    if (!cleanUser) {
+      setUsernameError('Username stan wajib diisi.');
+      hasEmptyField = true;
+    }
+    if (!rawPass.trim()) {
+      setPasswordError('Password stan wajib diisi.');
+      hasEmptyField = true;
+    }
+    if (hasEmptyField) {
+      setLoginError('Harap lengkapi username dan password stan terlebih dahulu.');
+      return;
+    }
 
-    if (found && (cleanPass === '123456' || cleanPass === 'sbc' || cleanPass === 'stan123' || cleanPass === 'admin' || cleanPass === cleanUser || cleanPass.length >= 4)) {
-      setCurrentUser(found);
+    const found = REGISTERED_TENANTS.find(
+      (t) => t.username === cleanUser && t.password === rawPass
+    );
+
+    if (found) {
+      const { password: _password, ...safeSession } = found;
+      setCurrentUser(safeSession);
       try {
-        localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(found));
+        localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(safeSession));
       } catch {
         // Fallback
       }
     } else {
-      setLoginError('Username atau password stan salah. Silakan periksa kembali.');
-    }
-  };
-
-  const handleQuickLogin = (tenant: TenantAccount) => {
-    setUsernameInput(tenant.username);
-    setPasswordInput('123456');
-    setCurrentUser(tenant);
-    try {
-      localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(tenant));
-    } catch {
-      // Fallback
+      setLoginError('Username atau password stan tidak sesuai. Akses ditolak.');
     }
   };
 
@@ -123,6 +143,10 @@ export default function StanKitchenPage() {
     setCurrentUser(null);
     setUsernameInput('');
     setPasswordInput('');
+    setLoginError('');
+    setUsernameError('');
+    setPasswordError('');
+    setShowPassword(false);
     try {
       localStorage.removeItem(STORAGE_KEY_AUTH);
     } catch {
@@ -231,28 +255,46 @@ export default function StanKitchenPage() {
           </div>
 
           {loginError && (
-            <div className="mb-4 p-3 bg-rose-50 border border-rose-300 rounded-lg text-rose-800 text-xs font-semibold flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <div className="mb-4 p-3 bg-red-50 border border-red-400 rounded-lg text-red-700 text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
               <span>{loginError}</span>
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} noValidate className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                 Username Stan
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <User
+                  className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${
+                    usernameError ? 'text-red-500' : 'text-slate-400'
+                  }`}
+                />
                 <input
                   type="text"
-                  placeholder="Contoh: kantin3d, pempek, jus, kopi"
+                  autoComplete="username"
+                  placeholder="Masukkan username stan"
                   value={usernameInput}
-                  onChange={(e) => setUsernameInput(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 text-slate-800"
-                  required
+                  onChange={(e) => {
+                    setUsernameInput(e.target.value);
+                    if (usernameError) setUsernameError('');
+                    if (loginError) setLoginError('');
+                  }}
+                  className={`w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-lg focus:outline-none focus:ring-2 transition ${
+                    usernameError
+                      ? 'bg-red-50/50 border border-red-500 text-red-900 placeholder:text-red-300 focus:ring-red-500/20 focus:border-red-600'
+                      : 'bg-slate-50 border border-slate-300 text-slate-800 focus:ring-blue-900/20 focus:border-blue-900'
+                  }`}
                 />
               </div>
+              {usernameError && (
+                <p className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{usernameError}</span>
+                </p>
+              )}
             </div>
 
             <div>
@@ -260,19 +302,31 @@ export default function StanKitchenPage() {
                 Password Stan
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Lock
+                  className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${
+                    passwordError ? 'text-red-500' : 'text-slate-400'
+                  }`}
+                />
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Password akun stan"
+                  autoComplete="current-password"
+                  placeholder="Masukkan password stan"
                   value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 text-slate-800"
-                  required
+                  onChange={(e) => {
+                    setPasswordInput(e.target.value);
+                    if (passwordError) setPasswordError('');
+                    if (loginError) setLoginError('');
+                  }}
+                  className={`w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm rounded-lg focus:outline-none focus:ring-2 transition ${
+                    passwordError
+                      ? 'bg-red-50/50 border border-red-500 text-red-900 placeholder:text-red-300 focus:ring-red-500/20 focus:border-red-600'
+                      : 'bg-slate-50 border border-slate-300 text-slate-800 focus:ring-blue-900/20 focus:border-blue-900'
+                  }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded transition cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded transition cursor-pointer"
                   title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
                 >
                   {showPassword ? (
@@ -282,6 +336,12 @@ export default function StanKitchenPage() {
                   )}
                 </button>
               </div>
+              {passwordError && (
+                <p className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{passwordError}</span>
+                </p>
+              )}
             </div>
 
             <button
@@ -293,33 +353,9 @@ export default function StanKitchenPage() {
             </button>
           </form>
 
-          {/* Quick Demo Credentials Panel for Examiners */}
-          <div className="mt-6 pt-5 border-t border-slate-200">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-2 text-center">
-              Pilihan Akun Demo (1-Click Login):
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              {REGISTERED_TENANTS.map((t) => (
-                <button
-                  key={t.username}
-                  type="button"
-                  onClick={() => handleQuickLogin(t)}
-                  className="p-2 rounded-lg border border-slate-300 hover:border-blue-900 hover:bg-blue-50 text-left transition cursor-pointer flex items-center gap-2 bg-slate-50"
-                >
-                  <span className="text-base">{t.avatar}</span>
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold text-slate-800 block truncate">
-                      {t.tenantName}
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-mono">
-                      @{t.username}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
-            <p className="text-[10px] text-slate-400 text-center mt-2.5">
-              *Password default: <code>123456</code> atau klik salah satu stan di atas untuk pengujian cepat.
+          <div className="mt-6 pt-4 border-t border-slate-200 text-center">
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Akses terproteksi khusus pengelola resmi tenant Sentra SBC Food. Hubungi Admin BLU jika membutuhkan reset akun stan.
             </p>
           </div>
         </div>
@@ -355,11 +391,10 @@ export default function StanKitchenPage() {
             <button
               type="button"
               onClick={() => setIsStallOpen(!isStallOpen)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
-                isStallOpen
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${isStallOpen
                   ? 'bg-emerald-900/60 border-emerald-500 text-emerald-200'
                   : 'bg-rose-900/60 border-rose-500 text-rose-200'
-              }`}
+                }`}
             >
               <span className={`w-2 h-2 rounded-full ${isStallOpen ? 'bg-emerald-400' : 'bg-rose-400'}`} />
               <span className="hidden sm:inline">{isStallOpen ? 'Stan Buka' : 'Stan Tutup'}</span>
@@ -424,11 +459,10 @@ export default function StanKitchenPage() {
           <button
             type="button"
             onClick={() => setStatusFilter('all')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${
-              statusFilter === 'all'
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${statusFilter === 'all'
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
+              }`}
           >
             Semua ({tenantOrdersList.length})
           </button>
@@ -436,11 +470,10 @@ export default function StanKitchenPage() {
           <button
             type="button"
             onClick={() => setStatusFilter('antri')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
-              statusFilter === 'antri'
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${statusFilter === 'antri'
                 ? 'bg-amber-600 text-white border-amber-600'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
+              }`}
           >
             <Clock className="w-3.5 h-3.5" />
             <span>Perlu Dimasak</span>
@@ -454,11 +487,10 @@ export default function StanKitchenPage() {
           <button
             type="button"
             onClick={() => setStatusFilter('dimasak')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
-              statusFilter === 'dimasak'
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${statusFilter === 'dimasak'
                 ? 'bg-blue-900 text-white border-blue-900'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
+              }`}
           >
             <Flame className="w-3.5 h-3.5" />
             <span>Sedang Dimasak</span>
@@ -472,11 +504,10 @@ export default function StanKitchenPage() {
           <button
             type="button"
             onClick={() => setStatusFilter('siap')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
-              statusFilter === 'siap'
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${statusFilter === 'siap'
                 ? 'bg-emerald-700 text-white border-emerald-700'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
+              }`}
           >
             <Bell className="w-3.5 h-3.5" />
             <span>Siap Diambil</span>
@@ -490,11 +521,10 @@ export default function StanKitchenPage() {
           <button
             type="button"
             onClick={() => setStatusFilter('selesai')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${
-              statusFilter === 'selesai'
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${statusFilter === 'selesai'
                 ? 'bg-slate-700 text-white border-slate-700'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
+              }`}
           >
             Selesai ({countSelesai})
           </button>
@@ -521,15 +551,14 @@ export default function StanKitchenPage() {
                 return (
                   <div
                     key={`${ord.orderId}-${sub.tenantId}`}
-                    className={`bg-white rounded-lg border-2 shadow-xs flex flex-col justify-between overflow-hidden transition ${
-                      sub.status === 'siap'
+                    className={`bg-white rounded-lg border-2 shadow-xs flex flex-col justify-between overflow-hidden transition ${sub.status === 'siap'
                         ? 'border-emerald-500 bg-emerald-50/20'
                         : sub.status === 'dimasak'
-                        ? 'border-blue-700'
-                        : sub.status === 'selesai'
-                        ? 'border-slate-300 opacity-70'
-                        : 'border-amber-400'
-                    }`}
+                          ? 'border-blue-700'
+                          : sub.status === 'selesai'
+                            ? 'border-slate-300 opacity-70'
+                            : 'border-amber-400'
+                      }`}
                   >
                     {/* Ticket Header */}
                     <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-start justify-between gap-2">
