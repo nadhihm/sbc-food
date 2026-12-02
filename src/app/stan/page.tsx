@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { MENU_ITEMS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
+import { supabase } from '@/lib/supabase';
 import {
   ChefHat,
   Clock,
@@ -31,53 +32,19 @@ import {
   ShieldCheck,
   ClipboardCopy,
   Check,
+  Loader2,
+  Cloud,
 } from 'lucide-react';
 
-interface TenantAccount {
+interface AuthenticatedTenant {
   username: string;
-  password: string;
   tenantId: string;
   tenantName: string;
   location: string;
   avatar: string;
 }
 
-const REGISTERED_TENANTS: TenantAccount[] = [
-  {
-    username: 'kantin3d',
-    password: 'Kantin3D#2026',
-    tenantId: 't-3d',
-    tenantName: 'Kantin 3D',
-    location: 'Stan 01 - Sayap Kanan',
-    avatar: '🍗',
-  },
-  {
-    username: 'pempek',
-    password: 'Pempek#2026',
-    tenantId: 't-pempek',
-    tenantName: 'Pempek Cek Ayu',
-    location: 'Stan 03 - Tengah',
-    avatar: '🥟',
-  },
-  {
-    username: 'jus',
-    password: 'JusSegar#2026',
-    tenantId: 't-jus',
-    tenantName: 'Aneka Jus Buah Segar',
-    location: 'Stan 05 - Sayap Kiri',
-    avatar: '🥤',
-  },
-  {
-    username: 'kopi',
-    password: 'SbcKopi#2026',
-    tenantId: 't-kopi',
-    tenantName: 'SBC Coffee & Toast',
-    location: 'Stan 07 - Pintu Masuk',
-    avatar: '☕',
-  },
-];
-
-type AuthenticatedTenant = Omit<TenantAccount, 'password'>;
+const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
 
 const STORAGE_KEY_AUTH = 'sbc_tenant_auth_v1';
 
@@ -296,6 +263,7 @@ export default function StanKitchenPage() {
   const [loginError, setLoginError] = useState<string>('');
   const [usernameError, setUsernameError] = useState<string>('');
   const [passwordError, setPasswordError] = useState<string>('');
+  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'antrean' | 'stok' | 'omzet'>('antrean');
   const [statusFilter, setStatusFilter] = useState<'all' | 'antri' | 'dimasak' | 'siap' | 'selesai'>('all');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -315,17 +283,16 @@ export default function StanKitchenPage() {
     toggleMenuAvailability,
     resetTenantStock,
     isTenantOpen,
+    syncStatus,
   } = useCart();
 
   useEffect(() => {
     try {
       const savedAuth = localStorage.getItem(STORAGE_KEY_AUTH);
       if (savedAuth) {
-        const parsed = JSON.parse(savedAuth);
-        const match = REGISTERED_TENANTS.find((t) => t.tenantId === parsed.tenantId);
-        if (match) {
-          const { password: _password, ...safeSession } = match;
-          setCurrentUser(safeSession);
+        const parsed = JSON.parse(savedAuth) as AuthenticatedTenant;
+        if (parsed && KNOWN_TENANT_IDS.has(parsed.tenantId)) {
+          setCurrentUser(parsed);
         }
       }
     } catch {
@@ -333,7 +300,7 @@ export default function StanKitchenPage() {
     }
   }, []);
 
-  const handleLogin = (e?: React.FormEvent) => {
+  const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setLoginError('');
     setUsernameError('');
@@ -356,20 +323,46 @@ export default function StanKitchenPage() {
       return;
     }
 
-    const found = REGISTERED_TENANTS.find(
-      (t) => t.username === cleanUser && t.password === rawPass
-    );
+    if (!supabase) {
+      setLoginError('Konfigurasi server database Supabase belum tersedia.');
+      return;
+    }
 
-    if (found) {
-      const { password: _password, ...safeSession } = found;
-      setCurrentUser(safeSession);
-      try {
-        localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(safeSession));
-      } catch {
-        // Fallback
+    setIsLoggingIn(true);
+    try {
+      const { data, error } = await supabase.rpc('verify_tenant_login', {
+        p_username: cleanUser,
+        p_password: rawPass,
+      });
+
+      if (error) {
+        setLoginError('Gagal memverifikasi akun ke server Supabase. Coba lagi.');
+        return;
       }
-    } else {
-      setLoginError('Username atau password stan tidak sesuai. Akses ditolak.');
+
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row && row.tenant_id) {
+        const safeSession: AuthenticatedTenant = {
+          tenantId: row.tenant_id,
+          username: row.username,
+          tenantName: row.tenant_name,
+          location: row.location,
+          avatar: row.avatar,
+        };
+        unlockKitchenAudio();
+        setCurrentUser(safeSession);
+        try {
+          localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(safeSession));
+        } catch {
+          // Fallback
+        }
+      } else {
+        setLoginError('Username atau password stan tidak sesuai. Akses ditolak.');
+      }
+    } catch {
+      setLoginError('Koneksi ke server terputus. Periksa jaringan internet Anda.');
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -492,15 +485,16 @@ export default function StanKitchenPage() {
       return;
     }
 
-    const currentIds = new Set(tenantOrdersList.map((o) => o.orderId));
+    const readyOrders = tenantOrdersList.filter((o) => o.subOrder.items.length > 0);
+    const currentReadyIds = new Set(readyOrders.map((o) => o.orderId));
 
     if (prevTenantIdRef.current !== currentUser.tenantId || knownOrderIdsRef.current === null) {
       prevTenantIdRef.current = currentUser.tenantId;
-      knownOrderIdsRef.current = currentIds;
+      knownOrderIdsRef.current = currentReadyIds;
       return;
     }
 
-    const newlyAddedOrders = tenantOrdersList.filter(
+    const newlyAddedOrders = readyOrders.filter(
       (o) => !knownOrderIdsRef.current?.has(o.orderId)
     );
 
@@ -520,7 +514,7 @@ export default function StanKitchenPage() {
       );
     }
 
-    knownOrderIdsRef.current = currentIds;
+    knownOrderIdsRef.current = currentReadyIds;
   }, [tenantOrdersList, currentUser, soundEnabled, showToast]);
 
   const filteredOrders = useMemo(() => {
@@ -731,10 +725,20 @@ export default function StanKitchenPage() {
 
             <button
               type="submit"
-              className="w-full py-3 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs sm:text-sm rounded-lg shadow-sm transition cursor-pointer flex items-center justify-center gap-2"
+              disabled={isLoggingIn}
+              className="w-full py-3 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs sm:text-sm rounded-lg shadow-sm transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              <KeyRound className="w-4 h-4" />
-              <span>Masuk ke Layar Dapur Stan</span>
+              {isLoggingIn ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memverifikasi Akun Stan...</span>
+                </>
+              ) : (
+                <>
+                  <KeyRound className="w-4 h-4" />
+                  <span>Masuk ke Layar Dapur Stan</span>
+                </>
+              )}
             </button>
           </form>
 
@@ -879,6 +883,19 @@ export default function StanKitchenPage() {
 
       {/* Main Container */}
       <main className="max-w-6xl mx-auto w-full px-4 py-4 space-y-4">
+        {/* Cloud Realtime Sync Alert if RLS Policies Missing */}
+        {syncStatus === 'needs_policy' && (
+          <div className="bg-amber-50 border border-amber-300 text-amber-900 px-4 py-3 rounded-lg text-xs flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <strong className="block">Kebijakan Akses RLS Supabase Belum Aktif</strong>
+              <span>
+                Jalankan bagian kebijakan <code>CREATE POLICY</code> dari file <code>supabase/schema.sql</code> di SQL Editor Supabase agar pesanan antar perangkat tersinkron real-time.
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Live Toast Alert */}
         {toastMessage && (
           <div className="bg-blue-900 text-white px-4 py-2.5 rounded-lg shadow-md border border-blue-700 flex items-center justify-between gap-2 text-xs font-bold">
@@ -918,9 +935,17 @@ export default function StanKitchenPage() {
         {/* Isolated Stall Banner */}
         <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-950 text-white rounded-lg p-4 sm:p-5 border border-blue-900 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-blue-800/80 text-blue-200 text-xs font-bold mb-1.5 border border-blue-700">
-              <Store className="w-3.5 h-3.5 text-blue-300" />
-              <span>{currentUser.location}</span>
+            <div className="flex items-center gap-2 flex-wrap mb-1.5">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-blue-800/80 text-blue-200 text-xs font-bold border border-blue-700">
+                <Store className="w-3.5 h-3.5 text-blue-300" />
+                <span>{currentUser.location}</span>
+              </div>
+              {syncStatus === 'connected' && (
+                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-200 text-[10px] font-bold border border-emerald-500/60">
+                  <Cloud className="w-3 h-3 text-emerald-300" />
+                  <span>Supabase Realtime Aktif</span>
+                </div>
+              )}
             </div>
             <h2 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2">
               <span>{currentUser.avatar}</span>

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { MenuItem, CartItem, Order, TenantSubOrder } from '@/types';
+import { supabase } from '@/lib/supabase';
 
 interface TenantGroup {
   tenantId: string;
@@ -9,6 +10,8 @@ interface TenantGroup {
   items: CartItem[];
   subtotal: number;
 }
+
+export type SyncStatus = 'connecting' | 'connected' | 'needs_policy' | 'offline';
 
 interface CartContextType {
   cart: CartItem[];
@@ -44,6 +47,34 @@ interface CartContextType {
   resetTenantStock: (menuIds: string[]) => void;
   isTenantOpen: (tenantId: string) => boolean;
   isMenuAvailable: (menuId: string, tenantId?: string) => boolean;
+  syncStatus: SyncStatus;
+}
+
+interface DbOrderRow {
+  id: string;
+  customer_name: string;
+  table_number: string;
+  order_type: 'dine-in' | 'takeaway';
+  payment_method: 'qris' | 'tunai_kasir';
+  payment_status: 'menunggu_pembayaran' | 'lunas';
+  overall_status: 'diproses' | 'siap_ambil' | 'selesai';
+  total_amount: number;
+  created_at: string;
+  tenant_orders?: Array<{
+    id: string;
+    tenant_id: string;
+    tenant_name: string;
+    queue_number: string;
+    status: 'antri' | 'dimasak' | 'siap' | 'selesai';
+    subtotal: number;
+    order_items?: Array<{
+      menu_id: string;
+      menu_name: string;
+      price: number;
+      quantity: number;
+      notes: string | null;
+    }>;
+  }>;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -65,6 +96,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [showTableModal, setShowTableModal] = useState<boolean>(false);
   const [closedTenants, setClosedTenants] = useState<string[]>([]);
   const [soldOutMenuIds, setSoldOutMenuIds] = useState<string[]>([]);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabase ? 'connecting' : 'offline');
+
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadFromStorage = useCallback(() => {
     try {
@@ -77,13 +111,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const savedTable = localStorage.getItem(STORAGE_KEY_TABLE);
       const savedType = localStorage.getItem(STORAGE_KEY_TYPE) as 'dine-in' | 'takeaway' | null;
 
-      if (savedTable) {
-        setTableNumber(savedTable);
-      }
-
-      if (savedType) {
-        setOrderType(savedType);
-      }
+      if (savedTable) setTableNumber(savedTable);
+      if (savedType) setOrderType(savedType);
 
       const savedClosed = localStorage.getItem(STORAGE_KEY_CLOSED_TENANTS);
       if (savedClosed) setClosedTenants(JSON.parse(savedClosed));
@@ -95,8 +124,113 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const fetchCloudData = useCallback(async () => {
+    if (!supabase) {
+      setSyncStatus('offline');
+      return;
+    }
+
+    try {
+      const [tenantsRes, menusRes, ordersRes] = await Promise.all([
+        supabase.from('tenants').select('id, is_open'),
+        supabase.from('menus').select('id, is_available'),
+        supabase
+          .from('orders')
+          .select(
+            'id, customer_name, table_number, order_type, payment_method, payment_status, overall_status, total_amount, created_at, tenant_orders(id, tenant_id, tenant_name, queue_number, status, subtotal, order_items(menu_id, menu_name, price, quantity, notes))'
+          )
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ]);
+
+      if (tenantsRes.error || menusRes.error || ordersRes.error) {
+        setSyncStatus('offline');
+        return;
+      }
+
+      if (!tenantsRes.data || tenantsRes.data.length === 0) {
+        setSyncStatus('needs_policy');
+        return;
+      }
+
+      setSyncStatus('connected');
+
+      const nextClosed = tenantsRes.data
+        .filter((t: { id: string; is_open: boolean }) => !t.is_open)
+        .map((t: { id: string }) => t.id);
+      setClosedTenants(nextClosed);
+
+      const nextSoldOut = (menusRes.data || [])
+        .filter((m: { id: string; is_available: boolean }) => !m.is_available)
+        .map((m: { id: string }) => m.id);
+      setSoldOutMenuIds(nextSoldOut);
+
+      const mappedOrders: Order[] = ((ordersRes.data || []) as unknown as DbOrderRow[]).map(
+        (row) => {
+          const ts = new Date(row.created_at).getTime();
+          return {
+            id: row.id,
+            customerName: row.customer_name,
+            tableNumber: row.table_number,
+            orderType: row.order_type,
+            paymentMethod: row.payment_method,
+            paymentStatus: row.payment_status,
+            overallStatus: row.overall_status,
+            createdAt: new Date(row.created_at).toLocaleTimeString('id-ID', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            createdAtTimestamp: Number.isNaN(ts) ? Date.now() : ts,
+            totalAmount: row.total_amount,
+            tenantOrders: (row.tenant_orders || []).map((to) => ({
+              tenantId: to.tenant_id,
+              tenantName: to.tenant_name,
+              queueNumber: to.queue_number,
+              status: to.status,
+              subtotal: to.subtotal,
+              items: (to.order_items || []).map((it) => ({
+                menuId: it.menu_id,
+                menuName: it.menu_name,
+                tenantId: to.tenant_id,
+                tenantName: to.tenant_name,
+                price: it.price,
+                quantity: it.quantity,
+                notes: it.notes || undefined,
+              })),
+            })),
+          };
+        }
+      );
+
+      setOrders(mappedOrders);
+      try {
+        localStorage.setItem(STORAGE_KEY_CLOSED_TENANTS, JSON.stringify(nextClosed));
+        localStorage.setItem(STORAGE_KEY_SOLD_OUT_MENUS, JSON.stringify(nextSoldOut));
+        localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(mappedOrders));
+      } catch {
+        // Fallback
+      }
+
+      setActiveOrder((prevActive) => {
+        if (!prevActive) return null;
+        return mappedOrders.find((o) => o.id === prevActive.id) || prevActive;
+      });
+    } catch {
+      setSyncStatus('offline');
+    }
+  }, []);
+
+  const scheduleCloudSync = useCallback(() => {
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      fetchCloudData();
+    }, 350);
+  }, [fetchCloudData]);
+
   useEffect(() => {
     loadFromStorage();
+    fetchCloudData();
+
     const savedTable = localStorage.getItem(STORAGE_KEY_TABLE);
     if (!savedTable) setShowTableModal(true);
 
@@ -111,9 +245,34 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    const handleFocus = () => {
+      fetchCloudData();
+    };
+
     window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [loadFromStorage]);
+    window.addEventListener('focus', handleFocus);
+
+    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+    if (supabase) {
+      channel = supabase
+        .channel('sbc-food-realtime')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tenants' }, scheduleCloudSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'menus' }, scheduleCloudSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, scheduleCloudSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tenant_orders' }, scheduleCloudSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, scheduleCloudSync)
+        .subscribe();
+    }
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('focus', handleFocus);
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      if (supabase && channel) {
+        supabase.removeChannel(channel);
+      }
+    };
+  }, [loadFromStorage, fetchCloudData, scheduleCloudSync]);
 
   const handleSetTable = (table: string) => {
     setTableNumber(table);
@@ -164,8 +323,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleTenantOpen = (tenantId: string) => {
+    const currentlyClosed = closedTenants.includes(tenantId);
+    const nextIsOpen = currentlyClosed;
+
     setClosedTenants((prev) => {
-      const updated = prev.includes(tenantId)
+      const updated = currentlyClosed
         ? prev.filter((id) => id !== tenantId)
         : [...prev, tenantId];
       try {
@@ -175,11 +337,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return updated;
     });
+
+    if (supabase) {
+      supabase
+        .from('tenants')
+        .update({ is_open: nextIsOpen })
+        .eq('id', tenantId)
+        .then(({ error }) => {
+          if (!error) scheduleCloudSync();
+        });
+    }
   };
 
   const toggleMenuAvailability = (menuId: string) => {
+    const currentlySoldOut = soldOutMenuIds.includes(menuId);
+    const nextAvailable = currentlySoldOut;
+
     setSoldOutMenuIds((prev) => {
-      const updated = prev.includes(menuId)
+      const updated = currentlySoldOut
         ? prev.filter((id) => id !== menuId)
         : [...prev, menuId];
       try {
@@ -189,6 +364,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return updated;
     });
+
+    if (supabase) {
+      supabase
+        .from('menus')
+        .update({ is_available: nextAvailable })
+        .eq('id', menuId)
+        .then(({ error }) => {
+          if (!error) scheduleCloudSync();
+        });
+    }
   };
 
   const resetTenantStock = (menuIds: string[]) => {
@@ -201,6 +386,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return updated;
     });
+
+    if (supabase && menuIds.length > 0) {
+      supabase
+        .from('menus')
+        .update({ is_available: true })
+        .in('id', menuIds)
+        .then(({ error }) => {
+          if (!error) scheduleCloudSync();
+        });
+    }
   };
 
   const addToCart = (item: MenuItem, notes: string = '') => {
@@ -267,6 +462,55 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     return Array.from(map.values());
   }, [cart]);
+
+  const persistOrderToSupabase = async (orderToSave: Order) => {
+    if (!supabase) return;
+    try {
+      const { error: orderErr } = await supabase.from('orders').insert({
+        id: orderToSave.id,
+        customer_name: orderToSave.customerName,
+        table_number: orderToSave.tableNumber,
+        order_type: orderToSave.orderType,
+        payment_method: orderToSave.paymentMethod,
+        payment_status: orderToSave.paymentStatus,
+        overall_status: orderToSave.overallStatus,
+        total_amount: orderToSave.totalAmount,
+      });
+      if (orderErr) return;
+
+      for (const sub of orderToSave.tenantOrders) {
+        const { data: subRow, error: subErr } = await supabase
+          .from('tenant_orders')
+          .insert({
+            order_id: orderToSave.id,
+            tenant_id: sub.tenantId,
+            tenant_name: sub.tenantName,
+            queue_number: sub.queueNumber,
+            status: sub.status,
+            subtotal: sub.subtotal,
+          })
+          .select('id')
+          .single();
+
+        if (subErr || !subRow) continue;
+
+        const itemsPayload = sub.items.map((it) => ({
+          tenant_order_id: subRow.id,
+          menu_id: it.menuId,
+          menu_name: it.menuName,
+          price: it.price,
+          quantity: it.quantity,
+          notes: it.notes || null,
+        }));
+
+        await supabase.from('order_items').insert(itemsPayload);
+      }
+
+      fetchCloudData();
+    } catch {
+      // Keep optimistic local state if offline
+    }
+  };
 
   const createOrder = (paymentMethod: 'qris' | 'tunai_kasir'): Order => {
     const now = new Date();
@@ -335,6 +579,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     setActiveOrder(newOrder);
     clearCart();
+    persistOrderToSupabase(newOrder);
     return newOrder;
   };
 
@@ -343,6 +588,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     tenantId: string,
     status: 'antri' | 'dimasak' | 'siap' | 'selesai'
   ) => {
+    let computedOverallStatus: 'selesai' | 'siap_ambil' | 'diproses' = 'diproses';
+
     setOrders((prev) => {
       const updated = prev.map((ord) => {
         if (ord.id !== orderId) return ord;
@@ -356,7 +603,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
         const allFinished = updatedTenantOrders.every((to) => to.status === 'selesai');
         const anyReady = updatedTenantOrders.some((to) => to.status === 'siap');
-        const newOverallStatus: 'selesai' | 'siap_ambil' | 'diproses' = allFinished
+        computedOverallStatus = allFinished
           ? 'selesai'
           : anyReady
           ? 'siap_ambil'
@@ -365,7 +612,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return {
           ...ord,
           tenantOrders: updatedTenantOrders,
-          overallStatus: newOverallStatus,
+          overallStatus: computedOverallStatus,
         };
       });
 
@@ -377,6 +624,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       return updated;
     });
+
+    if (supabase) {
+      Promise.all([
+        supabase
+          .from('tenant_orders')
+          .update({ status })
+          .eq('order_id', orderId)
+          .eq('tenant_id', tenantId),
+        supabase
+          .from('orders')
+          .update({ overall_status: computedOverallStatus })
+          .eq('id', orderId),
+      ]).then(() => scheduleCloudSync());
+    }
   };
 
   const confirmOrderPayment = (orderId: string) => {
@@ -391,6 +652,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return updated;
     });
+
+    if (supabase) {
+      supabase
+        .from('orders')
+        .update({ payment_status: 'lunas' })
+        .eq('id', orderId)
+        .then(() => scheduleCloudSync());
+    }
   };
 
   return (
@@ -425,6 +694,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         resetTenantStock,
         isTenantOpen,
         isMenuAvailable,
+        syncStatus,
       }}
     >
       {children}

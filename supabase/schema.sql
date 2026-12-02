@@ -142,8 +142,66 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Aktifkan Realtime agar pesanan dan status stok langsung masuk lintas HP
-ALTER PUBLICATION supabase_realtime ADD TABLE public.tenants;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.menus;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.tenant_orders;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.order_items;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.tenants;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.menus;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.tenant_orders;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.order_items;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+-- Kebijakan RLS (Row Level Security) agar data operasional bisa diakses & Realtime berjalan antar perangkat
+-- Catatan: public.tenant_accounts tetap terkunci tanpa policy SELECT (hanya bisa dicek lewat fungsi RPC verify_tenant_login)
+ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.menus ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tenant_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read tenants" ON public.tenants;
+CREATE POLICY "Public read tenants" ON public.tenants FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow update tenants open status" ON public.tenants;
+CREATE POLICY "Allow update tenants open status" ON public.tenants FOR UPDATE USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public read menus" ON public.menus;
+CREATE POLICY "Public read menus" ON public.menus FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow update menus stock" ON public.menus;
+CREATE POLICY "Allow update menus stock" ON public.menus FOR UPDATE USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public read orders" ON public.orders;
+CREATE POLICY "Public read orders" ON public.orders FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow insert orders" ON public.orders;
+CREATE POLICY "Allow insert orders" ON public.orders FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow update orders" ON public.orders;
+CREATE POLICY "Allow update orders" ON public.orders FOR UPDATE USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public read tenant_orders" ON public.tenant_orders;
+CREATE POLICY "Public read tenant_orders" ON public.tenant_orders FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow insert tenant_orders" ON public.tenant_orders;
+CREATE POLICY "Allow insert tenant_orders" ON public.tenant_orders FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow update tenant_orders" ON public.tenant_orders;
+CREATE POLICY "Allow update tenant_orders" ON public.tenant_orders FOR UPDATE USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public read order_items" ON public.order_items;
+CREATE POLICY "Public read order_items" ON public.order_items FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow insert order_items" ON public.order_items;
+CREATE POLICY "Allow insert order_items" ON public.order_items FOR INSERT WITH CHECK (true);
+
