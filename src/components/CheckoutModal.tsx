@@ -22,6 +22,7 @@ export default function CheckoutModal({
     tableNumber,
     orderType,
     customerName,
+    setCustomerName,
     createOrder,
   } = useCart();
 
@@ -78,9 +79,21 @@ export default function CheckoutModal({
             {/* Modal Body */}
             <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0 bg-white">
               <div className="bg-slate-50 rounded-lg p-3.5 border border-slate-300">
-                <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
-                  <span className="text-slate-600 font-medium">Pemesan</span>
-                  <span className="font-extrabold text-slate-900">{customerName || 'Mahasiswa'}</span>
+                <div className="flex items-center justify-between gap-3 text-xs sm:text-sm mb-2.5">
+                  <label
+                    htmlFor="checkout-customer-name"
+                    className="text-slate-600 font-medium shrink-0"
+                  >
+                    Nama Pemesan
+                  </label>
+                  <input
+                    id="checkout-customer-name"
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Contoh: Nadhin, Fiqo..."
+                    className="bg-white border border-blue-300 rounded-md px-2.5 py-1 text-xs sm:text-sm font-extrabold text-blue-950 w-44 text-right focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                  />
                 </div>
                 <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
                   <span className="text-slate-600 font-medium">Layanan</span>

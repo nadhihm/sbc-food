@@ -139,16 +139,22 @@ function formatSpokenOrderItems(
 
 function buildIncomingOrderSpeech(
   queueNumber: string,
+  customerName: string,
   tableNumber: string,
   items: Array<{ menuName: string; quantity: number; notes?: string }>
 ): string {
   const spokenQueue = queueNumber.replace('-', ' ');
+  const cleanName = customerName.trim();
+  const whoPhrase =
+    cleanName && cleanName.toLowerCase() !== 'mahasiswa'
+      ? `atas nama ${cleanName}`
+      : 'dari mahasiswa';
   const locationPhrase =
     tableNumber === 'Takeaway'
       ? 'untuk dibungkus'
       : `untuk Meja ${tableNumber}`;
   const itemsPhrase = formatSpokenOrderItems(items);
-  return `Halo kak! Ada pesanan baru masuk nih, antrean ${spokenQueue} ${locationPhrase}. Pesanannya: ${itemsPhrase}.`;
+  return `Halo kak! Ada pesanan baru masuk ${whoPhrase}, antrean ${spokenQueue} ${locationPhrase}. Pesanannya: ${itemsPhrase}.`;
 }
 
 function buildReadyCallSpeech(
@@ -503,12 +509,15 @@ export default function StanKitchenPage() {
       if (soundEnabled) {
         const speech = buildIncomingOrderSpeech(
           latestOrder.subOrder.queueNumber,
+          latestOrder.customerName,
           latestOrder.tableNumber,
           latestOrder.subOrder.items
         );
         playKitchenChime('new_order', speech);
       }
-      showToast(`Pesanan baru masuk (${latestOrder.subOrder.queueNumber})!`);
+      showToast(
+        `Pesanan baru atas nama ${latestOrder.customerName} (${latestOrder.subOrder.queueNumber})!`
+      );
     }
 
     knownOrderIdsRef.current = currentIds;
@@ -800,14 +809,31 @@ export default function StanKitchenPage() {
                 type="button"
                 onClick={() => {
                   setSoundEnabled(true);
-                  const sampleMenu1 = tenantMenu[0]?.name || 'Ayam Geprek Sambal Korek';
-                  const sampleMenu2 = tenantMenu[1]?.name || 'Es Teh Manis';
-                  const sampleSpeech = buildIncomingOrderSpeech('A-12', '04', [
-                    { menuName: sampleMenu1, quantity: 1, notes: 'sambal dipisah' },
-                    { menuName: sampleMenu2, quantity: 1 },
-                  ]);
-                  playKitchenChime('test', sampleSpeech);
-                  showToast('Memutar contoh suara pesanan masuk...');
+                  const latestRealOrder = tenantOrdersList[0];
+                  if (latestRealOrder) {
+                    const realSpeech = buildIncomingOrderSpeech(
+                      latestRealOrder.subOrder.queueNumber,
+                      latestRealOrder.customerName,
+                      latestRealOrder.tableNumber,
+                      latestRealOrder.subOrder.items
+                    );
+                    playKitchenChime('test', realSpeech);
+                    showToast(`Memutar suara pesanan ${latestRealOrder.customerName}...`);
+                  } else {
+                    const sampleMenu1 = tenantMenu[0]?.name || 'Ayam Geprek Sambal Korek';
+                    const sampleMenu2 = tenantMenu[1]?.name || 'Es Teh Manis';
+                    const sampleSpeech = buildIncomingOrderSpeech(
+                      'A-01',
+                      'Nadhin',
+                      '04',
+                      [
+                        { menuName: sampleMenu1, quantity: 1, notes: 'sambal dipisah' },
+                        { menuName: sampleMenu2, quantity: 1 },
+                      ]
+                    );
+                    playKitchenChime('test', sampleSpeech);
+                    showToast('Memutar contoh suara pesanan masuk...');
+                  }
                 }}
                 className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
                 title="Uji Contoh Suara Pesanan Masuk"
@@ -1154,11 +1180,12 @@ export default function StanKitchenPage() {
                             onClick={() => {
                               const speech = buildIncomingOrderSpeech(
                                 sub.queueNumber,
+                                ord.customerName,
                                 ord.tableNumber,
                                 sub.items
                               );
                               playKitchenChime('new_order', speech);
-                              showToast(`Membacakan pesanan ${sub.queueNumber}...`);
+                              showToast(`Membacakan pesanan ${ord.customerName} (${sub.queueNumber})...`);
                             }}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-[10px] font-bold transition cursor-pointer"
                             title="Bacakan detail pesanan ini"

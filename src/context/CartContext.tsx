@@ -284,7 +284,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const tenantOrders: TenantSubOrder[] = tenantGroups.map((group, index) => {
       const prefix = tenantPrefixes[group.tenantId] || String.fromCharCode(65 + index);
-      const queueSeq = Math.floor(10 + Math.random() * 40);
+      const existingCount = orders.filter((ord) =>
+        ord.tenantOrders.some((to) => to.tenantId === group.tenantId)
+      ).length;
+      const queueSeq = (existingCount + 1).toString().padStart(2, '0');
       return {
         tenantId: group.tenantId,
         tenantName: group.tenantName,
