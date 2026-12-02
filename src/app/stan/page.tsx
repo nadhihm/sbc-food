@@ -367,47 +367,47 @@ export default function StanKitchenPage() {
     <div className="min-h-screen bg-slate-100 flex flex-col pb-20">
       {/* Top Navbar strictly for Authenticated Tenant */}
       <header className="sticky top-0 z-40 bg-blue-950 text-white border-b border-blue-900 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center border border-blue-800">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center border border-blue-800 shrink-0">
               <ChefHat className="w-5 h-5 text-blue-200" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black tracking-tight text-white">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h1 className="text-sm sm:text-lg font-black tracking-tight text-white whitespace-nowrap">
                   Kitchen Display SBC
                 </h1>
-                <span className="text-[10px] font-bold bg-blue-800 text-blue-200 px-2 py-0.5 rounded border border-blue-700">
+                <span className="text-[10px] font-bold bg-blue-800 text-blue-200 px-1.5 sm:px-2 py-0.5 rounded border border-blue-700 whitespace-nowrap shrink-0">
                   DAPUR STAN
                 </span>
               </div>
-              <p className="text-[11px] text-blue-200">
+              <p className="text-[11px] text-blue-200 truncate">
                 Terautentikasi: <strong>{currentUser.tenantName}</strong> ({currentUser.location})
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 border-t border-blue-900/80 sm:pt-0 sm:border-t-0 shrink-0">
             <button
               type="button"
               onClick={() => setIsStallOpen(!isStallOpen)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${isStallOpen
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${isStallOpen
                   ? 'bg-emerald-900/60 border-emerald-500 text-emerald-200'
                   : 'bg-rose-900/60 border-rose-500 text-rose-200'
                 }`}
             >
-              <span className={`w-2 h-2 rounded-full ${isStallOpen ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-              <span className="hidden sm:inline">{isStallOpen ? 'Stan Buka' : 'Stan Tutup'}</span>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${isStallOpen ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+              <span>{isStallOpen ? 'Stan Buka' : 'Stan Tutup'}</span>
             </button>
 
             {/* Logout Button */}
             <button
               type="button"
               onClick={handleLogout}
-              className="px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-200 hover:text-white border border-rose-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-200 hover:text-white border border-rose-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
               title="Keluar dari Akun Stan"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span>Keluar</span>
             </button>
           </div>
@@ -417,37 +417,37 @@ export default function StanKitchenPage() {
       {/* Main Container */}
       <main className="max-w-6xl mx-auto w-full px-4 py-4 space-y-4">
         {/* Isolated Stall Banner */}
-        <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-950 text-white rounded-lg p-5 border border-blue-900 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-950 text-white rounded-lg p-4 sm:p-5 border border-blue-900 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-blue-800/80 text-blue-200 text-xs font-bold mb-1.5 border border-blue-700">
               <Store className="w-3.5 h-3.5 text-blue-300" />
               <span>{currentUser.location}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+            <h2 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2">
               <span>{currentUser.avatar}</span>
               <span>Layar Dapur: {currentUser.tenantName}</span>
             </h2>
-            <p className="text-xs text-blue-200">
+            <p className="text-xs text-blue-200 mt-0.5">
               Data pesanan, nomor antrean, dan omzet di halaman ini terenkripsi khusus untuk stan Anda.
             </p>
           </div>
 
           {/* Quick Metrics */}
-          <div className="flex items-center gap-3">
-            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-4 py-2.5 text-center">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3">
+            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
               <span className="text-[10px] text-blue-200 block font-bold uppercase tracking-wider">
                 Total Porsi Terjual
               </span>
-              <span className="text-xl font-black text-white">
+              <span className="text-lg sm:text-xl font-black text-white">
                 {totalPortions} Porsi
               </span>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-4 py-2.5 text-center">
+            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
               <span className="text-[10px] text-blue-200 block font-bold uppercase tracking-wider">
                 Omzet Stan Sesi Ini
               </span>
-              <span className="text-xl font-black text-emerald-300">
+              <span className="text-lg sm:text-xl font-black text-emerald-300">
                 {formatRupiah(totalRevenue)}
               </span>
             </div>
