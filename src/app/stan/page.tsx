@@ -284,6 +284,7 @@ export default function StanKitchenPage() {
     resetTenantStock,
     isTenantOpen,
     syncStatus,
+    isOrdersReady,
   } = useCart();
 
   useEffect(() => {
@@ -477,12 +478,27 @@ export default function StanKitchenPage() {
     return list;
   }, [orders, currentUser]);
 
-  // Detect brand-new incoming orders and ring kitchen bell
+  // Detect brand-new incoming orders (never re-announce old/completed orders on refresh)
   useEffect(() => {
     if (!currentUser) {
       knownOrderIdsRef.current = null;
       prevTenantIdRef.current = null;
       return;
+    }
+
+    if (!isOrdersReady) {
+      return;
+    }
+
+    const announcedStorageKey = `sbc_announced_orders_${currentUser.tenantId}`;
+    let persistedAnnounced = new Set<string>();
+    try {
+      const raw = localStorage.getItem(announcedStorageKey);
+      if (raw) {
+        persistedAnnounced = new Set(JSON.parse(raw) as string[]);
+      }
+    } catch {
+      // LocalStorage fallback
     }
 
     const readyOrders = tenantOrdersList.filter((o) => o.subOrder.items.length > 0);
@@ -491,11 +507,20 @@ export default function StanKitchenPage() {
     if (prevTenantIdRef.current !== currentUser.tenantId || knownOrderIdsRef.current === null) {
       prevTenantIdRef.current = currentUser.tenantId;
       knownOrderIdsRef.current = currentReadyIds;
+      try {
+        const merged = Array.from(new Set([...persistedAnnounced, ...currentReadyIds])).slice(-150);
+        localStorage.setItem(announcedStorageKey, JSON.stringify(merged));
+      } catch {
+        // Fallback
+      }
       return;
     }
 
     const newlyAddedOrders = readyOrders.filter(
-      (o) => !knownOrderIdsRef.current?.has(o.orderId)
+      (o) =>
+        o.subOrder.status === 'antri' &&
+        !knownOrderIdsRef.current?.has(o.orderId) &&
+        !persistedAnnounced.has(o.orderId)
     );
 
     if (newlyAddedOrders.length > 0) {
@@ -515,7 +540,13 @@ export default function StanKitchenPage() {
     }
 
     knownOrderIdsRef.current = currentReadyIds;
-  }, [tenantOrdersList, currentUser, soundEnabled, showToast]);
+    try {
+      const merged = Array.from(new Set([...persistedAnnounced, ...currentReadyIds])).slice(-150);
+      localStorage.setItem(announcedStorageKey, JSON.stringify(merged));
+    } catch {
+      // Fallback
+    }
+  }, [tenantOrdersList, currentUser, isOrdersReady, soundEnabled, showToast]);
 
   const filteredOrders = useMemo(() => {
     const base =

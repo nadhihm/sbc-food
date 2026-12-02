@@ -48,6 +48,7 @@ interface CartContextType {
   isTenantOpen: (tenantId: string) => boolean;
   isMenuAvailable: (menuId: string, tenantId?: string) => boolean;
   syncStatus: SyncStatus;
+  isOrdersReady: boolean;
 }
 
 interface DbOrderRow {
@@ -97,6 +98,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [closedTenants, setClosedTenants] = useState<string[]>([]);
   const [soldOutMenuIds, setSoldOutMenuIds] = useState<string[]>([]);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabase ? 'connecting' : 'offline');
+  const [isOrdersReady, setIsOrdersReady] = useState<boolean>(!supabase);
 
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -127,6 +129,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const fetchCloudData = useCallback(async () => {
     if (!supabase) {
       setSyncStatus('offline');
+      setIsOrdersReady(true);
       return;
     }
 
@@ -217,6 +220,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       });
     } catch {
       setSyncStatus('offline');
+    } finally {
+      setIsOrdersReady(true);
     }
   }, []);
 
@@ -695,6 +700,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         isTenantOpen,
         isMenuAvailable,
         syncStatus,
+        isOrdersReady,
       }}
     >
       {children}
