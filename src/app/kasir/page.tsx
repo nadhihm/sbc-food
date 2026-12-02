@@ -889,7 +889,7 @@ export default function KasirPortalPage() {
                 Menunggu Bayar
               </span>
               <span className="text-lg sm:text-xl font-black text-amber-300">
-                {pendingCashOrders.length} Antrean
+                {pendingCashOrders.length} Pesanan
               </span>
             </div>
 
@@ -1165,7 +1165,9 @@ export default function KasirPortalPage() {
                                 <Store className="w-3.5 h-3.5 text-blue-900" />
                                 <span>{sub.tenantName}</span>
                                 <span className="bg-blue-950 text-white font-black text-[10px] px-1.5 py-0.5 rounded">
-                                  {sub.queueNumber}
+                                  {ord.tableNumber === 'Takeaway'
+                                    ? 'Bungkus'
+                                    : `Meja ${ord.tableNumber}`}
                                 </span>
                               </div>
                               <span className="text-xs font-extrabold text-blue-950">
@@ -2035,7 +2037,13 @@ export default function KasirPortalPage() {
                   <div key={sub.tenantId} className="space-y-1">
                     <div className="flex justify-between font-black text-[11px]">
                       <span>{sub.tenantName}</span>
-                      <span>[ANTREAN: {sub.queueNumber}]</span>
+                      <span>
+                        [
+                        {receiptOrder.tableNumber === 'Takeaway'
+                          ? 'Bungkus'
+                          : `Meja ${receiptOrder.tableNumber}`}
+                        ]
+                      </span>
                     </div>
                     {sub.items.map((it, idx) => (
                       <div key={idx} className="flex justify-between text-[11px]">
@@ -2082,7 +2090,7 @@ export default function KasirPortalPage() {
                   Kasir: {auditMap[receiptOrder.id]?.verifiedBy || currentUser.fullName}
                 </p>
                 <p className="text-[10px] text-slate-600">
-                  Tunjukkan nomor antrean di stan masing-masing.
+                  Sebutkan nama pemesan & nomor meja di stan masing-masing.
                 </p>
               </div>
             </div>

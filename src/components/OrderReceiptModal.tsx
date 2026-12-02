@@ -243,7 +243,7 @@ export default function OrderReceiptModal({
 
               <div>
                 <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700 block mb-2">
-                  Nomor Antrean Dapur Tiap Stan
+                  Rincian Pesanan Tiap Stan
                 </span>
 
                 <div className="space-y-2.5">
@@ -270,7 +270,9 @@ export default function OrderReceiptModal({
                               : 'bg-blue-950 text-white'
                           }`}
                         >
-                          {tOrder.queueNumber}
+                          {activeOrder.tableNumber === 'Takeaway'
+                            ? 'Bungkus'
+                            : `Meja ${activeOrder.tableNumber}`}
                         </div>
                       </div>
 
@@ -311,7 +313,7 @@ export default function OrderReceiptModal({
                   💡 <strong>Info Pengambilan:</strong>{' '}
                   {isPending
                     ? 'Pesanan baru mulai dimasak oleh dapur stan setelah pembayaran berstatus LUNAS.'
-                    : 'Silakan sebutkan nomor antrean saat pesanan Anda dipanggil di stan masing-masing.'}
+                    : 'Silakan sebutkan nama pemesan atau nomor meja saat pesanan Anda dipanggil di stan.'}
                 </div>
               )}
             </div>

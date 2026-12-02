@@ -36,7 +36,7 @@ export default function Banner() {
           <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold text-white/95">
             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs px-3 py-1.5 rounded-md border border-white/10">
               <Clock className="w-4 h-4 text-blue-300" />
-              <span>Antrean Dapur Otomatis</span>
+              <span>Pesanan Langsung ke Dapur</span>
             </div>
             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs px-3 py-1.5 rounded-md border border-white/10">
               <QrCode className="w-4 h-4 text-blue-300" />

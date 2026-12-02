@@ -580,36 +580,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       .toString()
       .padStart(2, '0')}-${orderNumber}`;
 
-    const tenantPrefixes: Record<string, string> = {
-      't-3d': 'A',
-      't-pempek': 'B',
-      't-jus': 'C',
-      't-kopi': 'D',
-    };
+    const resolvedTableLabel =
+      orderType === 'dine-in' ? `Meja ${tableNumber || '01'}` : 'Bungkus';
 
-    const tenantOrders: TenantSubOrder[] = tenantGroups.map((group, index) => {
-      const prefix = tenantPrefixes[group.tenantId] || String.fromCharCode(65 + index);
-      const existingCount = orders.filter((ord) =>
-        ord.tenantOrders.some((to) => to.tenantId === group.tenantId)
-      ).length;
-      const queueSeq = (existingCount + 1).toString().padStart(2, '0');
-      return {
-        tenantId: group.tenantId,
-        tenantName: group.tenantName,
-        queueNumber: `${prefix}-${queueSeq}`,
-        status: 'antri',
-        subtotal: group.subtotal,
-        items: group.items.map((it) => ({
-          menuId: it.menuItem.id,
-          menuName: it.menuItem.name,
-          tenantId: it.menuItem.tenantId,
-          tenantName: it.menuItem.tenantName,
-          price: it.menuItem.price,
-          quantity: it.quantity,
-          notes: it.notes,
-        })),
-      };
-    });
+    const tenantOrders: TenantSubOrder[] = tenantGroups.map((group) => ({
+      tenantId: group.tenantId,
+      tenantName: group.tenantName,
+      queueNumber: resolvedTableLabel,
+      status: 'antri',
+      subtotal: group.subtotal,
+      items: group.items.map((it) => ({
+        menuId: it.menuItem.id,
+        menuName: it.menuItem.name,
+        tenantId: it.menuItem.tenantId,
+        tenantName: it.menuItem.tenantName,
+        price: it.menuItem.price,
+        quantity: it.quantity,
+        notes: it.notes,
+      })),
+    }));
 
     const newOrder: Order = {
       id: orderId,
@@ -657,13 +646,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       .toString()
       .padStart(2, '0')}-${orderNumber}`;
 
-    const tenantPrefixes: Record<string, string> = {
-      't-3d': 'A',
-      't-pempek': 'B',
-      't-jus': 'C',
-      't-kopi': 'D',
-    };
-
     const groupedMap = new Map<string, TenantGroup>();
     params.items.forEach((ci) => {
       const { tenantId, tenantName, price } = ci.menuItem;
@@ -675,30 +657,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       g.subtotal += price * ci.quantity;
     });
 
+    const resolvedTableLabel =
+      params.orderType === 'dine-in' ? `Meja ${params.tableNumber || '01'}` : 'Bungkus';
+
     const groups = Array.from(groupedMap.values());
-    const tenantOrders: TenantSubOrder[] = groups.map((group, index) => {
-      const prefix = tenantPrefixes[group.tenantId] || String.fromCharCode(65 + index);
-      const existingCount = orders.filter((ord) =>
-        ord.tenantOrders.some((to) => to.tenantId === group.tenantId)
-      ).length;
-      const queueSeq = (existingCount + 1).toString().padStart(2, '0');
-      return {
-        tenantId: group.tenantId,
-        tenantName: group.tenantName,
-        queueNumber: `${prefix}-${queueSeq}`,
-        status: 'antri',
-        subtotal: group.subtotal,
-        items: group.items.map((it) => ({
-          menuId: it.menuItem.id,
-          menuName: it.menuItem.name,
-          tenantId: it.menuItem.tenantId,
-          tenantName: it.menuItem.tenantName,
-          price: it.menuItem.price,
-          quantity: it.quantity,
-          notes: it.notes,
-        })),
-      };
-    });
+    const tenantOrders: TenantSubOrder[] = groups.map((group) => ({
+      tenantId: group.tenantId,
+      tenantName: group.tenantName,
+      queueNumber: resolvedTableLabel,
+      status: 'antri',
+      subtotal: group.subtotal,
+      items: group.items.map((it) => ({
+        menuId: it.menuItem.id,
+        menuName: it.menuItem.name,
+        tenantId: it.menuItem.tenantId,
+        tenantName: it.menuItem.tenantName,
+        price: it.menuItem.price,
+        quantity: it.quantity,
+        notes: it.notes,
+      })),
+    }));
 
     const grandTotal = params.items.reduce(
       (sum, it) => sum + it.menuItem.price * it.quantity,

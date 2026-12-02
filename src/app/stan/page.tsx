@@ -103,13 +103,15 @@ function formatSpokenOrderItems(
   return `${parts.slice(0, -1).join(', ')}, dan ${parts[parts.length - 1]}`;
 }
 
+function formatTableLabel(tableNumber: string): string {
+  return tableNumber === 'Takeaway' ? 'Bungkus' : `Meja ${tableNumber}`;
+}
+
 function buildIncomingOrderSpeech(
-  queueNumber: string,
   customerName: string,
   tableNumber: string,
   items: Array<{ menuName: string; quantity: number; notes?: string }>
 ): string {
-  const spokenQueue = queueNumber.replace('-', ' ');
   const cleanName = customerName.trim();
   const whoPhrase =
     cleanName && cleanName.toLowerCase() !== 'mahasiswa'
@@ -117,24 +119,28 @@ function buildIncomingOrderSpeech(
       : 'dari mahasiswa';
   const locationPhrase =
     tableNumber === 'Takeaway'
-      ? 'untuk dibungkus'
+      ? 'pesanan bungkus'
       : `untuk Meja ${tableNumber}`;
   const itemsPhrase = formatSpokenOrderItems(items);
-  return `Halo kak! Ada pesanan baru masuk ${whoPhrase}, antrean ${spokenQueue} ${locationPhrase}. Pesanannya: ${itemsPhrase}.`;
+  return `Halo kak! Ada pesanan baru masuk ${whoPhrase}, ${locationPhrase}. Pesanannya: ${itemsPhrase}.`;
 }
 
 function buildReadyCallSpeech(
-  queueNumber: string,
+  tableNumber: string,
   customerName: string,
   items: Array<{ menuName: string; quantity: number; notes?: string }>
 ): string {
-  const spokenQueue = queueNumber.replace('-', ' ');
   const itemsPhrase = formatSpokenOrderItems(items);
+  const cleanName = customerName.trim();
   const namePart =
-    customerName && customerName.toLowerCase() !== 'mahasiswa'
-      ? ` kak ${customerName}`
+    cleanName && cleanName.toLowerCase() !== 'mahasiswa'
+      ? ` kak ${cleanName}`
       : ' kak';
-  return `Halo${namePart}, antrean ${spokenQueue} sudah siap nih! Pesanan ${itemsPhrase} silakan diambil ya.`;
+  const locationPart =
+    tableNumber === 'Takeaway'
+      ? 'pesanan bungkus Anda'
+      : `pesanan Meja ${tableNumber}`;
+  return `Halo${namePart}, ${locationPart} sudah siap nih! Pesanan ${itemsPhrase} silakan diambil ya.`;
 }
 
 function unlockKitchenAudio(): Promise<void> {
@@ -586,12 +592,11 @@ export default function StanKitchenPage() {
       if (freshUnannounced.length > 0 && soundEnabled) {
         const latestOrder = freshUnannounced[0];
         const speech = buildIncomingOrderSpeech(
-          latestOrder.subOrder.queueNumber,
           latestOrder.customerName,
           latestOrder.tableNumber,
           latestOrder.subOrder.items
         );
-        const toastMsg = `Pesanan lunas siap dimasak: ${latestOrder.customerName} (${latestOrder.subOrder.queueNumber})!`;
+        const toastMsg = `Pesanan lunas siap dimasak: ${latestOrder.customerName} (${formatTableLabel(latestOrder.tableNumber)})!`;
         pendingSpeechRef.current = { speech, toast: toastMsg };
         playKitchenChime('new_order', speech, () => {
           pendingSpeechRef.current = null;
@@ -611,12 +616,11 @@ export default function StanKitchenPage() {
     if (newlyPaidOrders.length > 0) {
       const latestOrder = newlyPaidOrders[0];
       const speech = buildIncomingOrderSpeech(
-        latestOrder.subOrder.queueNumber,
         latestOrder.customerName,
         latestOrder.tableNumber,
         latestOrder.subOrder.items
       );
-      const toastMsg = `Pesanan lunas siap dimasak: ${latestOrder.customerName} (${latestOrder.subOrder.queueNumber})!`;
+      const toastMsg = `Pesanan lunas siap dimasak: ${latestOrder.customerName} (${formatTableLabel(latestOrder.tableNumber)})!`;
 
       if (soundEnabled) {
         // Keep in queue until speech actually starts so background tabs replay on focus
@@ -936,7 +940,6 @@ export default function StanKitchenPage() {
                   const latestRealOrder = tenantOrdersList[0];
                   if (latestRealOrder) {
                     const realSpeech = buildIncomingOrderSpeech(
-                      latestRealOrder.subOrder.queueNumber,
                       latestRealOrder.customerName,
                       latestRealOrder.tableNumber,
                       latestRealOrder.subOrder.items
@@ -947,7 +950,6 @@ export default function StanKitchenPage() {
                     const sampleMenu1 = tenantMenu[0]?.name || 'Ayam Geprek Sambal Korek';
                     const sampleMenu2 = tenantMenu[1]?.name || 'Es Teh Manis';
                     const sampleSpeech = buildIncomingOrderSpeech(
-                      'A-01',
                       'Nadhin',
                       '04',
                       [
@@ -1103,7 +1105,7 @@ export default function StanKitchenPage() {
               <span>Layar Dapur: {currentUser.tenantName}</span>
             </h2>
             <p className="text-xs text-blue-200 mt-0.5">
-              Data pesanan, nomor antrean, stok menu, dan omzet di halaman ini terenkripsi khusus untuk stan Anda.
+              Data pesanan, stok menu, dan omzet di halaman ini terenkripsi khusus untuk stan Anda.
             </p>
           </div>
 
@@ -1346,22 +1348,23 @@ export default function StanKitchenPage() {
                           )}
                         </div>
 
-                        {/* Large Queue Box + Read Aloud Button */}
+                        {/* Table Badge + Read Aloud Button */}
                         <div className="flex flex-col items-end gap-1.5 shrink-0">
-                          <span className="inline-block bg-blue-950 text-white font-black text-base px-3 py-1 rounded shadow-xs tracking-wider">
-                            {sub.queueNumber}
+                          <span className="inline-block bg-blue-950 text-white font-black text-sm px-3 py-1 rounded shadow-xs tracking-wide">
+                            {formatTableLabel(ord.tableNumber)}
                           </span>
                           <button
                             type="button"
                             onClick={() => {
                               const speech = buildIncomingOrderSpeech(
-                                sub.queueNumber,
                                 ord.customerName,
                                 ord.tableNumber,
                                 sub.items
                               );
                               playKitchenChime('new_order', speech);
-                              showToast(`Membacakan pesanan ${ord.customerName} (${sub.queueNumber})...`);
+                              showToast(
+                                `Membacakan pesanan ${ord.customerName} (${formatTableLabel(ord.tableNumber)})...`
+                              );
                             }}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-[10px] font-bold transition cursor-pointer"
                             title="Bacakan detail pesanan ini"
@@ -1472,18 +1475,20 @@ export default function StanKitchenPage() {
                               updateTenantOrderStatus(ord.orderId, sub.tenantId, 'siap');
                               if (soundEnabled) {
                                 const speech = buildReadyCallSpeech(
-                                  sub.queueNumber,
+                                  ord.tableNumber,
                                   ord.customerName,
                                   sub.items
                                 );
                                 playKitchenChime('call_queue', speech);
                               }
-                              showToast(`Memanggil antrean ${sub.queueNumber} — Pesanan siap diambil!`);
+                              showToast(
+                                `Memanggil ${formatTableLabel(ord.tableNumber)} (${ord.customerName}) — Pesanan siap diambil!`
+                              );
                             }}
                             className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Bell className="w-4 h-4" />
-                            <span>Makanan Siap (Panggil Antrean)</span>
+                            <span>Makanan Siap (Panggil Pemesan)</span>
                           </button>
                         )}
 
@@ -1493,17 +1498,19 @@ export default function StanKitchenPage() {
                               type="button"
                               onClick={() => {
                                 const speech = buildReadyCallSpeech(
-                                  sub.queueNumber,
+                                  ord.tableNumber,
                                   ord.customerName,
                                   sub.items
                                 );
                                 playKitchenChime('call_queue', speech);
-                                showToast(`Panggilan ulang suara untuk antrean ${sub.queueNumber}.`);
+                                showToast(
+                                  `Panggilan ulang suara untuk ${formatTableLabel(ord.tableNumber)} (${ord.customerName}).`
+                                );
                               }}
                               className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-                              <span>Panggil Ulang Suara ({sub.queueNumber})</span>
+                              <span>Panggil Ulang Suara ({formatTableLabel(ord.tableNumber)})</span>
                             </button>
 
                             <button

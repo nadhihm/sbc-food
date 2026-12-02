@@ -141,8 +141,10 @@ export default function OrdersHistoryModal({
                       >
                         <Store className="w-3.5 h-3.5 text-blue-700" />
                         <span>{to.tenantName}</span>
-                        <strong className="text-blue-900 font-mono">
-                          ({to.queueNumber})
+                        <strong className="text-blue-900">
+                          ({ord.tableNumber === 'Takeaway'
+                            ? 'Bungkus'
+                            : `Meja ${ord.tableNumber}`})
                         </strong>
                       </span>
                     ))}
