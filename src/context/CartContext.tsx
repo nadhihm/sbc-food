@@ -88,7 +88,7 @@ const STORAGE_KEY_SOLD_OUT_MENUS = 'sbc_food_sold_out_menus_v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [customerName, setCustomerName] = useState<string>('Mahasiswa');
+  const [customerName, setCustomerName] = useState<string>('');
   const [tableNumber, setTableNumber] = useState<string>('');
   const [orderType, setOrderType] = useState<'dine-in' | 'takeaway'>('dine-in');
   const [orders, setOrders] = useState<Order[]>([]);

@@ -105,8 +105,8 @@ export default function CartDrawer({
                     type="text"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Nama Anda"
-                    className="bg-white border border-blue-300 rounded-md px-2.5 py-1 text-xs sm:text-sm font-bold text-blue-950 w-28 text-right focus:outline-none focus:ring-1 focus:ring-blue-900"
+                    placeholder="Ketik nama Anda"
+                    className="bg-white border border-blue-300 rounded-md px-2.5 py-1 text-xs sm:text-sm font-bold text-blue-950 w-32 text-right focus:outline-none focus:ring-1 focus:ring-blue-900"
                   />
                 </div>
               </div>
