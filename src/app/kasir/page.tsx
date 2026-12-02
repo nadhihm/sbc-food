@@ -69,7 +69,6 @@ interface AuditEntry {
 const STORAGE_KEY_KASIR_AUTH = 'sbc_kasir_auth_v1';
 const STORAGE_KEY_KASIR_ANNOUNCED = 'sbc_kasir_announced_orders_v1';
 const STORAGE_KEY_KASIR_AUDIT = 'sbc_kasir_audit_v1';
-const TENANT_ONLY_USERNAMES = new Set(['kantin3d', 'pempek', 'jus', 'kopi']);
 
 let kasirAudioCtx: AudioContext | null = null;
 
@@ -274,12 +273,6 @@ export default function KasirPortalPage() {
     }
     if (hasEmpty) {
       setLoginError('Harap lengkapi username dan password terlebih dahulu.');
-      return;
-    }
-
-    if (TENANT_ONLY_USERNAMES.has(cleanUser)) {
-      setUsernameError('Akun stan hanya berlaku di halaman /stan.');
-      setLoginError('Akun mitra stan tidak memiliki akses ke Portal Kasir BLU. Silakan login melalui /stan.');
       return;
     }
 

@@ -44,7 +44,6 @@ interface AuthenticatedTenant {
 }
 
 const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
-const CASHIER_ONLY_USERNAMES = new Set(['kasir01', 'adminblu']);
 
 const STORAGE_KEY_AUTH = 'sbc_tenant_auth_v1';
 
@@ -295,6 +294,8 @@ export default function StanKitchenPage() {
   const [passwordError, setPasswordError] = useState<string>('');
   const [fieldsUnlocked, setFieldsUnlocked] = useState<boolean>(false);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
+  const failedAttemptsRef = useRef<number>(0);
+  const lockUntilMsRef = useRef<number>(0);
   const [activeTab, setActiveTab] = useState<'antrean' | 'stok' | 'omzet'>('antrean');
   const [statusFilter, setStatusFilter] = useState<'all' | 'antri' | 'dimasak' | 'siap' | 'selesai'>('all');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -356,9 +357,10 @@ export default function StanKitchenPage() {
       return;
     }
 
-    if (CASHIER_ONLY_USERNAMES.has(cleanUser)) {
-      setUsernameError('Akun kasir/BLU hanya dapat digunakan di halaman /kasir.');
-      setLoginError('Akun Kasir Sentral / Admin BLU tidak bisa masuk ke menu Stan. Silakan login melalui /kasir.');
+    const now = Date.now();
+    if (now < lockUntilMsRef.current) {
+      const waitSecs = Math.ceil((lockUntilMsRef.current - now) / 1000);
+      setLoginError(`Terlalu banyak percobaan login gagal. Coba lagi dalam ${waitSecs} detik.`);
       return;
     }
 
@@ -381,6 +383,8 @@ export default function StanKitchenPage() {
 
       const row = Array.isArray(data) ? data[0] : data;
       if (row && row.tenant_id && KNOWN_TENANT_IDS.has(row.tenant_id)) {
+        failedAttemptsRef.current = 0;
+        lockUntilMsRef.current = 0;
         const safeSession: AuthenticatedTenant = {
           tenantId: row.tenant_id,
           username: row.username,
@@ -397,7 +401,14 @@ export default function StanKitchenPage() {
           // Fallback
         }
       } else {
-        setLoginError('Username atau password stan tidak sesuai. Akses ditolak.');
+        failedAttemptsRef.current += 1;
+        if (failedAttemptsRef.current >= 5) {
+          lockUntilMsRef.current = Date.now() + 30_000;
+          failedAttemptsRef.current = 0;
+          setLoginError('Terlalu banyak percobaan login gagal. Silakan tunggu 30 detik.');
+        } else {
+          setLoginError('Username atau password tidak sesuai. Akses ditolak.');
+        }
       }
     } catch {
       setLoginError('Koneksi ke server terputus. Periksa jaringan internet Anda.');
