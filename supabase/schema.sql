@@ -1,0 +1,149 @@
+-- SBC Food UIN Raden Fatah Palembang - PostgreSQL & Supabase Realtime Schema
+-- Jalankan seluruh skrip ini di Supabase Dashboard -> SQL Editor -> New Query -> Run
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- 1. Tabel Stan / Tenant Kuliner
+CREATE TABLE IF NOT EXISTS public.tenants (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  location TEXT NOT NULL,
+  rating NUMERIC(2,1) NOT NULL DEFAULT 4.8,
+  is_open BOOLEAN NOT NULL DEFAULT true,
+  avatar TEXT NOT NULL,
+  queue_prefix TEXT NOT NULL
+);
+
+-- 2. Tabel Akun Login Mitra Stan (Password terenkripsi bcrypt, terkunci via RLS)
+CREATE TABLE IF NOT EXISTS public.tenant_accounts (
+  id SERIAL PRIMARY KEY,
+  tenant_id TEXT NOT NULL UNIQUE REFERENCES public.tenants(id) ON DELETE CASCADE,
+  username TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.tenant_accounts ENABLE ROW LEVEL SECURITY;
+
+-- 3. Tabel Menu Kuliner Per Stan
+CREATE TABLE IF NOT EXISTS public.menus (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('makanan', 'minuman', 'snack')),
+  image_url TEXT NOT NULL,
+  is_popular BOOLEAN NOT NULL DEFAULT false,
+  is_available BOOLEAN NOT NULL DEFAULT true,
+  spicy_level INTEGER NOT NULL DEFAULT 0
+);
+
+-- 4. Tabel Transaksi Utama (Header Pesanan Mahasiswa)
+CREATE TABLE IF NOT EXISTS public.orders (
+  id TEXT PRIMARY KEY,
+  customer_name TEXT NOT NULL,
+  table_number TEXT NOT NULL,
+  order_type TEXT NOT NULL CHECK (order_type IN ('dine-in', 'takeaway')),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('qris', 'tunai_kasir')),
+  payment_status TEXT NOT NULL CHECK (payment_status IN ('menunggu_pembayaran', 'lunas')),
+  overall_status TEXT NOT NULL CHECK (overall_status IN ('diproses', 'siap_ambil', 'selesai')),
+  total_amount INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 5. Tabel Sub-Order Terisolasi Per Stan (Tiket Dapur & Antrean)
+CREATE TABLE IF NOT EXISTS public.tenant_orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id TEXT NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+  tenant_id TEXT NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  tenant_name TEXT NOT NULL,
+  queue_number TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('antri', 'dimasak', 'siap', 'selesai')),
+  subtotal INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 6. Tabel Detail Item Pesanan
+CREATE TABLE IF NOT EXISTS public.order_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_order_id UUID NOT NULL REFERENCES public.tenant_orders(id) ON DELETE CASCADE,
+  menu_id TEXT NOT NULL REFERENCES public.menus(id),
+  menu_name TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  quantity INTEGER NOT NULL,
+  notes TEXT
+);
+
+-- Fungsi RPC Verifikasi Login Stan (Aman tanpa mengekspos hash password ke frontend)
+CREATE OR REPLACE FUNCTION public.verify_tenant_login(p_username TEXT, p_password TEXT)
+RETURNS TABLE (
+  tenant_id TEXT,
+  username TEXT,
+  tenant_name TEXT,
+  location TEXT,
+  avatar TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    t.id,
+    ta.username,
+    t.name,
+    t.location,
+    t.avatar
+  FROM public.tenant_accounts ta
+  JOIN public.tenants t ON t.id = ta.tenant_id
+  WHERE LOWER(ta.username) = LOWER(TRIM(p_username))
+    AND ta.password_hash = crypt(p_password, ta.password_hash);
+END;
+$$;
+
+-- Seed Data 4 Stan SBC Food
+INSERT INTO public.tenants (id, name, category, location, rating, is_open, avatar, queue_prefix)
+VALUES
+  ('t-3d', 'Kantin 3D', 'Aneka Nasi & Ayam', 'Stan 01 - Sayap Kanan', 4.8, true, '🍗', 'A'),
+  ('t-pempek', 'Pempek Cek Ayu', 'Khas Palembang', 'Stan 03 - Tengah', 4.9, true, '🥟', 'B'),
+  ('t-jus', 'Aneka Jus Buah Segar', 'Minuman Sehat', 'Stan 05 - Sayap Kiri', 4.7, true, '🥤', 'C'),
+  ('t-kopi', 'SBC Coffee & Toast', 'Kopi & Roti Bakar', 'Stan 07 - Pintu Masuk', 4.8, true, '☕', 'D')
+ON CONFLICT (id) DO NOTHING;
+
+-- Seed Akun Stan Resmi
+INSERT INTO public.tenant_accounts (tenant_id, username, password_hash)
+VALUES
+  ('t-3d', 'kantin3d', crypt('Kantin3D#2026', gen_salt('bf'))),
+  ('t-pempek', 'pempek', crypt('Pempek#2026', gen_salt('bf'))),
+  ('t-jus', 'jus', crypt('JusSegar#2026', gen_salt('bf'))),
+  ('t-kopi', 'kopi', crypt('SbcKopi#2026', gen_salt('bf')))
+ON CONFLICT (tenant_id) DO NOTHING;
+
+-- Seed Daftar Menu Awal
+INSERT INTO public.menus (id, tenant_id, name, description, price, category, image_url, is_popular, is_available, spicy_level)
+VALUES
+  ('m-3d-1', 't-3d', 'Ayam Geprek Sambal Korek + Nasi', 'Ayam goreng tepung renyah diuleg cabai rawit pedas khas 3D, disajikan hangat dengan nasi pulen dan lalapan timun.', 15000, 'makanan', 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=600&auto=format&fit=crop&q=80', true, true, 3),
+  ('m-3d-2', 't-3d', 'Nasi Goreng Spesial 3D', 'Nasi goreng racikan bumbu khas ditambah suwiran ayam, telur ceplok setengah matang, dan kerupuk.', 14000, 'makanan', 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=600&auto=format&fit=crop&q=80', true, true, 1),
+  ('m-3d-3', 't-3d', 'Mie Ayam Bakso Urat', 'Mie kenyal gurih dengan tumisan ayam kecap gurih, kuah kaldu sapi, sawi hijau, dan 2 butir bakso urat sapi.', 13000, 'makanan', 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=600&auto=format&fit=crop&q=80', false, true, 0),
+  ('m-3d-4', 't-3d', 'Es Teh Manis Jumbo', 'Teh melati seduh segar dengan es batu kristal melimpah, pelepas dahaga nomor satu.', 4000, 'minuman', 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-pmpk-1', 't-pempek', 'Paket Pempek Campur (5 Pcs)', 'Kombinasi 2 lenjer kecil, 2 adaan, dan 1 pempek kulit gurih dengan cuko asli gula batok Linggau yang kental pedas asam.', 20000, 'makanan', 'https://images.unsplash.com/photo-1626804475297-41608ea09aeb?w=600&auto=format&fit=crop&q=80', true, true, 2),
+  ('m-pmpk-2', 't-pempek', 'Pempek Kapal Selam Telur Utuh', 'Pempek ikan tenggiri ukuran besar berisi satu butir telur ayam utuh, digoreng garing di luar lembut di dalam.', 16000, 'makanan', 'https://images.unsplash.com/photo-1541832676-9b763b0239ab?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-pmpk-3', 't-pempek', 'Lenggang Panggang Daun Pisang', 'Adonan pempek dipanggang bersama telur bebek beralas daun pisang harum dengan taburan ebi bubuk.', 15000, 'makanan', 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=600&auto=format&fit=crop&q=80', false, true, 0),
+  ('m-pmpk-4', 't-pempek', 'Es Kacang Merah Khas Palembang', 'Kacang merah empuk manis berpadu es serut, sirup merah, santan gurih, dan kental manis cokelat.', 10000, 'minuman', 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-jus-1', 't-jus', 'Jus Alpukat Kocok Coklat', 'Alpukat mentega asli dikocok kental dengan susu kental manis cokelat dan es serut dingin.', 12000, 'minuman', 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-jus-2', 't-jus', 'Jus Mangga Harum Manis', 'Potongan buah mangga segar matang pohon diblender kental manis alami tanpa pemanis buatan.', 10000, 'minuman', 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-jus-3', 't-jus', 'Jus Buah Naga Merah', 'Kaya antioksidan dan serat, warna merah alami pekat dengan perasan jeruk nipis segar.', 10000, 'minuman', 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=600&auto=format&fit=crop&q=80', false, true, 0),
+  ('m-jus-4', 't-jus', 'Es Jeruk Peras Murni', 'Perasan jeruk medan segar dengan gula pasir asli dan es batu dingin, sensasi asam manis segar.', 7000, 'minuman', 'https://images.unsplash.com/photo-1613478223719-2ab802602423?w=600&auto=format&fit=crop&q=80', false, true, 0),
+  ('m-kopi-1', 't-kopi', 'Kopi Susu Aren SBC', 'Double shot espresso blend robusta Semendo dengan susu segar creamy dan sirup gula aren organik.', 12000, 'minuman', 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-kopi-2', 't-kopi', 'Roti Bakar Coklat Keju Melted', 'Roti gandum tebal dipanggang renyah dengan isian cokelat lumer dan parutan keju cheddar melimpah.', 13000, 'snack', 'https://images.unsplash.com/photo-1584776296944-ab6fb57b0bdd?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-kopi-3', 't-kopi', 'Dimsum Ayam Kukus Mentai (4 Pcs)', 'Dimsum ayam padat berbalut saus mentai gurih agak pedas yang ditorch wangi.', 15000, 'snack', 'https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?w=600&auto=format&fit=crop&q=80', false, true, 0)
+ON CONFLICT (id) DO NOTHING;
+
+-- Aktifkan Realtime agar pesanan dan status stok langsung masuk lintas HP
+ALTER PUBLICATION supabase_realtime ADD TABLE public.tenants;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.menus;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.tenant_orders;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.order_items;
