@@ -102,15 +102,67 @@ function loadIndonesianVoice() {
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return;
 
-  // Prefer natural/Google Indonesian voices first, then any id-ID voice
+  const isId = (v: SpeechSynthesisVoice) =>
+    v.lang === 'id-ID' || v.lang.toLowerCase().startsWith('id');
+
+  // Prefer natural/neural Indonesian voices first (e.g. Microsoft Gadis Natural / Google Bahasa Indonesia)
   cachedIndonesianVoice =
-    voices.find(
-      (v) =>
-        (v.lang === 'id-ID' || v.lang.toLowerCase().startsWith('id')) &&
-        (v.name.toLowerCase().includes('google') || v.name.toLowerCase().includes('natural'))
-    ) ||
-    voices.find((v) => v.lang === 'id-ID' || v.lang.toLowerCase().startsWith('id')) ||
+    voices.find((v) => isId(v) && v.name.toLowerCase().includes('natural')) ||
+    voices.find((v) => isId(v) && v.name.toLowerCase().includes('google')) ||
+    voices.find((v) => isId(v) && v.name.toLowerCase().includes('gadis')) ||
+    voices.find((v) => isId(v)) ||
     null;
+}
+
+function cleanMenuTextForSpeech(text: string): string {
+  return text
+    .replace(/\s*\+\s*/g, ' plus ')
+    .replace(/\s*&\s*/g, ' dan ')
+    .replace(/\s*\/\s*/g, ' atau ')
+    .trim();
+}
+
+function formatSpokenOrderItems(
+  items: Array<{ menuName: string; quantity: number; notes?: string }>
+): string {
+  const parts = items.map((it) => {
+    const cleanName = cleanMenuTextForSpeech(it.menuName);
+    const notePart = it.notes ? `, catatan ${cleanMenuTextForSpeech(it.notes)}` : '';
+    return `${it.quantity} ${cleanName}${notePart}`;
+  });
+
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 2) return `${parts[0]}, dan ${parts[1]}`;
+  return `${parts.slice(0, -1).join(', ')}, dan ${parts[parts.length - 1]}`;
+}
+
+function buildIncomingOrderSpeech(
+  queueNumber: string,
+  tableNumber: string,
+  items: Array<{ menuName: string; quantity: number; notes?: string }>
+): string {
+  const spokenQueue = queueNumber.replace('-', ' ');
+  const locationPhrase =
+    tableNumber === 'Takeaway'
+      ? 'untuk dibungkus'
+      : `untuk Meja ${tableNumber}`;
+  const itemsPhrase = formatSpokenOrderItems(items);
+  return `Halo kak! Ada pesanan baru masuk nih, antrean ${spokenQueue} ${locationPhrase}. Pesanannya: ${itemsPhrase}.`;
+}
+
+function buildReadyCallSpeech(
+  queueNumber: string,
+  customerName: string,
+  items: Array<{ menuName: string; quantity: number; notes?: string }>
+): string {
+  const spokenQueue = queueNumber.replace('-', ' ');
+  const itemsPhrase = formatSpokenOrderItems(items);
+  const namePart =
+    customerName && customerName.toLowerCase() !== 'mahasiswa'
+      ? ` kak ${customerName}`
+      : ' kak';
+  return `Halo${namePart}, antrean ${spokenQueue} sudah siap nih! Pesanan ${itemsPhrase} silakan diambil ya.`;
 }
 
 async function unlockKitchenAudio() {
@@ -135,8 +187,8 @@ function speakIndonesian(text: string) {
     if (cachedIndonesianVoice) {
       utterance.voice = cachedIndonesianVoice;
     }
-    utterance.rate = 0.98;
-    utterance.pitch = 1.05;
+    utterance.rate = 1.04;
+    utterance.pitch = 1.08;
     utterance.volume = 1.0;
     window.speechSynthesis.speak(utterance);
   } catch {
@@ -447,14 +499,16 @@ export default function StanKitchenPage() {
     );
 
     if (newlyAddedOrders.length > 0) {
-      const latestQueue = newlyAddedOrders[0].subOrder.queueNumber.replace('-', ' ');
+      const latestOrder = newlyAddedOrders[0];
       if (soundEnabled) {
-        playKitchenChime(
-          'new_order',
-          `Perhatian, pesanan baru masuk untuk ${currentUser.tenantName}, nomor antrean ${latestQueue}.`
+        const speech = buildIncomingOrderSpeech(
+          latestOrder.subOrder.queueNumber,
+          latestOrder.tableNumber,
+          latestOrder.subOrder.items
         );
+        playKitchenChime('new_order', speech);
       }
-      showToast(`Pesanan baru masuk (${newlyAddedOrders[0].subOrder.queueNumber})!`);
+      showToast(`Pesanan baru masuk (${latestOrder.subOrder.queueNumber})!`);
     }
 
     knownOrderIdsRef.current = currentIds;
@@ -719,9 +773,9 @@ export default function StanKitchenPage() {
                   if (next) {
                     playKitchenChime(
                       'test',
-                      `Bel dan suara panggilan aktif untuk ${currentUser.tenantName}.`
+                      'Oke, suara asisten dapur sudah aktif ya!'
                     );
-                    showToast('Suara bel & panggilan aktif.');
+                    showToast('Suara asisten dapur aktif.');
                   } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
                     window.speechSynthesis.cancel();
                     showToast('Suara bel dapur dibisukan.');
@@ -746,14 +800,17 @@ export default function StanKitchenPage() {
                 type="button"
                 onClick={() => {
                   setSoundEnabled(true);
-                  playKitchenChime(
-                    'test',
-                    `Tes suara dapur ${currentUser.tenantName}. Sistem panggilan antrean siap digunakan.`
-                  );
-                  showToast('Memutar tes suara bel & panggilan...');
+                  const sampleMenu1 = tenantMenu[0]?.name || 'Ayam Geprek Sambal Korek';
+                  const sampleMenu2 = tenantMenu[1]?.name || 'Es Teh Manis';
+                  const sampleSpeech = buildIncomingOrderSpeech('A-12', '04', [
+                    { menuName: sampleMenu1, quantity: 1, notes: 'sambal dipisah' },
+                    { menuName: sampleMenu2, quantity: 1 },
+                  ]);
+                  playKitchenChime('test', sampleSpeech);
+                  showToast('Memutar contoh suara pesanan masuk...');
                 }}
                 className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
-                title="Uji Bunyi Bel & Suara Panggilan"
+                title="Uji Contoh Suara Pesanan Masuk"
               >
                 <Bell className="w-3.5 h-3.5 shrink-0" />
                 <span>Tes</span>
@@ -1087,11 +1144,28 @@ export default function StanKitchenPage() {
                           )}
                         </div>
 
-                        {/* Large Queue Box */}
-                        <div className="text-right shrink-0">
+                        {/* Large Queue Box + Read Aloud Button */}
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
                           <span className="inline-block bg-blue-950 text-white font-black text-base px-3 py-1 rounded shadow-xs tracking-wider">
                             {sub.queueNumber}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const speech = buildIncomingOrderSpeech(
+                                sub.queueNumber,
+                                ord.tableNumber,
+                                sub.items
+                              );
+                              playKitchenChime('new_order', speech);
+                              showToast(`Membacakan pesanan ${sub.queueNumber}...`);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-[10px] font-bold transition cursor-pointer"
+                            title="Bacakan detail pesanan ini"
+                          >
+                            <Volume2 className="w-3 h-3" />
+                            <span>Bacakan</span>
+                          </button>
                         </div>
                       </div>
 
@@ -1204,12 +1278,13 @@ export default function StanKitchenPage() {
                             type="button"
                             onClick={() => {
                               updateTenantOrderStatus(ord.orderId, sub.tenantId, 'siap');
-                              const spokenQueue = sub.queueNumber.replace('-', ' ');
                               if (soundEnabled) {
-                                playKitchenChime(
-                                  'call_queue',
-                                  `Nomor antrean ${spokenQueue}, pesanan dari ${currentUser.tenantName} atas nama ${ord.customerName} sudah siap, silakan diambil.`
+                                const speech = buildReadyCallSpeech(
+                                  sub.queueNumber,
+                                  ord.customerName,
+                                  sub.items
                                 );
+                                playKitchenChime('call_queue', speech);
                               }
                               showToast(`Memanggil antrean ${sub.queueNumber} — Pesanan siap diambil!`);
                             }}
@@ -1225,11 +1300,12 @@ export default function StanKitchenPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                const spokenQueue = sub.queueNumber.replace('-', ' ');
-                                playKitchenChime(
-                                  'call_queue',
-                                  `Panggilan ulang, nomor antrean ${spokenQueue}, pesanan dari ${currentUser.tenantName} sudah siap diambil.`
+                                const speech = buildReadyCallSpeech(
+                                  sub.queueNumber,
+                                  ord.customerName,
+                                  sub.items
                                 );
+                                playKitchenChime('call_queue', speech);
                                 showToast(`Panggilan ulang suara untuk antrean ${sub.queueNumber}.`);
                               }}
                               className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer"
