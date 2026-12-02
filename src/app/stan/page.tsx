@@ -49,6 +49,8 @@ const STORAGE_KEY_AUTH = 'sbc_tenant_auth_v1';
 
 let sharedAudioCtx: AudioContext | null = null;
 let cachedIndonesianVoice: SpeechSynthesisVoice | null = null;
+let cachedLocalIndonesianVoice: SpeechSynthesisVoice | null = null;
+let speechPrimed = false;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -70,6 +72,9 @@ function loadIndonesianVoice() {
 
   const isId = (v: SpeechSynthesisVoice) =>
     v.lang === 'id-ID' || v.lang.toLowerCase().startsWith('id');
+
+  cachedLocalIndonesianVoice =
+    voices.find((v) => isId(v) && v.localService) || null;
 
   // Prefer natural/neural Indonesian voices first (e.g. Microsoft Gadis Natural / Google Bahasa Indonesia)
   cachedIndonesianVoice =
@@ -143,8 +148,29 @@ function buildReadyCallSpeech(
   return `Halo${namePart}, ${locationPart} sudah siap nih! Pesanan ${itemsPhrase} silakan diambil ya.`;
 }
 
-function unlockKitchenAudio(): Promise<void> {
+function unlockKitchenAudio(fromUserGesture = false): Promise<void> {
   loadIndonesianVoice();
+  if (
+    fromUserGesture &&
+    !speechPrimed &&
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window
+  ) {
+    try {
+      const synth = window.speechSynthesis;
+      synth.resume();
+      if (!synth.speaking && !synth.pending) {
+        const primer = new SpeechSynthesisUtterance(' ');
+        primer.volume = 0;
+        primer.rate = 2;
+        primer.lang = 'id-ID';
+        synth.speak(primer);
+      }
+      speechPrimed = true;
+    } catch {
+      // Ignore speech priming error
+    }
+  }
   const ctx = getAudioContext();
   if (ctx && ctx.state === 'suspended') {
     return ctx.resume().catch(() => {});
@@ -157,12 +183,27 @@ function speakIndonesian(text: string, onStarted?: () => void) {
   try {
     loadIndonesianVoice();
     const synth = window.speechSynthesis;
+    let startedNotified = false;
+    let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const triggerSpeak = (useCustomVoice: boolean) => {
+    const notifyStarted = () => {
+      if (watchdogTimer) {
+        clearTimeout(watchdogTimer);
+        watchdogTimer = null;
+      }
+      if (!startedNotified) {
+        startedNotified = true;
+        onStarted?.();
+      }
+    };
+
+    const triggerSpeak = (mode: 'preferred' | 'local_fallback') => {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'id-ID';
-      if (useCustomVoice && cachedIndonesianVoice) {
+      if (mode === 'preferred' && cachedIndonesianVoice) {
         utterance.voice = cachedIndonesianVoice;
+      } else if (mode === 'local_fallback' && cachedLocalIndonesianVoice) {
+        utterance.voice = cachedLocalIndonesianVoice;
       }
       utterance.rate = 1.04;
       utterance.pitch = 1.08;
@@ -172,23 +213,36 @@ function speakIndonesian(text: string, onStarted?: () => void) {
       (window as unknown as { __sbcActiveUtterance?: SpeechSynthesisUtterance }).__sbcActiveUtterance =
         utterance;
 
-      if (onStarted) {
-        utterance.onstart = () => onStarted();
-      }
+      utterance.onstart = () => notifyStarted();
       utterance.onerror = () => {
-        if (useCustomVoice) {
-          triggerSpeak(false);
+        if (watchdogTimer) {
+          clearTimeout(watchdogTimer);
+          watchdogTimer = null;
+        }
+        if (mode === 'preferred') {
+          synth.cancel();
+          setTimeout(() => triggerSpeak('local_fallback'), 60);
         }
       };
 
+      if (mode === 'preferred') {
+        watchdogTimer = setTimeout(() => {
+          if (!startedNotified) {
+            synth.cancel();
+            triggerSpeak('local_fallback');
+          }
+        }, 1200);
+      }
+
+      synth.resume();
       synth.speak(utterance);
     };
 
     if (synth.speaking || synth.pending) {
       synth.cancel();
-      setTimeout(() => triggerSpeak(true), 80);
+      setTimeout(() => triggerSpeak('preferred'), 80);
     } else {
-      triggerSpeak(true);
+      triggerSpeak('preferred');
     }
   } catch {
     // Speech synthesis unavailable
@@ -203,6 +257,7 @@ function playKitchenChime(
   try {
     const ctx = getAudioContext();
     let chimeDurationMs = 350;
+    let chimePlayed = false;
 
     if (ctx) {
       if (ctx.state === 'suspended') {
@@ -249,6 +304,7 @@ function playKitchenChime(
           oscOver.stop(startTime + 0.38);
         });
 
+        chimePlayed = true;
         chimeDurationMs = notes.length * 180 + 220;
       } else {
         chimeDurationMs = 50;
@@ -259,6 +315,8 @@ function playKitchenChime(
       setTimeout(() => {
         speakIndonesian(speechText, onSpeechStarted);
       }, chimeDurationMs);
+    } else if (chimePlayed && onSpeechStarted) {
+      onSpeechStarted();
     }
   } catch {
     if (speechText) {
@@ -300,13 +358,19 @@ export default function StanKitchenPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'antri' | 'dimasak' | 'siap' | 'selesai'>('all');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
+  const [pendingAudioOrder, setPendingAudioOrder] = useState<{
+    orderId: string;
+    speech: string;
+    toast: string;
+  } | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
   const [copiedRecap, setCopiedRecap] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const knownPaidOrderIdsRef = useRef<Set<string> | null>(null);
   const prevTenantIdRef = useRef<string | null>(null);
-  const pendingSpeechRef = useRef<{ speech: string; toast: string } | null>(null);
+  const pendingSpeechRef = useRef<{ orderId: string; speech: string; toast: string } | null>(null);
+  const lastPlaybackAttemptRef = useRef<number>(0);
 
   const {
     orders,
@@ -392,7 +456,7 @@ export default function StanKitchenPage() {
           location: row.location,
           avatar: row.avatar,
         };
-        await unlockKitchenAudio();
+        await unlockKitchenAudio(true);
         setAudioUnlocked(true);
         setCurrentUser(safeSession);
         try {
@@ -450,49 +514,78 @@ export default function StanKitchenPage() {
     return () => clearInterval(interval);
   }, []);
 
-  // Preload Indonesian TTS voices, unlock AudioContext on gesture, and flush queued speech on tab focus
+  const markOrderAnnounced = useCallback((tenantId: string, orderId: string) => {
+    try {
+      const key = `sbc_announced_paid_orders_${tenantId}`;
+      const raw = localStorage.getItem(key);
+      const existing = raw ? (JSON.parse(raw) as string[]) : [];
+      const merged = Array.from(new Set([...existing, orderId])).slice(-150);
+      localStorage.setItem(key, JSON.stringify(merged));
+    } catch {
+      // Fallback
+    }
+  }, []);
+
+  // Preload Indonesian TTS voices, unlock AudioContext on real gesture, and flush queued speech safely
   useEffect(() => {
     loadIndonesianVoice();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.onvoiceschanged = loadIndonesianVoice;
     }
 
-    const flushQueuedSpeech = () => {
-      unlockKitchenAudio().then(() => {
-        const ctx = getAudioContext();
-        if (!ctx || ctx.state === 'running') {
-          setAudioUnlocked(true);
-        }
-      });
+    const flushQueuedSpeech = (fromUserGesture: boolean) => {
+      if (fromUserGesture) {
+        unlockKitchenAudio(true).then(() => {
+          const ctx = getAudioContext();
+          if (!ctx || ctx.state === 'running') {
+            setAudioUnlocked(true);
+          }
+        });
+      }
 
       if (pendingSpeechRef.current && document.visibilityState === 'visible') {
+        const now = Date.now();
+        if (now - lastPlaybackAttemptRef.current < 1200) return;
+        lastPlaybackAttemptRef.current = now;
+
         const queued = pendingSpeechRef.current;
-        pendingSpeechRef.current = null;
         if (soundEnabled) {
-          playKitchenChime('new_order', queued.speech);
+          playKitchenChime('new_order', queued.speech, () => {
+            if (currentUser) {
+              markOrderAnnounced(currentUser.tenantId, queued.orderId);
+            }
+            if (pendingSpeechRef.current?.orderId === queued.orderId) {
+              pendingSpeechRef.current = null;
+              setPendingAudioOrder(null);
+            }
+          });
         }
         showToast(queued.toast);
       }
     };
 
+    const handleUserGesture = () => {
+      flushQueuedSpeech(true);
+    };
+
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
-        flushQueuedSpeech();
+        flushQueuedSpeech(false);
       }
     };
 
-    window.addEventListener('pointerdown', flushQueuedSpeech);
-    window.addEventListener('keydown', flushQueuedSpeech);
+    window.addEventListener('pointerdown', handleUserGesture);
+    window.addEventListener('keydown', handleUserGesture);
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     return () => {
-      window.removeEventListener('pointerdown', flushQueuedSpeech);
-      window.removeEventListener('keydown', flushQueuedSpeech);
+      window.removeEventListener('pointerdown', handleUserGesture);
+      window.removeEventListener('keydown', handleUserGesture);
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [soundEnabled, showToast]);
+  }, [soundEnabled, showToast, currentUser, markOrderAnnounced]);
 
   const isStallOpen = currentUser ? isTenantOpen(currentUser.tenantId) : true;
 
@@ -565,6 +658,7 @@ export default function StanKitchenPage() {
       knownPaidOrderIdsRef.current = null;
       prevTenantIdRef.current = null;
       pendingSpeechRef.current = null;
+      setPendingAudioOrder(null);
       return;
     }
 
@@ -590,6 +684,40 @@ export default function StanKitchenPage() {
     );
     const currentPaidIds = new Set(paidQueueOrders.map((o) => o.orderId));
 
+    const queueOrPlayOrder = (orderItem: (typeof paidQueueOrders)[number]) => {
+      const speech = buildIncomingOrderSpeech(
+        orderItem.customerName,
+        orderItem.tableNumber,
+        orderItem.subOrder.items
+      );
+      const toastMsg = `Pesanan lunas siap dimasak: ${orderItem.customerName} (${formatTableLabel(orderItem.tableNumber)})!`;
+      showToast(toastMsg);
+
+      if (!soundEnabled) {
+        markOrderAnnounced(currentUser.tenantId, orderItem.orderId);
+        return;
+      }
+
+      const queuedItem = {
+        orderId: orderItem.orderId,
+        speech,
+        toast: toastMsg,
+      };
+      pendingSpeechRef.current = queuedItem;
+      setPendingAudioOrder(queuedItem);
+
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        lastPlaybackAttemptRef.current = Date.now();
+        playKitchenChime('new_order', speech, () => {
+          markOrderAnnounced(currentUser.tenantId, orderItem.orderId);
+          if (pendingSpeechRef.current?.orderId === orderItem.orderId) {
+            pendingSpeechRef.current = null;
+            setPendingAudioOrder(null);
+          }
+        });
+      }
+    };
+
     if (prevTenantIdRef.current !== currentUser.tenantId || knownPaidOrderIdsRef.current === null) {
       prevTenantIdRef.current = currentUser.tenantId;
       const now = Date.now();
@@ -598,30 +726,21 @@ export default function StanKitchenPage() {
           o.subOrder.status === 'antri' &&
           !persistedAnnounced.has(o.orderId) &&
           typeof o.createdAtTimestamp === 'number' &&
-          now - o.createdAtTimestamp < 45000
+          now - o.createdAtTimestamp < 180_000
       );
+      const freshIdSet = new Set(freshUnannounced.map((o) => o.orderId));
 
       knownPaidOrderIdsRef.current = currentPaidIds;
       try {
-        const merged = Array.from(new Set([...persistedAnnounced, ...currentPaidIds])).slice(-150);
+        const stalePaidIds = Array.from(currentPaidIds).filter((id) => !freshIdSet.has(id));
+        const merged = Array.from(new Set([...persistedAnnounced, ...stalePaidIds])).slice(-150);
         localStorage.setItem(announcedStorageKey, JSON.stringify(merged));
       } catch {
         // Fallback
       }
 
-      if (freshUnannounced.length > 0 && soundEnabled) {
-        const latestOrder = freshUnannounced[0];
-        const speech = buildIncomingOrderSpeech(
-          latestOrder.customerName,
-          latestOrder.tableNumber,
-          latestOrder.subOrder.items
-        );
-        const toastMsg = `Pesanan lunas siap dimasak: ${latestOrder.customerName} (${formatTableLabel(latestOrder.tableNumber)})!`;
-        pendingSpeechRef.current = { speech, toast: toastMsg };
-        playKitchenChime('new_order', speech, () => {
-          pendingSpeechRef.current = null;
-        });
-        showToast(toastMsg);
+      if (freshUnannounced.length > 0) {
+        queueOrPlayOrder(freshUnannounced[0]);
       }
       return;
     }
@@ -633,33 +752,12 @@ export default function StanKitchenPage() {
         !persistedAnnounced.has(o.orderId)
     );
 
-    if (newlyPaidOrders.length > 0) {
-      const latestOrder = newlyPaidOrders[0];
-      const speech = buildIncomingOrderSpeech(
-        latestOrder.customerName,
-        latestOrder.tableNumber,
-        latestOrder.subOrder.items
-      );
-      const toastMsg = `Pesanan lunas siap dimasak: ${latestOrder.customerName} (${formatTableLabel(latestOrder.tableNumber)})!`;
-
-      if (soundEnabled) {
-        // Keep in queue until speech actually starts so background tabs replay on focus
-        pendingSpeechRef.current = { speech, toast: toastMsg };
-        playKitchenChime('new_order', speech, () => {
-          pendingSpeechRef.current = null;
-        });
-      }
-      showToast(toastMsg);
-    }
-
     knownPaidOrderIdsRef.current = currentPaidIds;
-    try {
-      const merged = Array.from(new Set([...persistedAnnounced, ...currentPaidIds])).slice(-150);
-      localStorage.setItem(announcedStorageKey, JSON.stringify(merged));
-    } catch {
-      // Fallback
+
+    if (newlyPaidOrders.length > 0) {
+      queueOrPlayOrder(newlyPaidOrders[0]);
     }
-  }, [tenantOrdersList, currentUser, isOrdersReady, soundEnabled, showToast]);
+  }, [tenantOrdersList, currentUser, isOrdersReady, soundEnabled, showToast, markOrderAnnounced]);
 
   const filteredOrders = useMemo(() => {
     const base =
@@ -948,10 +1046,12 @@ export default function StanKitchenPage() {
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const next = !soundEnabled;
                   setSoundEnabled(next);
                   if (next) {
+                    await unlockKitchenAudio(true);
+                    setAudioUnlocked(true);
                     playKitchenChime(
                       'test',
                       'Oke, suara asisten dapur sudah aktif ya!'
@@ -979,7 +1079,9 @@ export default function StanKitchenPage() {
 
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  await unlockKitchenAudio(true);
+                  setAudioUnlocked(true);
                   setSoundEnabled(true);
                   const latestRealOrder = tenantOrdersList[0];
                   if (latestRealOrder) {
@@ -1062,17 +1164,22 @@ export default function StanKitchenPage() {
           </div>
         )}
 
-        {/* Browser Audio Unlock Banner after page refresh */}
-        {soundEnabled && !audioUnlocked && (
+        {/* Browser Audio Unlock / Pending Announcement Banner */}
+        {soundEnabled && (!audioUnlocked || pendingAudioOrder) && (
           <button
             type="button"
             onClick={async () => {
-              await unlockKitchenAudio();
+              await unlockKitchenAudio(true);
               setAudioUnlocked(true);
-              if (pendingSpeechRef.current) {
-                const queued = pendingSpeechRef.current;
-                pendingSpeechRef.current = null;
-                playKitchenChime('new_order', queued.speech);
+              const queued = pendingSpeechRef.current || pendingAudioOrder;
+              if (queued) {
+                playKitchenChime('new_order', queued.speech, () => {
+                  markOrderAnnounced(currentUser.tenantId, queued.orderId);
+                  if (pendingSpeechRef.current?.orderId === queued.orderId) {
+                    pendingSpeechRef.current = null;
+                  }
+                  setPendingAudioOrder(null);
+                });
                 showToast(queued.toast);
               } else {
                 playKitchenChime('test', `Speaker dapur ${currentUser.tenantName} aktif!`);
@@ -1084,11 +1191,13 @@ export default function StanKitchenPage() {
             <div className="flex items-center gap-2 text-left">
               <Volume2 className="w-4 h-4 text-amber-700 shrink-0" />
               <span>
-                Browser menahan audio setelah refresh — <strong>Klik di sini sekali</strong> agar suara pesanan baru otomatis berbunyi.
+                {pendingAudioOrder
+                  ? 'Ada pesanan LUNAS baru menunggu dibacakan — Klik di sini sekali agar speaker aktif & langsung bersuara.'
+                  : <>Browser menahan audio setelah refresh — <strong>Klik di sini sekali</strong> agar suara pesanan baru otomatis berbunyi.</>}
               </span>
             </div>
             <span className="px-2.5 py-1 rounded bg-amber-900 text-white text-[11px] font-extrabold shrink-0">
-              Aktifkan Audio
+              {pendingAudioOrder ? 'Putar Suara' : 'Aktifkan Audio'}
             </span>
           </button>
         )}
@@ -1317,6 +1426,16 @@ export default function StanKitchenPage() {
               </div>
             </div>
 
+            {/* Info notice when unpaid cash orders exist */}
+            {tenantOrdersList.some((o) => o.paymentStatus === 'menunggu_pembayaran') && (
+              <div className="bg-blue-50 border border-blue-200 text-blue-900 px-3.5 py-2 rounded-lg text-xs flex items-center gap-2">
+                <Lock className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                <span>
+                  Pesanan berstatus <strong>BELUM BAYAR KASIR</strong> terkunci dulu — notifikasi suara dapur otomatis berbunyi begitu pembayaran diverifikasi <strong>LUNAS</strong>.
+                </span>
+              </div>
+            )}
+
             {/* Order Ticket Cards Grid */}
             {filteredOrders.length === 0 ? (
               <div className="bg-white rounded-lg border border-slate-300 p-12 text-center shadow-xs">
@@ -1399,7 +1518,14 @@ export default function StanKitchenPage() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
+                              await unlockKitchenAudio(true);
+                              setAudioUnlocked(true);
+                              markOrderAnnounced(currentUser.tenantId, ord.orderId);
+                              if (pendingSpeechRef.current?.orderId === ord.orderId) {
+                                pendingSpeechRef.current = null;
+                                setPendingAudioOrder(null);
+                              }
                               const speech = buildIncomingOrderSpeech(
                                 ord.customerName,
                                 ord.tableNumber,
@@ -1504,7 +1630,14 @@ export default function StanKitchenPage() {
                         {sub.status === 'antri' && isPaid && (
                           <button
                             type="button"
-                            onClick={() => updateTenantOrderStatus(ord.orderId, sub.tenantId, 'dimasak')}
+                            onClick={() => {
+                              markOrderAnnounced(currentUser.tenantId, ord.orderId);
+                              if (pendingSpeechRef.current?.orderId === ord.orderId) {
+                                pendingSpeechRef.current = null;
+                                setPendingAudioOrder(null);
+                              }
+                              updateTenantOrderStatus(ord.orderId, sub.tenantId, 'dimasak');
+                            }}
                             className="w-full py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Flame className="w-4 h-4 text-amber-300" />

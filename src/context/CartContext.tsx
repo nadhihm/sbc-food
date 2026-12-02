@@ -313,6 +313,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('focus', handleFocus);
 
+    const pollInterval = supabase ? setInterval(fetchCloudData, 4000) : null;
+
     let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
     if (supabase) {
       channel = supabase
@@ -328,6 +330,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return () => {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('focus', handleFocus);
+      if (pollInterval) clearInterval(pollInterval);
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
       if (supabase && channel) {
         supabase.removeChannel(channel);
