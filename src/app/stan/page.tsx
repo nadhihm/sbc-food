@@ -137,102 +137,126 @@ function buildReadyCallSpeech(
   return `Halo${namePart}, antrean ${spokenQueue} sudah siap nih! Pesanan ${itemsPhrase} silakan diambil ya.`;
 }
 
-async function unlockKitchenAudio() {
+function unlockKitchenAudio(): Promise<void> {
+  loadIndonesianVoice();
   const ctx = getAudioContext();
   if (ctx && ctx.state === 'suspended') {
-    try {
-      await ctx.resume();
-    } catch {
-      // Ignore resume errors before gesture
-    }
+    return ctx.resume().catch(() => {});
   }
-  loadIndonesianVoice();
+  return Promise.resolve();
 }
 
-function speakIndonesian(text: string) {
+function speakIndonesian(text: string, onStarted?: () => void) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     loadIndonesianVoice();
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'id-ID';
-    if (cachedIndonesianVoice) {
-      utterance.voice = cachedIndonesianVoice;
+    const synth = window.speechSynthesis;
+
+    const triggerSpeak = (useCustomVoice: boolean) => {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'id-ID';
+      if (useCustomVoice && cachedIndonesianVoice) {
+        utterance.voice = cachedIndonesianVoice;
+      }
+      utterance.rate = 1.04;
+      utterance.pitch = 1.08;
+      utterance.volume = 1.0;
+
+      // Prevent Chromium/Edge garbage collection from killing utterance prematurely
+      (window as unknown as { __sbcActiveUtterance?: SpeechSynthesisUtterance }).__sbcActiveUtterance =
+        utterance;
+
+      if (onStarted) {
+        utterance.onstart = () => onStarted();
+      }
+      utterance.onerror = () => {
+        if (useCustomVoice) {
+          triggerSpeak(false);
+        }
+      };
+
+      synth.speak(utterance);
+    };
+
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      setTimeout(() => triggerSpeak(true), 80);
+    } else {
+      triggerSpeak(true);
     }
-    utterance.rate = 1.04;
-    utterance.pitch = 1.08;
-    utterance.volume = 1.0;
-    window.speechSynthesis.speak(utterance);
   } catch {
     // Speech synthesis unavailable
   }
 }
 
-async function playKitchenChime(
+function playKitchenChime(
   kind: 'new_order' | 'call_queue' | 'test',
-  speechText?: string
+  speechText?: string,
+  onSpeechStarted?: () => void
 ) {
   try {
     const ctx = getAudioContext();
-    let chimeDurationMs = 450;
+    let chimeDurationMs = 350;
 
     if (ctx) {
       if (ctx.state === 'suspended') {
-        await ctx.resume();
+        ctx.resume().catch(() => {});
       }
 
-      const notes =
-        kind === 'call_queue'
-          ? [659.25, 783.99, 1046.5]
-          : kind === 'new_order'
-            ? [880, 1174.66]
-            : [783.99, 1046.5];
+      if (ctx.state === 'running') {
+        const notes =
+          kind === 'call_queue'
+            ? [659.25, 783.99, 1046.5]
+            : kind === 'new_order'
+              ? [880, 1174.66]
+              : [783.99, 1046.5];
 
-      notes.forEach((freq, idx) => {
-        const startTime = ctx.currentTime + idx * 0.18;
+        notes.forEach((freq, idx) => {
+          const startTime = ctx.currentTime + idx * 0.18;
 
-        // Primary bell tone
-        const oscMain = ctx.createOscillator();
-        const gainMain = ctx.createGain();
-        oscMain.type = 'triangle';
-        oscMain.frequency.setValueAtTime(freq, startTime);
+          const oscMain = ctx.createOscillator();
+          const gainMain = ctx.createGain();
+          oscMain.type = 'triangle';
+          oscMain.frequency.setValueAtTime(freq, startTime);
 
-        gainMain.gain.setValueAtTime(0.001, startTime);
-        gainMain.gain.exponentialRampToValueAtTime(0.42, startTime + 0.02);
-        gainMain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.55);
+          gainMain.gain.setValueAtTime(0.001, startTime);
+          gainMain.gain.exponentialRampToValueAtTime(0.42, startTime + 0.02);
+          gainMain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.55);
 
-        oscMain.connect(gainMain);
-        gainMain.connect(ctx.destination);
-        oscMain.start(startTime);
-        oscMain.stop(startTime + 0.58);
+          oscMain.connect(gainMain);
+          gainMain.connect(ctx.destination);
+          oscMain.start(startTime);
+          oscMain.stop(startTime + 0.58);
 
-        // Bell harmonic overtone for crisp chime
-        const oscOver = ctx.createOscillator();
-        const gainOver = ctx.createGain();
-        oscOver.type = 'sine';
-        oscOver.frequency.setValueAtTime(freq * 2, startTime);
+          const oscOver = ctx.createOscillator();
+          const gainOver = ctx.createGain();
+          oscOver.type = 'sine';
+          oscOver.frequency.setValueAtTime(freq * 2, startTime);
 
-        gainOver.gain.setValueAtTime(0.001, startTime);
-        gainOver.gain.exponentialRampToValueAtTime(0.18, startTime + 0.015);
-        gainOver.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+          gainOver.gain.setValueAtTime(0.001, startTime);
+          gainOver.gain.exponentialRampToValueAtTime(0.18, startTime + 0.015);
+          gainOver.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
 
-        oscOver.connect(gainOver);
-        gainOver.connect(ctx.destination);
-        oscOver.start(startTime);
-        oscOver.stop(startTime + 0.38);
-      });
+          oscOver.connect(gainOver);
+          gainOver.connect(ctx.destination);
+          oscOver.start(startTime);
+          oscOver.stop(startTime + 0.38);
+        });
 
-      chimeDurationMs = notes.length * 180 + 250;
+        chimeDurationMs = notes.length * 180 + 220;
+      } else {
+        chimeDurationMs = 50;
+      }
     }
 
     if (speechText) {
       setTimeout(() => {
-        speakIndonesian(speechText);
+        speakIndonesian(speechText, onSpeechStarted);
       }, chimeDurationMs);
     }
   } catch {
     if (speechText) {
-      speakIndonesian(speechText);
+      speakIndonesian(speechText, onSpeechStarted);
     }
   }
 }
@@ -407,12 +431,14 @@ export default function StanKitchenPage() {
       window.speechSynthesis.onvoiceschanged = loadIndonesianVoice;
     }
 
-    const flushQueuedSpeech = async () => {
-      await unlockKitchenAudio();
-      const ctx = getAudioContext();
-      if (!ctx || ctx.state === 'running') {
-        setAudioUnlocked(true);
-      }
+    const flushQueuedSpeech = () => {
+      unlockKitchenAudio().then(() => {
+        const ctx = getAudioContext();
+        if (!ctx || ctx.state === 'running') {
+          setAudioUnlocked(true);
+        }
+      });
+
       if (pendingSpeechRef.current && document.visibilityState === 'visible') {
         const queued = pendingSpeechRef.current;
         pendingSpeechRef.current = null;
@@ -540,12 +566,37 @@ export default function StanKitchenPage() {
 
     if (prevTenantIdRef.current !== currentUser.tenantId || knownPaidOrderIdsRef.current === null) {
       prevTenantIdRef.current = currentUser.tenantId;
+      const now = Date.now();
+      const freshUnannounced = paidQueueOrders.filter(
+        (o) =>
+          o.subOrder.status === 'antri' &&
+          !persistedAnnounced.has(o.orderId) &&
+          typeof o.createdAtTimestamp === 'number' &&
+          now - o.createdAtTimestamp < 45000
+      );
+
       knownPaidOrderIdsRef.current = currentPaidIds;
       try {
         const merged = Array.from(new Set([...persistedAnnounced, ...currentPaidIds])).slice(-150);
         localStorage.setItem(announcedStorageKey, JSON.stringify(merged));
       } catch {
         // Fallback
+      }
+
+      if (freshUnannounced.length > 0 && soundEnabled) {
+        const latestOrder = freshUnannounced[0];
+        const speech = buildIncomingOrderSpeech(
+          latestOrder.subOrder.queueNumber,
+          latestOrder.customerName,
+          latestOrder.tableNumber,
+          latestOrder.subOrder.items
+        );
+        const toastMsg = `Pesanan lunas siap dimasak: ${latestOrder.customerName} (${latestOrder.subOrder.queueNumber})!`;
+        pendingSpeechRef.current = { speech, toast: toastMsg };
+        playKitchenChime('new_order', speech, () => {
+          pendingSpeechRef.current = null;
+        });
+        showToast(toastMsg);
       }
       return;
     }
@@ -568,19 +619,11 @@ export default function StanKitchenPage() {
       const toastMsg = `Pesanan lunas siap dimasak: ${latestOrder.customerName} (${latestOrder.subOrder.queueNumber})!`;
 
       if (soundEnabled) {
-        const ctx = getAudioContext();
-        const isTabVisible = document.visibilityState === 'visible';
-        const isCtxRunning = !ctx || ctx.state === 'running';
-
-        if (isTabVisible && isCtxRunning) {
-          playKitchenChime('new_order', speech);
-        } else {
-          // Tab is hidden or audio locked after refresh: queue for instant playback when focused/clicked
-          pendingSpeechRef.current = { speech, toast: toastMsg };
-          if (isTabVisible) {
-            playKitchenChime('new_order', speech);
-          }
-        }
+        // Keep in queue until speech actually starts so background tabs replay on focus
+        pendingSpeechRef.current = { speech, toast: toastMsg };
+        playKitchenChime('new_order', speech, () => {
+          pendingSpeechRef.current = null;
+        });
       }
       showToast(toastMsg);
     }
