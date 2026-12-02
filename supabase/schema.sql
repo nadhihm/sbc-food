@@ -205,3 +205,49 @@ CREATE POLICY "Public read order_items" ON public.order_items FOR SELECT USING (
 DROP POLICY IF EXISTS "Allow insert order_items" ON public.order_items;
 CREATE POLICY "Allow insert order_items" ON public.order_items FOR INSERT WITH CHECK (true);
 
+-- 7. Tabel Akun Kasir Sentral & Admin BLU (Password terenkripsi bcrypt, terkunci via RLS)
+CREATE TABLE IF NOT EXISTS public.cashier_accounts (
+  id SERIAL PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('kasir', 'admin_blu')),
+  role_label TEXT NOT NULL,
+  counter TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.cashier_accounts ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.verify_cashier_login(p_username TEXT, p_password TEXT)
+RETURNS TABLE (
+  username TEXT,
+  full_name TEXT,
+  role TEXT,
+  role_label TEXT,
+  counter TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    ca.username,
+    ca.full_name,
+    ca.role,
+    ca.role_label,
+    ca.counter
+  FROM public.cashier_accounts ca
+  WHERE LOWER(ca.username) = LOWER(TRIM(p_username))
+    AND ca.password_hash = crypt(p_password, ca.password_hash);
+END;
+$$;
+
+INSERT INTO public.cashier_accounts (username, password_hash, full_name, role, role_label, counter)
+VALUES
+  ('kasir01', crypt('KasirSBC#2026', gen_salt('bf')), 'Petugas Kasir Loket 1', 'kasir', 'Kasir Sentral BLU', 'Loket Sentral 01'),
+  ('adminblu', crypt('AdminBLU#2026', gen_salt('bf')), 'Pengelola Sentra BLU', 'admin_blu', 'Admin Keuangan BLU', 'Kantor Pengelola SBC')
+ON CONFLICT (username) DO NOTHING;
+
+

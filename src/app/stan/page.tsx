@@ -29,7 +29,6 @@ import {
   PackageCheck,
   PackageX,
   RotateCcw,
-  ShieldCheck,
   ClipboardCopy,
   Check,
   Loader2,
@@ -277,7 +276,6 @@ export default function StanKitchenPage() {
   const {
     orders,
     updateTenantOrderStatus,
-    confirmOrderPayment,
     soldOutMenuIds,
     toggleTenantOpen,
     toggleMenuAvailability,
@@ -1320,7 +1318,7 @@ export default function StanKitchenPage() {
                             <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 font-semibold flex items-start gap-1.5">
                               <Lock className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
                               <span>
-                                Pesanan Tunai dikunci. Jangan dimasak sebelum pembayaran diverifikasi lunas oleh Kasir Sentral.
+                                Pesanan Tunai dikunci. Jangan dimasak sebelum pembayaran diverifikasi lunas oleh Kasir Sentral BLU.
                               </span>
                             </div>
                             <button
@@ -1329,18 +1327,7 @@ export default function StanKitchenPage() {
                               className="w-full py-2.5 bg-slate-200 text-slate-500 font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 cursor-not-allowed"
                             >
                               <Lock className="w-3.5 h-3.5" />
-                              <span>Terkunci — Menunggu Kasir</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                confirmOrderPayment(ord.orderId);
-                                showToast(`Pembayaran ${ord.orderId} ditandai LUNAS (Verifikasi Struk Kasir).`);
-                              }}
-                              className="w-full py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold text-[11px] rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                              <span>Verifikasi Struk Lunas Kasir</span>
+                              <span>Terkunci — Menunggu Kasir BLU</span>
                             </button>
                           </div>
                         )}
