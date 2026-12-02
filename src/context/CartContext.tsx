@@ -405,9 +405,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         (ci) => ci.menuItem.id === item.id && (ci.notes || '') === notes
       );
       if (existingIndex > -1) {
-        const next = [...prev];
-        next[existingIndex].quantity += 1;
-        return next;
+        return prev.map((ci, idx) =>
+          idx === existingIndex ? { ...ci, quantity: ci.quantity + 1 } : ci
+        );
       }
       return [...prev, { menuItem: item, quantity: 1, notes }];
     });
