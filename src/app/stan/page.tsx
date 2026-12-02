@@ -81,35 +81,135 @@ type AuthenticatedTenant = Omit<TenantAccount, 'password'>;
 
 const STORAGE_KEY_AUTH = 'sbc_tenant_auth_v1';
 
-function playKitchenChime(kind: 'new_order' | 'call_queue') {
-  try {
+let sharedAudioCtx: AudioContext | null = null;
+let cachedIndonesianVoice: SpeechSynthesisVoice | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (!sharedAudioCtx) {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    if (AudioCtx) {
+      sharedAudioCtx = new AudioCtx();
+    }
+  }
+  return sharedAudioCtx;
+}
 
-    const ctx = new AudioCtx();
-    const notes =
-      kind === 'new_order' ? [880, 1108.73] : [659.25, 783.99, 1046.5];
+function loadIndonesianVoice() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return;
 
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const startTime = ctx.currentTime + idx * 0.14;
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, startTime);
+  // Prefer natural/Google Indonesian voices first, then any id-ID voice
+  cachedIndonesianVoice =
+    voices.find(
+      (v) =>
+        (v.lang === 'id-ID' || v.lang.toLowerCase().startsWith('id')) &&
+        (v.name.toLowerCase().includes('google') || v.name.toLowerCase().includes('natural'))
+    ) ||
+    voices.find((v) => v.lang === 'id-ID' || v.lang.toLowerCase().startsWith('id')) ||
+    null;
+}
 
-      gain.gain.setValueAtTime(0.001, startTime);
-      gain.gain.exponentialRampToValueAtTime(0.18, startTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.32);
+async function unlockKitchenAudio() {
+  const ctx = getAudioContext();
+  if (ctx && ctx.state === 'suspended') {
+    try {
+      await ctx.resume();
+    } catch {
+      // Ignore resume errors before gesture
+    }
+  }
+  loadIndonesianVoice();
+}
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(startTime);
-      osc.stop(startTime + 0.34);
-    });
+function speakIndonesian(text: string) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    loadIndonesianVoice();
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'id-ID';
+    if (cachedIndonesianVoice) {
+      utterance.voice = cachedIndonesianVoice;
+    }
+    utterance.rate = 0.98;
+    utterance.pitch = 1.05;
+    utterance.volume = 1.0;
+    window.speechSynthesis.speak(utterance);
   } catch {
-    // Audio playback skipped if browser blocks autoplay
+    // Speech synthesis unavailable
+  }
+}
+
+async function playKitchenChime(
+  kind: 'new_order' | 'call_queue' | 'test',
+  speechText?: string
+) {
+  try {
+    const ctx = getAudioContext();
+    let chimeDurationMs = 450;
+
+    if (ctx) {
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+
+      const notes =
+        kind === 'call_queue'
+          ? [659.25, 783.99, 1046.5]
+          : kind === 'new_order'
+            ? [880, 1174.66]
+            : [783.99, 1046.5];
+
+      notes.forEach((freq, idx) => {
+        const startTime = ctx.currentTime + idx * 0.18;
+
+        // Primary bell tone
+        const oscMain = ctx.createOscillator();
+        const gainMain = ctx.createGain();
+        oscMain.type = 'triangle';
+        oscMain.frequency.setValueAtTime(freq, startTime);
+
+        gainMain.gain.setValueAtTime(0.001, startTime);
+        gainMain.gain.exponentialRampToValueAtTime(0.42, startTime + 0.02);
+        gainMain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.55);
+
+        oscMain.connect(gainMain);
+        gainMain.connect(ctx.destination);
+        oscMain.start(startTime);
+        oscMain.stop(startTime + 0.58);
+
+        // Bell harmonic overtone for crisp chime
+        const oscOver = ctx.createOscillator();
+        const gainOver = ctx.createGain();
+        oscOver.type = 'sine';
+        oscOver.frequency.setValueAtTime(freq * 2, startTime);
+
+        gainOver.gain.setValueAtTime(0.001, startTime);
+        gainOver.gain.exponentialRampToValueAtTime(0.18, startTime + 0.015);
+        gainOver.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+
+        oscOver.connect(gainOver);
+        gainOver.connect(ctx.destination);
+        oscOver.start(startTime);
+        oscOver.stop(startTime + 0.38);
+      });
+
+      chimeDurationMs = notes.length * 180 + 250;
+    }
+
+    if (speechText) {
+      setTimeout(() => {
+        speakIndonesian(speechText);
+      }, chimeDurationMs);
+    }
+  } catch {
+    if (speechText) {
+      speakIndonesian(speechText);
+    }
   }
 }
 
@@ -247,6 +347,26 @@ export default function StanKitchenPage() {
     return () => clearInterval(interval);
   }, []);
 
+  // Preload Indonesian TTS voices and unlock AudioContext on first user interaction
+  useEffect(() => {
+    loadIndonesianVoice();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = loadIndonesianVoice;
+    }
+
+    const handleUnlock = () => {
+      unlockKitchenAudio();
+    };
+
+    window.addEventListener('pointerdown', handleUnlock, { once: true });
+    window.addEventListener('keydown', handleUnlock, { once: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+    };
+  }, []);
+
   const isStallOpen = currentUser ? isTenantOpen(currentUser.tenantId) : true;
 
   const tenantMenu = useMemo(() => {
@@ -322,16 +442,19 @@ export default function StanKitchenPage() {
       return;
     }
 
-    let hasNewOrder = false;
-    currentIds.forEach((id) => {
-      if (!knownOrderIdsRef.current?.has(id)) {
-        hasNewOrder = true;
-      }
-    });
+    const newlyAddedOrders = tenantOrdersList.filter(
+      (o) => !knownOrderIdsRef.current?.has(o.orderId)
+    );
 
-    if (hasNewOrder) {
-      if (soundEnabled) playKitchenChime('new_order');
-      showToast('Pesanan baru masuk ke layar dapur!');
+    if (newlyAddedOrders.length > 0) {
+      const latestQueue = newlyAddedOrders[0].subOrder.queueNumber.replace('-', ' ');
+      if (soundEnabled) {
+        playKitchenChime(
+          'new_order',
+          `Perhatian, pesanan baru masuk untuk ${currentUser.tenantName}, nomor antrean ${latestQueue}.`
+        );
+      }
+      showToast(`Pesanan baru masuk (${newlyAddedOrders[0].subOrder.queueNumber})!`);
     }
 
     knownOrderIdsRef.current = currentIds;
@@ -587,27 +710,53 @@ export default function StanKitchenPage() {
           </div>
 
           <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 border-t border-blue-900/80 sm:pt-0 sm:border-t-0 shrink-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
                   const next = !soundEnabled;
                   setSoundEnabled(next);
-                  if (next) playKitchenChime('new_order');
+                  if (next) {
+                    playKitchenChime(
+                      'test',
+                      `Bel dan suara panggilan aktif untuk ${currentUser.tenantName}.`
+                    );
+                    showToast('Suara bel & panggilan aktif.');
+                  } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    showToast('Suara bel dapur dibisukan.');
+                  }
                 }}
-                className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                   soundEnabled
                     ? 'bg-blue-900 border-blue-700 text-blue-100 hover:bg-blue-800'
                     : 'bg-slate-800 border-slate-600 text-slate-400 hover:text-white'
                 }`}
-                title={soundEnabled ? 'Suara Bel Aktif (Klik untuk bisukan)' : 'Suara Bel Bisu (Klik untuk aktifkan)'}
+                title={soundEnabled ? 'Suara Aktif (Klik untuk bisukan)' : 'Suara Bisu (Klik untuk aktifkan)'}
               >
                 {soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                 ) : (
-                  <VolumeX className="w-4 h-4 text-slate-400 shrink-0" />
+                  <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 )}
-                <span className="hidden md:inline">{soundEnabled ? 'Bel Aktif' : 'Bel Bisu'}</span>
+                <span>{soundEnabled ? 'Suara On' : 'Bisu'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSoundEnabled(true);
+                  playKitchenChime(
+                    'test',
+                    `Tes suara dapur ${currentUser.tenantName}. Sistem panggilan antrean siap digunakan.`
+                  );
+                  showToast('Memutar tes suara bel & panggilan...');
+                }}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                title="Uji Bunyi Bel & Suara Panggilan"
+              >
+                <Bell className="w-3.5 h-3.5 shrink-0" />
+                <span>Tes</span>
               </button>
 
               <button
@@ -620,14 +769,14 @@ export default function StanKitchenPage() {
                       : `${currentUser.tenantName} kembali BUKA di layar mahasiswa.`
                   );
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                   isStallOpen
                     ? 'bg-emerald-900/60 border-emerald-500 text-emerald-200'
                     : 'bg-rose-900/60 border-rose-500 text-rose-200'
                 }`}
               >
                 <span className={`w-2 h-2 rounded-full shrink-0 ${isStallOpen ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-                <span>{isStallOpen ? 'Stan Buka' : 'Stan Tutup'}</span>
+                <span>{isStallOpen ? 'Buka' : 'Tutup'}</span>
               </button>
             </div>
 
@@ -635,7 +784,7 @@ export default function StanKitchenPage() {
             <button
               type="button"
               onClick={handleLogout}
-              className="px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-200 hover:text-white border border-rose-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-200 hover:text-white border border-rose-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
               title="Keluar dari Akun Stan"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
@@ -1055,7 +1204,13 @@ export default function StanKitchenPage() {
                             type="button"
                             onClick={() => {
                               updateTenantOrderStatus(ord.orderId, sub.tenantId, 'siap');
-                              if (soundEnabled) playKitchenChime('call_queue');
+                              const spokenQueue = sub.queueNumber.replace('-', ' ');
+                              if (soundEnabled) {
+                                playKitchenChime(
+                                  'call_queue',
+                                  `Nomor antrean ${spokenQueue}, pesanan dari ${currentUser.tenantName} atas nama ${ord.customerName} sudah siap, silakan diambil.`
+                                );
+                              }
                               showToast(`Memanggil antrean ${sub.queueNumber} — Pesanan siap diambil!`);
                             }}
                             className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
@@ -1066,14 +1221,32 @@ export default function StanKitchenPage() {
                         )}
 
                         {sub.status === 'siap' && (
-                          <button
-                            type="button"
-                            onClick={() => updateTenantOrderStatus(ord.orderId, sub.tenantId, 'selesai')}
-                            className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                            <span>Sudah Diambil Mahasiswa</span>
-                          </button>
+                          <div className="space-y-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const spokenQueue = sub.queueNumber.replace('-', ' ');
+                                playKitchenChime(
+                                  'call_queue',
+                                  `Panggilan ulang, nomor antrean ${spokenQueue}, pesanan dari ${currentUser.tenantName} sudah siap diambil.`
+                                );
+                                showToast(`Panggilan ulang suara untuk antrean ${sub.queueNumber}.`);
+                              }}
+                              className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                              <span>Panggil Ulang Suara ({sub.queueNumber})</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => updateTenantOrderStatus(ord.orderId, sub.tenantId, 'selesai')}
+                              className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                              <span>Sudah Diambil Mahasiswa</span>
+                            </button>
+                          </div>
                         )}
 
                         {sub.status === 'selesai' && (
