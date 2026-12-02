@@ -2,7 +2,11 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { TENANTS } from '@/data/mockData';
-import { useCart } from '@/context/CartContext';
+import {
+  useCart,
+  getOrderDeadlineMs,
+  formatCountdownMs,
+} from '@/context/CartContext';
 import {
   Banknote,
   QrCode,
@@ -30,6 +34,7 @@ import {
   ShieldCheck,
   MapPin,
   Wallet,
+  XCircle,
 } from 'lucide-react';
 
 interface CashierSession {
@@ -108,17 +113,23 @@ export default function KasirPortalPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'loket' | 'laporan'>('loket');
-  const [paymentFilter, setPaymentFilter] = useState<'pending' | 'lunas' | 'all'>('pending');
+  const [paymentFilter, setPaymentFilter] = useState<'pending' | 'lunas' | 'dibatalkan' | 'all'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [cashTenderedMap, setCashTenderedMap] = useState<Record<string, string>>({});
   const [bluFeePercent, setBluFeePercent] = useState<number>(10);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [toastMessage, setToastMessage] = useState<string>('');
   const [copiedRecap, setCopiedRecap] = useState<boolean>(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const knownPendingCashRef = useRef<Set<string> | null>(null);
 
-  const { orders, confirmOrderPayment, syncStatus, isOrdersReady } = useCart();
+  const { orders, confirmOrderPayment, cancelOrder, syncStatus, isOrdersReady } = useCart();
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     try {
@@ -233,6 +244,11 @@ export default function KasirPortalPage() {
     [orders]
   );
 
+  const cancelledOrders = useMemo(
+    () => orders.filter((o) => o.paymentStatus === 'dibatalkan'),
+    [orders]
+  );
+
   // Notify cashier when a brand-new unpaid cash order arrives
   useEffect(() => {
     if (!currentUser || !isOrdersReady) return;
@@ -284,7 +300,9 @@ export default function KasirPortalPage() {
         ? pendingCashOrders
         : paymentFilter === 'lunas'
           ? paidOrders
-          : orders;
+          : paymentFilter === 'dibatalkan'
+            ? cancelledOrders
+            : orders;
 
     const q = searchQuery.trim().toLowerCase();
     if (!q) return base;
@@ -294,7 +312,7 @@ export default function KasirPortalPage() {
         o.customerName.toLowerCase().includes(q) ||
         o.tableNumber.toLowerCase().includes(q)
     );
-  }, [orders, pendingCashOrders, paidOrders, paymentFilter, searchQuery]);
+  }, [orders, pendingCashOrders, paidOrders, cancelledOrders, paymentFilter, searchQuery]);
 
   const totalPendingAmount = useMemo(
     () => pendingCashOrders.reduce((acc, o) => acc + o.totalAmount, 0),
@@ -329,6 +347,7 @@ export default function KasirPortalPage() {
       let cashPendingTotal = 0;
 
       orders.forEach((ord) => {
+        if (ord.paymentStatus === 'dibatalkan') return;
         const sub = ord.tenantOrders.find((to) => to.tenantId === tenant.id);
         if (!sub) return;
         txCount += 1;
@@ -768,6 +787,19 @@ export default function KasirPortalPage() {
 
                 <button
                   type="button"
+                  onClick={() => setPaymentFilter('dibatalkan')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                    paymentFilter === 'dibatalkan'
+                      ? 'bg-slate-700 text-white border-slate-700'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>Dibatalkan ({cancelledOrders.length})</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setPaymentFilter('all')}
                   className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${
                     paymentFilter === 'all'
@@ -809,15 +841,25 @@ export default function KasirPortalPage() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {filteredOrders.map((ord) => {
                   const isPaid = ord.paymentStatus === 'lunas';
+                  const isCancelled = ord.paymentStatus === 'dibatalkan';
+                  const isPending = ord.paymentStatus === 'menunggu_pembayaran';
+                  const remainingMs = Math.max(0, getOrderDeadlineMs(ord) - nowMs);
+                  const isUrgent = isPending && remainingMs < 2 * 60 * 1000;
+
                   const cashStr = cashTenderedMap[ord.id] || '';
                   const cashNumeric = Number(cashStr.replace(/\D/g, '')) || 0;
                   const changeAmount = cashNumeric - ord.totalAmount;
+                  const isUnderpaid = cashStr !== '' && changeAmount < 0;
 
                   return (
                     <div
                       key={ord.id}
                       className={`bg-white rounded-lg border-2 shadow-xs overflow-hidden flex flex-col justify-between ${
-                        !isPaid ? 'border-red-400' : 'border-slate-300'
+                        isCancelled
+                          ? 'border-slate-300 opacity-75'
+                          : isPending
+                            ? 'border-red-400'
+                            : 'border-slate-300'
                       }`}
                     >
                       {/* Header */}
@@ -840,10 +882,32 @@ export default function KasirPortalPage() {
                                 : `Meja ${ord.tableNumber}`}
                             </span>
                           </div>
+                          {isPending && (
+                            <div className="mt-1.5">
+                              <span
+                                className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded border ${
+                                  isUrgent
+                                    ? 'bg-red-100 text-red-700 border-red-300'
+                                    : 'bg-amber-100 text-amber-900 border-amber-300'
+                                }`}
+                              >
+                                <Clock className="w-3 h-3" />
+                                <span>
+                                  {ord.paymentMethod === 'qris' ? 'QRIS' : 'Tunai'} • Sisa{' '}
+                                  {formatCountdownMs(remainingMs)}
+                                </span>
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         <div className="text-right shrink-0">
-                          {isPaid ? (
+                          {isCancelled ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-black text-slate-700 bg-slate-200 px-2.5 py-1 rounded border border-slate-300">
+                              <XCircle className="w-3.5 h-3.5 text-slate-600" />
+                              <span>DIBATALKAN</span>
+                            </span>
+                          ) : isPaid ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded border border-emerald-200">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                               <span>
@@ -903,83 +967,120 @@ export default function KasirPortalPage() {
 
                       {/* POS Action Area */}
                       <div className="p-4 border-t border-slate-200 bg-slate-50 space-y-3">
-                        {!isPaid ? (
+                        {isCancelled ? (
+                          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 bg-slate-200 border border-slate-300 px-3 py-2 rounded-lg">
+                            <span>
+                              {ord.cancelReason === 'manual'
+                                ? 'Pesanan dibatalkan (tidak diproses dapur)'
+                                : 'Pesanan kedaluwarsa otomatis (melewati batas waktu bayar)'}
+                            </span>
+                            <XCircle className="w-4 h-4 text-slate-500 shrink-0" />
+                          </div>
+                        ) : isPending ? (
                           <>
                             {/* Cash Received & Change Calculator */}
-                            <div className="bg-white border border-slate-300 rounded-lg p-3 space-y-2">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-slate-700">
-                                  Uang Diterima:
-                                </span>
-                                <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                                  {[
-                                    { label: 'Pas', val: ord.totalAmount },
-                                    { label: '20rb', val: 20000 },
-                                    { label: '50rb', val: 50000 },
-                                    { label: '100rb', val: 100000 },
-                                  ].map((preset) => (
-                                    <button
-                                      key={preset.label}
-                                      type="button"
-                                      onClick={() =>
-                                        setCashTenderedMap((prev) => ({
-                                          ...prev,
-                                          [ord.id]: String(preset.val),
-                                        }))
-                                      }
-                                      className="px-2 py-1 text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded cursor-pointer"
+                            {ord.paymentMethod === 'tunai_kasir' && (
+                              <div className="bg-white border border-slate-300 rounded-lg p-3 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-slate-700">
+                                    Uang Diterima:
+                                  </span>
+                                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                    {[
+                                      { label: 'Pas', val: ord.totalAmount },
+                                      { label: '20rb', val: 20000 },
+                                      { label: '50rb', val: 50000 },
+                                      { label: '100rb', val: 100000 },
+                                    ].map((preset) => (
+                                      <button
+                                        key={preset.label}
+                                        type="button"
+                                        onClick={() =>
+                                          setCashTenderedMap((prev) => ({
+                                            ...prev,
+                                            [ord.id]: String(preset.val),
+                                          }))
+                                        }
+                                        className="px-2 py-1 text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded cursor-pointer"
+                                      >
+                                        {preset.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-3">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    placeholder="Nominal uang tunai..."
+                                    value={cashStr}
+                                    onChange={(e) =>
+                                      setCashTenderedMap((prev) => ({
+                                        ...prev,
+                                        [ord.id]: e.target.value,
+                                      }))
+                                    }
+                                    className="flex-1 px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:border-blue-900 text-slate-900"
+                                  />
+                                  <div className="text-right shrink-0">
+                                    <span className="text-[10px] text-slate-500 block font-semibold">
+                                      Kembalian
+                                    </span>
+                                    <span
+                                      className={`text-xs font-black ${
+                                        cashStr === ''
+                                          ? 'text-slate-400'
+                                          : changeAmount >= 0
+                                            ? 'text-emerald-700'
+                                            : 'text-red-600'
+                                      }`}
                                     >
-                                      {preset.label}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <div className="flex items-center justify-between gap-3">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  placeholder="Nominal uang tunai..."
-                                  value={cashStr}
-                                  onChange={(e) =>
-                                    setCashTenderedMap((prev) => ({
-                                      ...prev,
-                                      [ord.id]: e.target.value,
-                                    }))
-                                  }
-                                  className="flex-1 px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:border-blue-900 text-slate-900"
-                                />
-                                <div className="text-right shrink-0">
-                                  <span className="text-[10px] text-slate-500 block font-semibold">
-                                    Kembalian
-                                  </span>
-                                  <span
-                                    className={`text-xs font-black ${
-                                      cashStr === ''
-                                        ? 'text-slate-400'
+                                      {cashStr === ''
+                                        ? '-'
                                         : changeAmount >= 0
-                                          ? 'text-emerald-700'
-                                          : 'text-red-600'
-                                    }`}
-                                  >
-                                    {cashStr === ''
-                                      ? '-'
-                                      : changeAmount >= 0
-                                        ? formatRupiah(changeAmount)
-                                        : `Kurang ${formatRupiah(Math.abs(changeAmount))}`}
-                                  </span>
+                                          ? formatRupiah(changeAmount)
+                                          : `Kurang ${formatRupiah(Math.abs(changeAmount))}`}
+                                    </span>
+                                  </div>
                                 </div>
-                              </div>
-                            </div>
 
-                            <button
-                              type="button"
-                              onClick={() => handleConfirmCashPayment(ord.id, ord.customerName)}
-                              className="w-full py-3 bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm rounded-lg shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                              <span>Terima Tunai & Verifikasi Lunas ({formatRupiah(ord.totalAmount)})</span>
-                            </button>
+                                {isUnderpaid && (
+                                  <p className="text-[11px] font-bold text-red-600 flex items-center gap-1">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Uang tunai diterima kurang dari total tagihan.</span>
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  cancelOrder(ord.id, 'manual');
+                                  showToast(`Pesanan ${ord.id} (${ord.customerName}) dibatalkan.`);
+                                }}
+                                className="sm:col-span-1 py-2.5 px-3 bg-white hover:bg-red-50 text-red-700 border border-red-300 font-bold text-xs rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <XCircle className="w-4 h-4 shrink-0" />
+                                <span>Batalkan</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={ord.paymentMethod === 'tunai_kasir' && isUnderpaid}
+                                onClick={() => handleConfirmCashPayment(ord.id, ord.customerName)}
+                                className="sm:col-span-2 py-2.5 px-3 bg-emerald-700 hover:bg-emerald-600 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                <span>
+                                  {ord.paymentMethod === 'qris'
+                                    ? 'Verifikasi QRIS Lunas'
+                                    : `Terima Tunai & Lunas (${formatRupiah(ord.totalAmount)})`}
+                                </span>
+                              </button>
+                            </div>
                           </>
                         ) : (
                           <div className="flex items-center justify-between text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">

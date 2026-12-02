@@ -47,8 +47,8 @@ CREATE TABLE IF NOT EXISTS public.orders (
   table_number TEXT NOT NULL,
   order_type TEXT NOT NULL CHECK (order_type IN ('dine-in', 'takeaway')),
   payment_method TEXT NOT NULL CHECK (payment_method IN ('qris', 'tunai_kasir')),
-  payment_status TEXT NOT NULL CHECK (payment_status IN ('menunggu_pembayaran', 'lunas')),
-  overall_status TEXT NOT NULL CHECK (overall_status IN ('diproses', 'siap_ambil', 'selesai')),
+  payment_status TEXT NOT NULL CHECK (payment_status IN ('menunggu_pembayaran', 'lunas', 'dibatalkan')),
+  overall_status TEXT NOT NULL CHECK (overall_status IN ('diproses', 'siap_ambil', 'selesai', 'dibatalkan')),
   total_amount INTEGER NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS public.tenant_orders (
   tenant_id TEXT NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   tenant_name TEXT NOT NULL,
   queue_number TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('antri', 'dimasak', 'siap', 'selesai')),
+  status TEXT NOT NULL CHECK (status IN ('antri', 'dimasak', 'siap', 'selesai', 'dibatalkan')),
   subtotal INTEGER NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

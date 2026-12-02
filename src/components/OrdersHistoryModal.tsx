@@ -1,7 +1,11 @@
 'use client';
 
-import React from 'react';
-import { useCart } from '@/context/CartContext';
+import React, { useEffect, useState } from 'react';
+import {
+  useCart,
+  getOrderDeadlineMs,
+  formatCountdownMs,
+} from '@/context/CartContext';
 import { Order } from '@/types';
 import { X, ReceiptText, Clock, MapPin, Store, ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
@@ -18,6 +22,14 @@ export default function OrdersHistoryModal({
   onSelectOrder,
 }: OrdersHistoryModalProps) {
   const { orders } = useCart();
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setNowMs(Date.now());
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -69,7 +81,14 @@ export default function OrdersHistoryModal({
                 </p>
               </div>
             ) : (
-              orders.map((ord) => (
+              orders.map((ord) => {
+                const remainingMs = Math.max(0, getOrderDeadlineMs(ord) - nowMs);
+                const isCancelled =
+                  ord.paymentStatus === 'dibatalkan' ||
+                  (ord.paymentStatus === 'menunggu_pembayaran' && remainingMs <= 0);
+                const isPaid = ord.paymentStatus === 'lunas';
+
+                return (
                 <div
                   key={ord.id}
                   onClick={() => {
@@ -84,12 +103,18 @@ export default function OrdersHistoryModal({
                     </span>
                     <span
                       className={`text-xs font-black px-2.5 py-0.5 rounded ${
-                        ord.paymentStatus === 'lunas'
-                          ? 'bg-blue-100 text-blue-900 border border-blue-200'
-                          : 'bg-amber-100 text-amber-900 border border-amber-200'
+                        isCancelled
+                          ? 'bg-red-100 text-red-700 border border-red-200'
+                          : isPaid
+                            ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
+                            : 'bg-amber-100 text-amber-900 border border-amber-200'
                       }`}
                     >
-                      {ord.paymentStatus === 'lunas' ? 'LUNAS' : 'MENUNGGU BAYAR'}
+                      {isCancelled
+                        ? 'DIBATALKAN'
+                        : isPaid
+                          ? 'LUNAS'
+                          : `MENUNGGU (${formatCountdownMs(remainingMs)})`}
                     </span>
                   </div>
 
@@ -133,7 +158,8 @@ export default function OrdersHistoryModal({
                     </div>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

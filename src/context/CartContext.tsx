@@ -13,6 +13,25 @@ interface TenantGroup {
 
 export type SyncStatus = 'connecting' | 'connected' | 'needs_policy' | 'offline';
 
+export const QRIS_TIMEOUT_MS = 5 * 60 * 1000;
+export const CASH_TIMEOUT_MS = 15 * 60 * 1000;
+
+export function getOrderDeadlineMs(
+  ord: Pick<Order, 'paymentMethod' | 'createdAtTimestamp'>
+): number {
+  const baseTs = ord.createdAtTimestamp || Date.now();
+  return baseTs + (ord.paymentMethod === 'qris' ? QRIS_TIMEOUT_MS : CASH_TIMEOUT_MS);
+}
+
+export function formatCountdownMs(remainingMs: number): string {
+  const clamped = Math.max(0, Math.floor(remainingMs / 1000));
+  const mins = Math.floor(clamped / 60)
+    .toString()
+    .padStart(2, '0');
+  const secs = (clamped % 60).toString().padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
 interface CartContextType {
   cart: CartItem[];
   addToCart: (item: MenuItem, notes?: string) => void;
@@ -40,6 +59,7 @@ interface CartContextType {
     status: 'antri' | 'dimasak' | 'siap' | 'selesai'
   ) => void;
   confirmOrderPayment: (orderId: string) => void;
+  cancelOrder: (orderId: string, reason?: 'manual' | 'expired') => void;
   closedTenants: string[];
   soldOutMenuIds: string[];
   toggleTenantOpen: (tenantId: string) => void;
@@ -57,8 +77,8 @@ interface DbOrderRow {
   table_number: string;
   order_type: 'dine-in' | 'takeaway';
   payment_method: 'qris' | 'tunai_kasir';
-  payment_status: 'menunggu_pembayaran' | 'lunas';
-  overall_status: 'diproses' | 'siap_ambil' | 'selesai';
+  payment_status: 'menunggu_pembayaran' | 'lunas' | 'dibatalkan';
+  overall_status: 'diproses' | 'siap_ambil' | 'selesai' | 'dibatalkan';
   total_amount: number;
   created_at: string;
   tenant_orders?: Array<{
@@ -66,7 +86,7 @@ interface DbOrderRow {
     tenant_id: string;
     tenant_name: string;
     queue_number: string;
-    status: 'antri' | 'dimasak' | 'siap' | 'selesai';
+    status: 'antri' | 'dimasak' | 'siap' | 'selesai' | 'dibatalkan';
     subtotal: number;
     order_items?: Array<{
       menu_id: string;
@@ -81,6 +101,7 @@ interface DbOrderRow {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const STORAGE_KEY_ORDERS = 'sbc_food_orders_v1';
+const STORAGE_KEY_CANCELLED_ARCHIVE = 'sbc_food_cancelled_orders_v1';
 const STORAGE_KEY_CART = 'sbc_food_cart_v1';
 const STORAGE_KEY_TABLE = 'sbc_food_table_v1';
 const STORAGE_KEY_TYPE = 'sbc_food_type_v1';
@@ -171,25 +192,35 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const mappedOrders: Order[] = ((ordersRes.data || []) as unknown as DbOrderRow[]).map(
         (row) => {
           const ts = new Date(row.created_at).getTime();
+          const createdTs = Number.isNaN(ts) ? Date.now() : ts;
+          const isExpired =
+            row.payment_status === 'menunggu_pembayaran' &&
+            Date.now() >=
+              getOrderDeadlineMs({
+                paymentMethod: row.payment_method,
+                createdAtTimestamp: createdTs,
+              });
+
           return {
             id: row.id,
             customerName: row.customer_name,
             tableNumber: row.table_number,
             orderType: row.order_type,
             paymentMethod: row.payment_method,
-            paymentStatus: row.payment_status,
-            overallStatus: row.overall_status,
+            paymentStatus: isExpired ? 'dibatalkan' : row.payment_status,
+            overallStatus: isExpired ? 'dibatalkan' : row.overall_status,
+            cancelReason: isExpired ? 'expired' : undefined,
             createdAt: new Date(row.created_at).toLocaleTimeString('id-ID', {
               hour: '2-digit',
               minute: '2-digit',
             }),
-            createdAtTimestamp: Number.isNaN(ts) ? Date.now() : ts,
+            createdAtTimestamp: createdTs,
             totalAmount: row.total_amount,
             tenantOrders: (row.tenant_orders || []).map((to) => ({
               tenantId: to.tenant_id,
               tenantName: to.tenant_name,
               queueNumber: to.queue_number,
-              status: to.status,
+              status: isExpired ? 'dibatalkan' : to.status,
               subtotal: to.subtotal,
               items: (to.order_items || []).map((it) => ({
                 menuId: it.menu_id,
@@ -205,18 +236,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       );
 
-      setOrders(mappedOrders);
+      // Merge any locally cancelled orders that were removed from DB via fallback DELETE
+      let mergedOrders = mappedOrders;
+      try {
+        const archivedRaw = localStorage.getItem(STORAGE_KEY_CANCELLED_ARCHIVE);
+        if (archivedRaw) {
+          const archived = JSON.parse(archivedRaw) as Order[];
+          const cloudIds = new Set(mappedOrders.map((o) => o.id));
+          const missingCancelled = archived.filter((o) => !cloudIds.has(o.id));
+          if (missingCancelled.length > 0) {
+            mergedOrders = [...mappedOrders, ...missingCancelled].sort(
+              (a, b) => (b.createdAtTimestamp || 0) - (a.createdAtTimestamp || 0)
+            );
+          }
+        }
+      } catch {
+        // Fallback
+      }
+
+      setOrders(mergedOrders);
       try {
         localStorage.setItem(STORAGE_KEY_CLOSED_TENANTS, JSON.stringify(nextClosed));
         localStorage.setItem(STORAGE_KEY_SOLD_OUT_MENUS, JSON.stringify(nextSoldOut));
-        localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(mappedOrders));
+        localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(mergedOrders));
       } catch {
         // Fallback
       }
 
       setActiveOrder((prevActive) => {
         if (!prevActive) return null;
-        return mappedOrders.find((o) => o.id === prevActive.id) || prevActive;
+        return mergedOrders.find((o) => o.id === prevActive.id) || prevActive;
       });
     } catch {
       setSyncStatus('offline');
@@ -561,7 +610,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       tableNumber: orderType === 'dine-in' ? (tableNumber || '01') : 'Takeaway',
       orderType,
       paymentMethod,
-      paymentStatus: paymentMethod === 'qris' ? 'lunas' : 'menunggu_pembayaran',
+      paymentStatus: 'menunggu_pembayaran',
       overallStatus: 'diproses',
       createdAt: now.toLocaleTimeString('id-ID', {
         hour: '2-digit',
@@ -658,6 +707,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
+    setActiveOrder((prevActive) =>
+      prevActive && prevActive.id === orderId
+        ? { ...prevActive, paymentStatus: 'lunas' }
+        : prevActive
+    );
+
     if (supabase) {
       supabase
         .from('orders')
@@ -666,6 +721,113 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         .then(() => scheduleCloudSync());
     }
   };
+
+  const cancelOrder = useCallback(
+    (orderId: string, reason: 'manual' | 'expired' = 'manual') => {
+      let cancelledSnapshot: Order | null = null;
+
+      setOrders((prev) => {
+        const updated = prev.map((ord) => {
+          if (ord.id !== orderId || ord.paymentStatus === 'lunas') return ord;
+          const nextOrd: Order = {
+            ...ord,
+            paymentStatus: 'dibatalkan',
+            overallStatus: 'dibatalkan',
+            cancelReason: reason,
+            tenantOrders: ord.tenantOrders.map((to) => ({
+              ...to,
+              status: 'dibatalkan',
+            })),
+          };
+          cancelledSnapshot = nextOrd;
+          return nextOrd;
+        });
+
+        try {
+          localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(updated));
+          if (cancelledSnapshot) {
+            const rawArch = localStorage.getItem(STORAGE_KEY_CANCELLED_ARCHIVE);
+            const archList = rawArch ? (JSON.parse(rawArch) as Order[]) : [];
+            const filtered = archList.filter((o) => o.id !== orderId);
+            localStorage.setItem(
+              STORAGE_KEY_CANCELLED_ARCHIVE,
+              JSON.stringify([cancelledSnapshot, ...filtered].slice(0, 30))
+            );
+          }
+        } catch {
+          // Fallback
+        }
+        return updated;
+      });
+
+      setActiveOrder((prevActive) => {
+        if (!prevActive || prevActive.id !== orderId || prevActive.paymentStatus === 'lunas') {
+          return prevActive;
+        }
+        return {
+          ...prevActive,
+          paymentStatus: 'dibatalkan',
+          overallStatus: 'dibatalkan',
+          cancelReason: reason,
+          tenantOrders: prevActive.tenantOrders.map((to) => ({
+            ...to,
+            status: 'dibatalkan',
+          })),
+        };
+      });
+
+      if (supabase) {
+        (async () => {
+          try {
+            const { error: orderUpdateErr } = await supabase
+              .from('orders')
+              .update({
+                payment_status: 'dibatalkan',
+                overall_status: 'dibatalkan',
+              })
+              .eq('id', orderId)
+              .eq('payment_status', 'menunggu_pembayaran');
+
+            if (orderUpdateErr) {
+              // Fallback if DB CHECK constraint does not yet allow 'dibatalkan'
+              await supabase
+                .from('orders')
+                .delete()
+                .eq('id', orderId)
+                .eq('payment_status', 'menunggu_pembayaran');
+            } else {
+              await supabase
+                .from('tenant_orders')
+                .update({ status: 'dibatalkan' })
+                .eq('order_id', orderId);
+            }
+          } finally {
+            scheduleCloudSync();
+          }
+        })();
+      }
+    },
+    [scheduleCloudSync]
+  );
+
+  // Automatic payment deadline watcher (QRIS: 5 mins, Cash Cashier: 15 mins)
+  useEffect(() => {
+    const pendingList = orders.filter((o) => o.paymentStatus === 'menunggu_pembayaran');
+    if (pendingList.length === 0) return;
+
+    const checkExpired = () => {
+      const now = Date.now();
+      pendingList.forEach((ord) => {
+        if (now >= getOrderDeadlineMs(ord)) {
+          cancelOrder(ord.id, 'expired');
+        }
+      });
+    };
+
+    checkExpired();
+    const timer = setInterval(checkExpired, 2000);
+    return () => clearInterval(timer);
+  }, [orders, cancelOrder]);
 
   return (
     <CartContext.Provider
@@ -692,6 +854,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setShowTableModal,
         updateTenantOrderStatus,
         confirmOrderPayment,
+        cancelOrder,
         closedTenants,
         soldOutMenuIds,
         toggleTenantOpen,

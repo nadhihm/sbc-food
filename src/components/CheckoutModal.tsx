@@ -173,14 +173,14 @@ export default function CheckoutModal({
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
                         <span className="text-xs sm:text-sm font-extrabold text-slate-900">
-                          QRIS SBC Food (Lunas Otomatis)
+                          QRIS Dinamis SBC Food
                         </span>
                         <span className="text-[11px] font-bold text-blue-900 bg-blue-100 px-2 py-0.5 rounded">
-                          INSTAN
+                          BATAS 5 MENIT
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 mt-0.5 leading-snug">
-                        BCA, Mandiri, BRI, Gopay, OVO, ShopeePay, Dana.
+                        Scan QRIS di HP dalam 5 menit (Gopay, OVO, Dana, ShopeePay, BCA, BRI, Mandiri).
                       </p>
                     </div>
                   </div>
@@ -205,12 +205,12 @@ export default function CheckoutModal({
                         <span className="text-xs sm:text-sm font-extrabold text-slate-900">
                           Bayar Tunai di Kasir Sentral BLU
                         </span>
-                        <span className="text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                          LOKET 1 & 2
+                        <span className="text-[11px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded">
+                          BATAS 15 MENIT
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 mt-0.5 leading-snug">
-                        Tunjukkan kode pesanan ke kasir sentral untuk bayar tunai.
+                        Waktu lebih lama (15 menit) untuk antre bayar tunai di Loket Kasir Sentral.
                       </p>
                     </div>
                   </div>
@@ -234,16 +234,16 @@ export default function CheckoutModal({
                   </div>
 
                   <p className="text-xs text-blue-200 mt-2.5 leading-relaxed">
-                    Klik konfirmasi di bawah untuk memproses dan menerbitkan nomor antrean tiap stan.
+                    Setelah klik konfirmasi, selesaikan pembayaran QRIS dalam <strong>5 menit</strong> agar pesanan tidak otomatis dibatalkan.
                   </p>
                 </div>
               )}
 
               {paymentMethod === 'tunai_kasir' && (
                 <div className="bg-blue-50 border border-blue-200 text-blue-950 rounded-lg p-3.5 text-xs sm:text-sm leading-relaxed">
-                  <p className="font-bold mb-1">Petunjuk Pembayaran Tunai:</p>
+                  <p className="font-bold mb-1">Petunjuk Pembayaran Tunai (Batas 15 Menit):</p>
                   <p className="text-xs text-blue-900">
-                    Setelah konfirmasi, silakan sebutkan kode pesanan Anda ke Kasir Sentral BLU di loket sentral agar pesanan segera dimasak di dapur masing-masing stan.
+                    Setelah konfirmasi, segera bayar di Kasir Sentral BLU dalam <strong>15 menit</strong> (disediakan waktu lebih lama untuk antre loket). Jika melewati 15 menit belum dibayar, pesanan otomatis dibatalkan.
                   </p>
                 </div>
               )}

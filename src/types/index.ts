@@ -42,7 +42,7 @@ export interface TenantSubOrder {
   tenantId: string;
   tenantName: string;
   queueNumber: string;
-  status: 'antri' | 'dimasak' | 'siap' | 'selesai';
+  status: 'antri' | 'dimasak' | 'siap' | 'selesai' | 'dibatalkan';
   items: OrderItem[];
   subtotal: number;
 }
@@ -53,10 +53,11 @@ export interface Order {
   tableNumber: string;
   orderType: 'dine-in' | 'takeaway';
   paymentMethod: 'qris' | 'tunai_kasir';
-  paymentStatus: 'menunggu_pembayaran' | 'lunas';
-  overallStatus: 'diproses' | 'siap_ambil' | 'selesai';
+  paymentStatus: 'menunggu_pembayaran' | 'lunas' | 'dibatalkan';
+  overallStatus: 'diproses' | 'siap_ambil' | 'selesai' | 'dibatalkan';
   createdAt: string;
   createdAtTimestamp?: number;
+  cancelReason?: 'manual' | 'expired';
   totalAmount: number;
   tenantOrders: TenantSubOrder[];
 }

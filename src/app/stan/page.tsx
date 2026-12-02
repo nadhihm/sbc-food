@@ -457,7 +457,10 @@ export default function StanKitchenPage() {
     }> = [];
 
     orders.forEach((ord) => {
-      const foundSub = ord.tenantOrders.find((to) => to.tenantId === currentUser.tenantId);
+      if (ord.paymentStatus === 'dibatalkan') return;
+      const foundSub = ord.tenantOrders.find(
+        (to) => to.tenantId === currentUser.tenantId && to.status !== 'dibatalkan'
+      );
       if (foundSub) {
         list.push({
           orderId: ord.id,
@@ -465,10 +468,13 @@ export default function StanKitchenPage() {
           tableNumber: ord.tableNumber,
           orderType: ord.orderType,
           paymentMethod: ord.paymentMethod,
-          paymentStatus: ord.paymentStatus,
+          paymentStatus: ord.paymentStatus as 'menunggu_pembayaran' | 'lunas',
           createdAt: ord.createdAt,
           createdAtTimestamp: ord.createdAtTimestamp,
-          subOrder: foundSub,
+          subOrder: {
+            ...foundSub,
+            status: foundSub.status as 'antri' | 'dimasak' | 'siap' | 'selesai',
+          },
         });
       }
     });
