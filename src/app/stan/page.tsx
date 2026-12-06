@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useCart } from '@/context/CartContext';
+import { TENANTS } from '@/data/mockData';
+import { MenuItem } from '@/types';
 import { supabase } from '@/lib/supabase';
 import {
   ChefHat,
@@ -32,6 +34,11 @@ import {
   Check,
   Loader2,
   Cloud,
+  Search,
+  Pencil,
+  History,
+  X,
+  ShieldAlert,
 } from 'lucide-react';
 
 interface AuthenticatedTenant {
@@ -40,6 +47,14 @@ interface AuthenticatedTenant {
   tenantName: string;
   location: string;
   avatar: string;
+}
+
+interface StockActivityEntry {
+  id: string;
+  timestamp: string;
+  action: 'STOK HABIS' | 'TERSEDIA' | 'PULIHKAN SEMUA' | 'EDIT MENU' | 'TUTUP STAN' | 'BUKA STAN';
+  targetName: string;
+  note?: string;
 }
 
 const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
@@ -520,6 +535,26 @@ export default function StanKitchenPage() {
   const [copiedRecap, setCopiedRecap] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
+  // Inventory controls, confirmation modals & activity log
+  const [stockSearchQuery, setStockSearchQuery] = useState<string>('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'makanan' | 'minuman' | 'snack' | 'habis'>('all');
+  const [stockConfirmTarget, setStockConfirmTarget] = useState<{
+    menu: MenuItem;
+    nextSoldOut: boolean;
+  } | null>(null);
+  const [stockReasonInput, setStockReasonInput] = useState<string>('');
+  const [confirmBulkRestoreOpen, setConfirmBulkRestoreOpen] = useState<boolean>(false);
+  const [confirmStallToggleOpen, setConfirmStallToggleOpen] = useState<boolean>(false);
+  const [stallCloseReason, setStallCloseReason] = useState<string>('');
+  const [editingMenuTarget, setEditingMenuTarget] = useState<MenuItem | null>(null);
+  const [editMenuName, setEditMenuName] = useState<string>('');
+  const [editMenuPrice, setEditMenuPrice] = useState<string>('');
+  const [editMenuCategory, setEditMenuCategory] = useState<'makanan' | 'minuman' | 'snack'>('makanan');
+  const [editMenuDesc, setEditMenuDesc] = useState<string>('');
+  const [editMenuError, setEditMenuError] = useState<string>('');
+  const [isSavingMenuEdit, setIsSavingMenuEdit] = useState<boolean>(false);
+  const [stockActivityLog, setStockActivityLog] = useState<StockActivityEntry[]>([]);
+
   const knownPaidOrderIdsRef = useRef<Set<string> | null>(null);
   const prevTenantIdRef = useRef<string | null>(null);
   const pendingSpeechRef = useRef<{
@@ -539,6 +574,7 @@ export default function StanKitchenPage() {
     toggleTenantOpen,
     toggleMenuAvailability,
     resetTenantStock,
+    updateMenuDetails,
     isTenantOpen,
     syncStatus,
     isOrdersReady,
@@ -748,11 +784,74 @@ export default function StanKitchenPage() {
   }, [soundEnabled, showToast, currentUser, markOrderAnnounced]);
 
   const isStallOpen = currentUser ? isTenantOpen(currentUser.tenantId) : true;
+  const displayAvatar = currentUser
+    ? TENANTS.find((t) => t.id === currentUser.tenantId)?.avatar || currentUser.avatar
+    : '';
+
+  useEffect(() => {
+    if (!currentUser) {
+      setStockActivityLog([]);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`sbc_stock_activity_${currentUser.tenantId}`);
+      if (raw) {
+        setStockActivityLog(JSON.parse(raw) as StockActivityEntry[]);
+      } else {
+        setStockActivityLog([]);
+      }
+    } catch {
+      setStockActivityLog([]);
+    }
+  }, [currentUser]);
+
+  const appendStockLog = useCallback(
+    (action: StockActivityEntry['action'], targetName: string, note?: string) => {
+      if (!currentUser) return;
+      const entry: StockActivityEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        action,
+        targetName,
+        note: note?.trim() || undefined,
+      };
+      setStockActivityLog((prev) => {
+        const next = [entry, ...prev].slice(0, 30);
+        try {
+          localStorage.setItem(`sbc_stock_activity_${currentUser.tenantId}`, JSON.stringify(next));
+        } catch {
+          // Fallback
+        }
+        return next;
+      });
+    },
+    [currentUser]
+  );
 
   const tenantMenu = useMemo(() => {
     if (!currentUser) return [];
     return menuItems.filter((m) => m.tenantId === currentUser.tenantId);
   }, [currentUser, menuItems]);
+
+  const filteredTenantMenu = useMemo(() => {
+    return tenantMenu.filter((m) => {
+      const isSoldOut = soldOutMenuIds.includes(m.id);
+      const matchFilter =
+        stockFilter === 'all'
+          ? true
+          : stockFilter === 'habis'
+            ? isSoldOut
+            : m.category === stockFilter;
+      const matchSearch =
+        !stockSearchQuery.trim() ||
+        m.name.toLowerCase().includes(stockSearchQuery.toLowerCase()) ||
+        m.description.toLowerCase().includes(stockSearchQuery.toLowerCase());
+      return matchFilter && matchSearch;
+    });
+  }, [tenantMenu, soldOutMenuIds, stockFilter, stockSearchQuery]);
 
   const soldOutCount = useMemo(() => {
     return tenantMenu.filter((m) => soldOutMenuIds.includes(m.id)).length;
@@ -1347,12 +1446,8 @@ export default function StanKitchenPage() {
               <button
                 type="button"
                 onClick={() => {
-                  toggleTenantOpen(currentUser.tenantId);
-                  showToast(
-                    isStallOpen
-                      ? `${currentUser.tenantName} ditandai TUTUP di layar mahasiswa.`
-                      : `${currentUser.tenantName} kembali BUKA di layar mahasiswa.`
-                  );
+                  setStallCloseReason('');
+                  setConfirmStallToggleOpen(true);
                 }}
                 className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${isStallOpen
                     ? 'bg-emerald-900/60 border-emerald-500 text-emerald-200'
@@ -1459,7 +1554,10 @@ export default function StanKitchenPage() {
             </div>
             <button
               type="button"
-              onClick={() => toggleTenantOpen(currentUser.tenantId)}
+              onClick={() => {
+                setStallCloseReason('');
+                setConfirmStallToggleOpen(true);
+              }}
               className="px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white rounded-md font-bold text-xs shrink-0 cursor-pointer self-start sm:self-auto"
             >
               Buka Stan Sekarang
@@ -1483,7 +1581,7 @@ export default function StanKitchenPage() {
               )}
             </div>
             <h2 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2">
-              <span>{currentUser.avatar}</span>
+              <span>{displayAvatar}</span>
               <span>Layar Dapur: {currentUser.tenantName}</span>
             </h2>
             <p className="text-xs text-blue-200 mt-0.5">
@@ -1945,83 +2043,274 @@ export default function StanKitchenPage() {
           </div>
         )}
 
-        {/* TAB 2: KELOLA STOK MENU (SYNCED TO STUDENT PORTAL) */}
+        {/* TAB 2: KELOLA STOK MENU (SYNCED TO STUDENT PORTAL & DB) */}
         {activeTab === 'stok' && (
-          <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-              <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                  Kontrol Stok & Ketersediaan Menu ({currentUser.tenantName})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Klik status menu di bawah untuk menandai <strong>Habis</strong> atau <strong>Tersedia</strong>. Perubahan langsung tersinkron ke layar pemesanan mahasiswa.
+          <div className="space-y-4">
+            {/* Inventory Summary Cards */}
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="bg-white rounded-lg p-3.5 border border-slate-300 shadow-xs">
+                <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  Total Menu
+                </span>
+                <p className="text-lg sm:text-2xl font-black text-blue-950 mt-0.5">
+                  {tenantMenu.length}
                 </p>
+                <span className="text-[11px] text-slate-500 hidden sm:block">
+                  Terdaftar di database stan
+                </span>
               </div>
 
-              {soldOutCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetTenantStock(tenantMenu.map((m) => m.id));
-                    showToast('Semua menu stan kembali ditandai Tersedia.');
-                  }}
-                  className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-auto"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Pulihkan Semua Tersedia</span>
-                </button>
+              <div className="bg-white rounded-lg p-3.5 border border-emerald-200 shadow-xs">
+                <span className="text-[10px] sm:text-xs font-bold text-emerald-700 uppercase tracking-wider block">
+                  Tersedia
+                </span>
+                <p className="text-lg sm:text-2xl font-black text-emerald-700 mt-0.5">
+                  {tenantMenu.length - soldOutCount}
+                </p>
+                <span className="text-[11px] text-slate-500 hidden sm:block">
+                  Dapat dipesan mahasiswa
+                </span>
+              </div>
+
+              <div className="bg-white rounded-lg p-3.5 border border-rose-200 shadow-xs">
+                <span className="text-[10px] sm:text-xs font-bold text-rose-700 uppercase tracking-wider block">
+                  Stok Habis
+                </span>
+                <p className="text-lg sm:text-2xl font-black text-rose-600 mt-0.5">
+                  {soldOutCount}
+                </p>
+                <span className="text-[11px] text-slate-500 hidden sm:block">
+                  Otomatis terkunci di katalog
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    Kontrol Stok, Harga &amp; Ketersediaan Menu ({currentUser.tenantName})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Setiap perubahan stok atau harga memerlukan konfirmasi pop-up dan langsung tersinkron real-time ke portal mahasiswa &amp; kasir.
+                  </p>
+                </div>
+
+                {soldOutCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmBulkRestoreOpen(true)}
+                    className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-auto"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Pulihkan Semua ({soldOutCount})</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Search & Category / Stock Filters */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={stockSearchQuery}
+                    onChange={(e) => setStockSearchQuery(e.target.value)}
+                    placeholder="Cari nama atau deskripsi menu..."
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                  {(
+                    [
+                      { id: 'all', label: 'Semua' },
+                      { id: 'makanan', label: 'Makanan' },
+                      { id: 'minuman', label: 'Minuman' },
+                      { id: 'snack', label: 'Camilan' },
+                      { id: 'habis', label: `Habis (${soldOutCount})` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setStockFilter(f.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer whitespace-nowrap ${
+                        stockFilter === f.id
+                          ? f.id === 'habis'
+                            ? 'bg-rose-600 text-white border-rose-600'
+                            : 'bg-blue-900 text-white border-blue-900'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredTenantMenu.length === 0 ? (
+                <div className="py-10 text-center border border-dashed border-slate-300 rounded-lg bg-slate-50">
+                  <p className="text-xs font-bold text-slate-600">
+                    Tidak ada menu yang cocok dengan filter saat ini.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {filteredTenantMenu.map((m) => {
+                    const isSoldOut = soldOutMenuIds.includes(m.id);
+                    return (
+                      <div
+                        key={m.id}
+                        className={`border p-3 rounded-lg flex items-center justify-between gap-3 transition ${
+                          isSoldOut
+                            ? 'border-rose-200 bg-rose-50/60'
+                            : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-slate-200 border border-slate-300 shrink-0">
+                            <img
+                              src={m.imageUrl}
+                              alt={m.name}
+                              className={`w-full h-full object-cover ${isSoldOut ? 'grayscale opacity-70' : ''}`}
+                            />
+                            {isSoldOut && (
+                              <span className="absolute inset-x-0 bottom-0 bg-rose-700/90 text-white text-[9px] font-black text-center py-0.5">
+                                HABIS
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                              {m.category}
+                            </span>
+                            <h5
+                              className={`text-xs sm:text-sm font-bold truncate ${
+                                isSoldOut ? 'text-slate-500 line-through' : 'text-slate-900'
+                              }`}
+                            >
+                              {m.name}
+                            </h5>
+                            <span className="text-xs font-extrabold text-blue-950">
+                              {formatRupiah(m.price)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMenuTarget(m);
+                              setEditMenuName(m.name);
+                              setEditMenuPrice(String(m.price));
+                              setEditMenuCategory(m.category);
+                              setEditMenuDesc(m.description);
+                              setEditMenuError('');
+                            }}
+                            className="p-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition cursor-pointer"
+                            title="Ubah nama, harga, atau deskripsi menu"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStockReasonInput('');
+                              setStockConfirmTarget({
+                                menu: m,
+                                nextSoldOut: !isSoldOut,
+                              });
+                            }}
+                            className={`px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                              isSoldOut
+                                ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
+                                : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
+                            }`}
+                          >
+                            {isSoldOut ? (
+                              <>
+                                <PackageX className="w-3.5 h-3.5" />
+                                <span>Habis</span>
+                              </>
+                            ) : (
+                              <>
+                                <PackageCheck className="w-3.5 h-3.5" />
+                                <span>Tersedia</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {tenantMenu.map((m) => {
-                const isSoldOut = soldOutMenuIds.includes(m.id);
-                return (
-                  <div
-                    key={m.id}
-                    className={`border p-3.5 rounded-lg flex items-center justify-between gap-3 transition ${isSoldOut
-                        ? 'border-rose-200 bg-rose-50/50'
-                        : 'border-slate-200 bg-slate-50'
-                      }`}
-                  >
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                        {m.category}
-                      </span>
-                      <h5
-                        className={`text-xs sm:text-sm font-bold truncate ${isSoldOut ? 'text-slate-500 line-through' : 'text-slate-900'
+            {/* Session Stock & Operational Audit Log */}
+            <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-3">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <History className="w-4 h-4 text-blue-900" />
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
+                      Log Aktivitas Perubahan Stok &amp; Status Stan
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Jejak audit perubahan menu &amp; jam operasional stan oleh petugas dapur.
+                    </p>
+                  </div>
+                </div>
+                {stockActivityLog.length > 0 && (
+                  <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                    {stockActivityLog.length} Catatan
+                  </span>
+                )}
+              </div>
+
+              {stockActivityLog.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-4">
+                  Belum ada aktivitas perubahan stok atau status stan pada sesi ini.
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {stockActivityLog.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-start justify-between gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className={`text-[10px] font-black px-2 py-0.5 rounded border shrink-0 ${
+                            log.action === 'STOK HABIS' || log.action === 'TUTUP STAN'
+                              ? 'bg-rose-100 text-rose-800 border-rose-200'
+                              : log.action === 'EDIT MENU'
+                                ? 'bg-blue-100 text-blue-900 border-blue-200'
+                                : 'bg-emerald-100 text-emerald-800 border-emerald-200'
                           }`}
-                      >
-                        {m.name}
-                      </h5>
-                      <span className="text-xs font-semibold text-blue-950">
-                        {formatRupiah(m.price)}
+                        >
+                          {log.action}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{log.targetName}</p>
+                          {log.note && (
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Keterangan: {log.note}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                        {log.timestamp}
                       </span>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleMenuAvailability(m.id)}
-                      className={`px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 shrink-0 ${isSoldOut
-                          ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
-                          : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
-                        }`}
-                    >
-                      {isSoldOut ? (
-                        <>
-                          <PackageX className="w-3.5 h-3.5" />
-                          <span>Habis</span>
-                        </>
-                      ) : (
-                        <>
-                          <PackageCheck className="w-3.5 h-3.5" />
-                          <span>Tersedia</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -2181,6 +2470,467 @@ export default function StanKitchenPage() {
           </div>
         )}
       </main>
+
+      {/* POP-UP MODAL 1: KONFIRMASI PERUBAHAN STATUS STOK MENU */}
+      {stockConfirmTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div
+              className={`p-4 border-b flex items-center justify-between ${
+                stockConfirmTarget.nextSoldOut
+                  ? 'bg-rose-50 border-rose-200 text-rose-950'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {stockConfirmTarget.nextSoldOut ? (
+                  <ShieldAlert className="w-5 h-5 text-rose-600" />
+                ) : (
+                  <PackageCheck className="w-5 h-5 text-emerald-600" />
+                )}
+                <h3 className="text-sm font-black">
+                  {stockConfirmTarget.nextSoldOut
+                    ? 'Konfirmasi Tandai Menu Habis'
+                    : 'Konfirmasi Aktifkan Menu Kembali'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStockConfirmTarget(null)}
+                className="p-1 rounded-md hover:bg-black/5 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <img
+                  src={stockConfirmTarget.menu.imageUrl}
+                  alt={stockConfirmTarget.menu.name}
+                  className="w-14 h-14 rounded-lg object-cover border border-slate-300 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                    {stockConfirmTarget.menu.category}
+                  </span>
+                  <h4 className="text-sm font-extrabold text-slate-900 truncate">
+                    {stockConfirmTarget.menu.name}
+                  </h4>
+                  <p className="text-xs font-bold text-blue-900">
+                    {formatRupiah(stockConfirmTarget.menu.price)}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={`p-3 rounded-lg border text-xs leading-relaxed ${
+                  stockConfirmTarget.nextSoldOut
+                    ? 'bg-amber-50 border-amber-200 text-amber-950'
+                    : 'bg-blue-50 border-blue-200 text-blue-950'
+                }`}
+              >
+                {stockConfirmTarget.nextSoldOut ? (
+                  <span>
+                    Setelah dikonfirmasi, menu ini akan langsung terkunci dan berlabel <strong>&ldquo;Stok Habis&rdquo;</strong> di aplikasi pemesanan mahasiswa serta loket Walk-In kasir secara real-time.
+                  </span>
+                ) : (
+                  <span>
+                    Menu ini akan kembali berstatus <strong>Tersedia</strong> dan dapat langsung dipesan kembali oleh mahasiswa.
+                  </span>
+                )}
+              </div>
+
+              {stockConfirmTarget.nextSoldOut && (
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                    Alasan Penonaktifan (Opsional untuk Log Dapur)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['Bahan baku habis', 'Sedang restock dapur', 'Kuota hari ini habis'].map(
+                      (reason) => (
+                        <button
+                          key={reason}
+                          type="button"
+                          onClick={() => setStockReasonInput(reason)}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                            stockReasonInput === reason
+                              ? 'bg-rose-600 text-white border-rose-600'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {reason}
+                        </button>
+                      )
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={stockReasonInput}
+                    onChange={(e) => setStockReasonInput(e.target.value)}
+                    placeholder="Atau ketik keterangan lain..."
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="p-3.5 bg-slate-50 border-t border-slate-200 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setStockConfirmTarget(null)}
+                className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = stockConfirmTarget;
+                  toggleMenuAvailability(target.menu.id);
+                  appendStockLog(
+                    target.nextSoldOut ? 'STOK HABIS' : 'TERSEDIA',
+                    target.menu.name,
+                    target.nextSoldOut
+                      ? stockReasonInput || 'Ditandai habis oleh dapur'
+                      : 'Diaktifkan kembali tersedia'
+                  );
+                  showToast(
+                    target.nextSoldOut
+                      ? `${target.menu.name} ditandai STOK HABIS.`
+                      : `${target.menu.name} kembali TERSEDIA.`
+                  );
+                  setStockConfirmTarget(null);
+                  setStockReasonInput('');
+                }}
+                className={`flex-1 py-2.5 text-white font-extrabold text-xs rounded-lg shadow-xs transition cursor-pointer ${
+                  stockConfirmTarget.nextSoldOut
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {stockConfirmTarget.nextSoldOut ? 'Ya, Tandai Habis' : 'Ya, Tandai Tersedia'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL 2: KONFIRMASI PULIHKAN SEMUA STOK */}
+      {confirmBulkRestoreOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-blue-50 border-b border-blue-200 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-blue-950">
+                <RotateCcw className="w-5 h-5 text-blue-700" />
+                <h3 className="text-sm font-black">Pulihkan Seluruh Stok Menu?</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmBulkRestoreOpen(false)}
+                className="p-1 rounded-md hover:bg-black/5 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 sm:p-5 space-y-3 text-xs text-slate-700">
+              <p>
+                Terdapat <strong>{soldOutCount} menu</strong> di {currentUser.tenantName} yang saat ini berstatus <strong>Stok Habis</strong>.
+              </p>
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 max-h-36 overflow-y-auto space-y-1">
+                {tenantMenu
+                  .filter((m) => soldOutMenuIds.includes(m.id))
+                  .map((m) => (
+                    <div key={m.id} className="flex justify-between font-semibold text-slate-800">
+                      <span>• {m.name}</span>
+                      <span className="text-slate-500">{formatRupiah(m.price)}</span>
+                    </div>
+                  ))}
+              </div>
+              <p className="text-slate-500">
+                Seluruh menu di atas akan langsung tersedia kembali di layar mahasiswa setelah dikonfirmasi.
+              </p>
+            </div>
+            <div className="p-3.5 bg-slate-50 border-t border-slate-200 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmBulkRestoreOpen(false)}
+                className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetTenantStock(tenantMenu.map((m) => m.id));
+                  appendStockLog(
+                    'PULIHKAN SEMUA',
+                    `${soldOutCount} Menu ${currentUser.tenantName}`,
+                    'Seluruh stok dikembalikan tersedia'
+                  );
+                  showToast('Semua menu stan kembali ditandai Tersedia.');
+                  setConfirmBulkRestoreOpen(false);
+                }}
+                className="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer"
+              >
+                Ya, Pulihkan Semua
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL 3: KONFIRMASI BUKA / TUTUP STAN */}
+      {confirmStallToggleOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div
+              className={`p-4 border-b flex items-center justify-between ${
+                isStallOpen
+                  ? 'bg-rose-50 border-rose-200 text-rose-950'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Store
+                  className={`w-5 h-5 ${isStallOpen ? 'text-rose-600' : 'text-emerald-600'}`}
+                />
+                <h3 className="text-sm font-black">
+                  {isStallOpen
+                    ? `Tutup Operasional ${currentUser.tenantName}?`
+                    : `Buka Kembali ${currentUser.tenantName}?`}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmStallToggleOpen(false)}
+                className="p-1 rounded-md hover:bg-black/5 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 sm:p-5 space-y-3 text-xs text-slate-700">
+              <div
+                className={`p-3 rounded-lg border leading-relaxed ${
+                  isStallOpen
+                    ? 'bg-rose-50/70 border-rose-200 text-rose-900'
+                    : 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                }`}
+              >
+                {isStallOpen ? (
+                  <span>
+                    Jika ditutup, <strong>seluruh menu {currentUser.tenantName}</strong> akan terkunci sementara dan mahasiswa tidak dapat membuat pesanan baru sampai stan dibuka kembali.
+                  </span>
+                ) : (
+                  <span>
+                    Stan akan kembali berstatus <strong>BUKA</strong> sehingga mahasiswa dapat melihat dan memesan menu yang masih tersedia.
+                  </span>
+                )}
+              </div>
+
+              {isStallOpen && (
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                    Catatan Penutupan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={stallCloseReason}
+                    onChange={(e) => setStallCloseReason(e.target.value)}
+                    placeholder="Contoh: Istirahat sholat / Tutup harian..."
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                  />
+                </div>
+              )}
+            </div>
+            <div className="p-3.5 bg-slate-50 border-t border-slate-200 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmStallToggleOpen(false)}
+                className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const closing = isStallOpen;
+                  toggleTenantOpen(currentUser.tenantId);
+                  appendStockLog(
+                    closing ? 'TUTUP STAN' : 'BUKA STAN',
+                    currentUser.tenantName,
+                    closing
+                      ? stallCloseReason || 'Stan ditutup sementara oleh pengelola'
+                      : 'Stan dibuka untuk menerima pesanan'
+                  );
+                  showToast(
+                    closing
+                      ? `${currentUser.tenantName} ditandai TUTUP di layar mahasiswa.`
+                      : `${currentUser.tenantName} kembali BUKA di layar mahasiswa.`
+                  );
+                  setConfirmStallToggleOpen(false);
+                }}
+                className={`flex-1 py-2.5 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer ${
+                  isStallOpen ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {isStallOpen ? 'Ya, Tutup Stan' : 'Ya, Buka Stan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL 4: EDIT MENU & HARGA KE DATABASE */}
+      {editingMenuTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-blue-950 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-amber-300" />
+                <h3 className="text-sm font-black">Ubah Detail &amp; Harga Menu</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingMenuTarget(null)}
+                className="p-1 rounded-md hover:bg-white/10 text-blue-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setEditMenuError('');
+                const cleanName = editMenuName.trim();
+                const parsedPrice = Number(editMenuPrice.replace(/\D/g, ''));
+                if (!cleanName) {
+                  setEditMenuError('Nama menu wajib diisi.');
+                  return;
+                }
+                if (!parsedPrice || parsedPrice < 500) {
+                  setEditMenuError('Masukkan harga valid minimal Rp 500.');
+                  return;
+                }
+
+                setIsSavingMenuEdit(true);
+                const ok = await updateMenuDetails(editingMenuTarget.id, {
+                  name: cleanName,
+                  price: parsedPrice,
+                  description: editMenuDesc.trim() || editingMenuTarget.description,
+                  category: editMenuCategory,
+                });
+                setIsSavingMenuEdit(false);
+
+                if (ok) {
+                  appendStockLog(
+                    'EDIT MENU',
+                    cleanName,
+                    `Harga ${formatRupiah(parsedPrice)} • Kategori ${editMenuCategory}`
+                  );
+                  showToast(`Menu "${cleanName}" berhasil disimpan ke database!`);
+                  setEditingMenuTarget(null);
+                } else {
+                  setEditMenuError('Gagal menyimpan perubahan ke Supabase. Coba lagi.');
+                }
+              }}
+              className="p-4 sm:p-5 space-y-3.5"
+            >
+              {editMenuError && (
+                <div className="p-2.5 bg-red-50 border border-red-300 rounded-lg text-xs font-semibold text-red-700 flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{editMenuError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Nama Menu
+                </label>
+                <input
+                  type="text"
+                  value={editMenuName}
+                  onChange={(e) => setEditMenuName(e.target.value)}
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Harga (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    min={500}
+                    step={500}
+                    value={editMenuPrice}
+                    onChange={(e) => setEditMenuPrice(e.target.value)}
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Kategori
+                  </label>
+                  <select
+                    value={editMenuCategory}
+                    onChange={(e) =>
+                      setEditMenuCategory(e.target.value as 'makanan' | 'minuman' | 'snack')
+                    }
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                  >
+                    <option value="makanan">Makanan</option>
+                    <option value="minuman">Minuman</option>
+                    <option value="snack">Camilan / Snack</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Deskripsi Singkat
+                </label>
+                <textarea
+                  rows={3}
+                  value={editMenuDesc}
+                  onChange={(e) => setEditMenuDesc(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                />
+              </div>
+
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingMenuTarget(null)}
+                  className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingMenuEdit}
+                  className="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  {isSavingMenuEdit ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Simpan ke Database</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

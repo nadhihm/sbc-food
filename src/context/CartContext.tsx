@@ -74,6 +74,15 @@ interface CartContextType {
   toggleTenantOpen: (tenantId: string) => void;
   toggleMenuAvailability: (menuId: string) => void;
   resetTenantStock: (menuIds: string[]) => void;
+  updateMenuDetails: (
+    menuId: string,
+    updates: {
+      name: string;
+      price: number;
+      description: string;
+      category: 'makanan' | 'minuman' | 'snack';
+    }
+  ) => Promise<boolean>;
   isTenantOpen: (tenantId: string) => boolean;
   isMenuAvailable: (menuId: string, tenantId?: string) => boolean;
   syncStatus: SyncStatus;
@@ -508,6 +517,65 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           if (!error) scheduleCloudSync();
         });
     }
+  };
+
+  const updateMenuDetails = async (
+    menuId: string,
+    updates: {
+      name: string;
+      price: number;
+      description: string;
+      category: 'makanan' | 'minuman' | 'snack';
+    }
+  ): Promise<boolean> => {
+    setMenuItems((prev) =>
+      prev.map((m) =>
+        m.id === menuId
+          ? {
+              ...m,
+              name: updates.name,
+              price: updates.price,
+              description: updates.description,
+              category: updates.category,
+            }
+          : m
+      )
+    );
+
+    setCart((prev) =>
+      prev.map((ci) =>
+        ci.menuItem.id === menuId
+          ? {
+              ...ci,
+              menuItem: {
+                ...ci.menuItem,
+                name: updates.name,
+                price: updates.price,
+                description: updates.description,
+                category: updates.category,
+              },
+            }
+          : ci
+      )
+    );
+
+    if (!supabase) return true;
+
+    const { error } = await supabase
+      .from('menus')
+      .update({
+        name: updates.name,
+        price: updates.price,
+        description: updates.description,
+        category: updates.category,
+      })
+      .eq('id', menuId);
+
+    if (!error) {
+      scheduleCloudSync();
+      return true;
+    }
+    return false;
   };
 
   const addToCart = (item: MenuItem, notes: string = '') => {
@@ -991,6 +1059,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         toggleTenantOpen,
         toggleMenuAvailability,
         resetTenantStock,
+        updateMenuDetails,
         isTenantOpen,
         isMenuAvailable,
         syncStatus,
