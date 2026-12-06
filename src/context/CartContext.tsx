@@ -93,7 +93,10 @@ interface CartContextType {
     comment: string;
   }) => { ok: boolean; review?: MenuReview; message?: string };
   toggleTenantOpen: (tenantId: string) => void;
-  setTenantOperatingHours: (tenantId: string, hours: TenantOperatingHours) => void;
+  setTenantOperatingHours: (
+    tenantId: string,
+    hours: TenantOperatingHours
+  ) => Promise<{ ok: boolean; error?: string }>;
   getTenantOperatingHours: (tenantId: string) => TenantOperatingHours;
   toggleMenuAvailability: (menuId: string) => void;
   resetTenantStock: (menuIds: string[]) => void;
@@ -589,7 +592,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const setTenantOperatingHours = (tenantId: string, hours: TenantOperatingHours) => {
+  const setTenantOperatingHours = async (
+    tenantId: string,
+    hours: TenantOperatingHours
+  ): Promise<{ ok: boolean; error?: string }> => {
     setTenantHoursMap((prev) => {
       const next = { ...prev, [tenantId]: hours };
       try {
@@ -601,18 +607,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (supabase) {
-      supabase
+      const { error } = await supabase
         .from('tenants')
         .update({
           open_time: hours.openTime,
           close_time: hours.closeTime,
           schedule_mode: hours.mode,
         })
-        .eq('id', tenantId)
-        .then(({ error }) => {
-          if (!error) scheduleCloudSync();
-        });
+        .eq('id', tenantId);
+
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      scheduleCloudSync();
+      return { ok: true };
     }
+    return { ok: true };
   };
 
   const getTenantOperatingHours = useCallback(

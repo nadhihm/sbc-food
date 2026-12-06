@@ -52,7 +52,7 @@ interface AuthenticatedTenant {
 interface StockActivityEntry {
   id: string;
   timestamp: string;
-  action: 'STOK HABIS' | 'TERSEDIA' | 'PULIHKAN SEMUA' | 'EDIT MENU' | 'TUTUP STAN' | 'BUKA STAN';
+  action: 'STOK HABIS' | 'TERSEDIA' | 'PULIHKAN SEMUA' | 'EDIT MENU' | 'TUTUP STAN' | 'BUKA STAN' | 'UBAH JAM';
   targetName: string;
   note?: string;
 }
@@ -92,6 +92,142 @@ const OPERATING_TIME_SLOTS = [
   '20:30',
   '21:00',
 ];
+
+function OperatingHoursSelector({
+  openScheduleMode,
+  setOpenScheduleMode,
+  customOpenTime,
+  setCustomOpenTime,
+  customCloseTime,
+  setCustomCloseTime,
+  label = 'Pilih Jam Operasional Stan:',
+}: {
+  openScheduleMode: 'biasa' | 'custom';
+  setOpenScheduleMode: (mode: 'biasa' | 'custom') => void;
+  customOpenTime: string;
+  setCustomOpenTime: (time: string) => void;
+  customCloseTime: string;
+  setCustomCloseTime: (time: string) => void;
+  label?: string;
+}) {
+  return (
+    <div className="space-y-2.5">
+      <label className="block text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+        {label}
+      </label>
+
+      {/* Easy tap cards — no manual keyboard typing needed */}
+      <div className="grid grid-cols-1 gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setOpenScheduleMode('biasa');
+            setCustomOpenTime(DEFAULT_OPERATING_HOURS.openTime);
+            setCustomCloseTime(DEFAULT_OPERATING_HOURS.closeTime);
+          }}
+          className={`w-full text-left p-3.5 rounded-xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${
+            openScheduleMode === 'biasa'
+              ? 'bg-emerald-50 border-emerald-600 shadow-xs'
+              : 'bg-white border-slate-300 hover:bg-slate-50'
+          }`}
+        >
+          <div>
+            <span className="text-sm font-black text-slate-900 block">
+              Seperti Biasa (Normal)
+            </span>
+            <span className="text-xs font-bold text-emerald-700">
+              Jam {DEFAULT_OPERATING_HOURS.openTime} – {DEFAULT_OPERATING_HOURS.closeTime} WIB
+            </span>
+          </div>
+          <span
+            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+              openScheduleMode === 'biasa'
+                ? 'border-emerald-600 bg-emerald-600 text-white'
+                : 'border-slate-300'
+            }`}
+          >
+            {openScheduleMode === 'biasa' && <Check className="w-3.5 h-3.5" />}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setOpenScheduleMode('custom')}
+          className={`w-full text-left p-3.5 rounded-xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${
+            openScheduleMode === 'custom'
+              ? 'bg-blue-50 border-blue-700 shadow-xs'
+              : 'bg-white border-slate-300 hover:bg-slate-50'
+          }`}
+        >
+          <div>
+            <span className="text-sm font-black text-slate-900 block">
+              Custom (Pilih Jam Sendiri)
+            </span>
+            <span className="text-xs text-slate-600">
+              Pilih jam buka &amp; jam tutup lewat daftar tanpa mengetik
+            </span>
+          </div>
+          <span
+            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+              openScheduleMode === 'custom'
+                ? 'border-blue-700 bg-blue-700 text-white'
+                : 'border-slate-300'
+            }`}
+          >
+            {openScheduleMode === 'custom' && <Check className="w-3.5 h-3.5" />}
+          </span>
+        </button>
+      </div>
+
+      {openScheduleMode === 'custom' && (
+        <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-extrabold text-blue-950 mb-1">
+                Buka Dari Jam
+              </label>
+              <select
+                value={customOpenTime}
+                onChange={(e) => setCustomOpenTime(e.target.value)}
+                className="w-full px-3 py-2.5 text-sm font-black bg-white border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-700 cursor-pointer"
+              >
+                {OPERATING_TIME_SLOTS.slice(0, -2).map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot} WIB
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-extrabold text-blue-950 mb-1">
+                Sampai Jam
+              </label>
+              <select
+                value={customCloseTime}
+                onChange={(e) => setCustomCloseTime(e.target.value)}
+                className="w-full px-3 py-2.5 text-sm font-black bg-white border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-700 cursor-pointer"
+              >
+                {OPERATING_TIME_SLOTS.slice(2).map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot} WIB
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {customOpenTime >= customCloseTime && (
+            <p className="text-[11px] font-bold text-red-600 flex items-center gap-1">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>Jam tutup harus lebih akhir dari jam buka.</span>
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const STORAGE_KEY_AUTH = 'sbc_tenant_auth_v1';
 
@@ -579,6 +715,8 @@ export default function StanKitchenPage() {
   const [stockReasonInput, setStockReasonInput] = useState<string>('');
   const [confirmBulkRestoreOpen, setConfirmBulkRestoreOpen] = useState<boolean>(false);
   const [confirmStallToggleOpen, setConfirmStallToggleOpen] = useState<boolean>(false);
+  const [editHoursModalOpen, setEditHoursModalOpen] = useState<boolean>(false);
+  const [isSavingHours, setIsSavingHours] = useState<boolean>(false);
   const [stallCloseReason, setStallCloseReason] = useState<string>('');
   const [openScheduleMode, setOpenScheduleMode] = useState<'biasa' | 'custom'>('biasa');
   const [customOpenTime, setCustomOpenTime] = useState<string>(DEFAULT_OPERATING_HOURS.openTime);
@@ -829,6 +967,16 @@ export default function StanKitchenPage() {
   const displayAvatar = currentUser
     ? TENANTS.find((t) => t.id === currentUser.tenantId)?.avatar || currentUser.avatar
     : '';
+
+  const openHoursEditor = () => {
+    if (!currentUser) return;
+    const savedHours = getTenantOperatingHours(currentUser.tenantId);
+    setOpenScheduleMode(savedHours.mode);
+    setCustomOpenTime(savedHours.openTime);
+    setCustomCloseTime(savedHours.closeTime);
+    setConfirmStallToggleOpen(false);
+    setEditHoursModalOpen(true);
+  };
 
   useEffect(() => {
     if (!currentUser) {
@@ -1487,6 +1635,19 @@ export default function StanKitchenPage() {
 
               <button
                 type="button"
+                onClick={openHoursEditor}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-blue-700 bg-blue-900/90 hover:bg-blue-800 text-amber-200 transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                title="Ubah Jam Buka & Tutup Stan"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="hidden sm:inline">
+                  {activeOperatingHours.openTime}–{activeOperatingHours.closeTime}
+                </span>
+                <span className="sm:hidden">Jam</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   const savedHours = getTenantOperatingHours(currentUser.tenantId);
                   setOpenScheduleMode(savedHours.mode);
@@ -1624,12 +1785,21 @@ export default function StanKitchenPage() {
                 <span>{currentUser.location}</span>
               </div>
               {isStallOpen && (
-                <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-blue-900/90 text-amber-200 text-[11px] font-bold border border-blue-700">
+                <button
+                  type="button"
+                  onClick={openHoursEditor}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-blue-900/90 hover:bg-blue-800 text-amber-200 text-[11px] font-bold border border-blue-700 transition cursor-pointer"
+                  title="Klik untuk mengubah jam buka/tutup stan"
+                >
                   <Clock className="w-3 h-3 text-amber-300" />
                   <span>
                     Buka: {activeOperatingHours.openTime} – {activeOperatingHours.closeTime} WIB
                   </span>
-                </div>
+                  <span className="inline-flex items-center gap-0.5 text-[10px] text-white/90 bg-white/15 px-1.5 py-0.2 rounded">
+                    <Pencil className="w-2.5 h-2.5" />
+                    Ubah
+                  </span>
+                </button>
               )}
               {syncStatus === 'connected' && (
                 <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-200 text-[10px] font-bold border border-emerald-500/60">
@@ -2787,134 +2957,47 @@ export default function StanKitchenPage() {
               </div>
 
               {isStallOpen ? (
-                <div className="space-y-1.5">
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                    Catatan Penutupan (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    value={stallCloseReason}
-                    onChange={(e) => setStallCloseReason(e.target.value)}
-                    placeholder="Contoh: Istirahat sholat / Tutup harian..."
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-                  />
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  <label className="block text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-                    Pilih Jam Buka Hari Ini:
-                  </label>
-
-                  {/* Easy tap cards — no manual keyboard typing needed */}
-                  <div className="grid grid-cols-1 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenScheduleMode('biasa');
-                        setCustomOpenTime(DEFAULT_OPERATING_HOURS.openTime);
-                        setCustomCloseTime(DEFAULT_OPERATING_HOURS.closeTime);
-                      }}
-                      className={`w-full text-left p-3.5 rounded-xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${
-                        openScheduleMode === 'biasa'
-                          ? 'bg-emerald-50 border-emerald-600 shadow-xs'
-                          : 'bg-white border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div>
-                        <span className="text-sm font-black text-slate-900 block">
-                          Seperti Biasa (Normal)
-                        </span>
-                        <span className="text-xs font-bold text-emerald-700">
-                          Jam {DEFAULT_OPERATING_HOURS.openTime} – {DEFAULT_OPERATING_HOURS.closeTime} WIB
-                        </span>
-                      </div>
-                      <span
-                        className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          openScheduleMode === 'biasa'
-                            ? 'border-emerald-600 bg-emerald-600 text-white'
-                            : 'border-slate-300'
-                        }`}
-                      >
-                        {openScheduleMode === 'biasa' && <Check className="w-3.5 h-3.5" />}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setOpenScheduleMode('custom')}
-                      className={`w-full text-left p-3.5 rounded-xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${
-                        openScheduleMode === 'custom'
-                          ? 'bg-blue-50 border-blue-700 shadow-xs'
-                          : 'bg-white border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div>
-                        <span className="text-sm font-black text-slate-900 block">
-                          Custom (Pilih Jam Sendiri)
-                        </span>
-                        <span className="text-xs text-slate-600">
-                          Pilih jam buka &amp; jam tutup lewat daftar tanpa mengetik
-                        </span>
-                      </div>
-                      <span
-                        className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          openScheduleMode === 'custom'
-                            ? 'border-blue-700 bg-blue-700 text-white'
-                            : 'border-slate-300'
-                        }`}
-                      >
-                        {openScheduleMode === 'custom' && <Check className="w-3.5 h-3.5" />}
-                      </span>
-                    </button>
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                      Catatan Penutupan (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={stallCloseReason}
+                      onChange={(e) => setStallCloseReason(e.target.value)}
+                      placeholder="Contoh: Istirahat sholat / Tutup harian..."
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                    />
                   </div>
 
-                  {openScheduleMode === 'custom' && (
-                    <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2.5">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-extrabold text-blue-950 mb-1">
-                            Buka Dari Jam
-                          </label>
-                          <select
-                            value={customOpenTime}
-                            onChange={(e) => setCustomOpenTime(e.target.value)}
-                            className="w-full px-3 py-2.5 text-sm font-black bg-white border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-700 cursor-pointer"
-                          >
-                            {OPERATING_TIME_SLOTS.slice(0, -2).map((slot) => (
-                              <option key={slot} value={slot}>
-                                {slot} WIB
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-extrabold text-blue-950 mb-1">
-                            Sampai Jam
-                          </label>
-                          <select
-                            value={customCloseTime}
-                            onChange={(e) => setCustomCloseTime(e.target.value)}
-                            className="w-full px-3 py-2.5 text-sm font-black bg-white border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-700 cursor-pointer"
-                          >
-                            {OPERATING_TIME_SLOTS.slice(2).map((slot) => (
-                              <option key={slot} value={slot}>
-                                {slot} WIB
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      {customOpenTime >= customCloseTime && (
-                        <p className="text-[11px] font-bold text-red-600 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>Jam tutup harus lebih akhir dari jam buka.</span>
-                        </p>
-                      )}
+                  <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-between gap-2">
+                    <div className="text-[11px] text-blue-950 leading-snug">
+                      <span className="font-extrabold block">Cuma mau ganti jam buka/tutup?</span>
+                      <span className="text-blue-700">
+                        Saat ini: {activeOperatingHours.openTime} – {activeOperatingHours.closeTime} WIB
+                      </span>
                     </div>
-                  )}
+                    <button
+                      type="button"
+                      onClick={openHoursEditor}
+                      className="px-2.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-bold text-[11px] shrink-0 cursor-pointer flex items-center gap-1"
+                    >
+                      <Clock className="w-3 h-3" />
+                      <span>Ubah Jam</span>
+                    </button>
+                  </div>
                 </div>
+              ) : (
+                <OperatingHoursSelector
+                  openScheduleMode={openScheduleMode}
+                  setOpenScheduleMode={setOpenScheduleMode}
+                  customOpenTime={customOpenTime}
+                  setCustomOpenTime={setCustomOpenTime}
+                  customCloseTime={customCloseTime}
+                  setCustomCloseTime={setCustomCloseTime}
+                  label="Pilih Jam Buka Hari Ini:"
+                />
               )}
             </div>
             <div className="p-3.5 bg-slate-50 border-t border-slate-200 flex gap-2">
@@ -2928,7 +3011,7 @@ export default function StanKitchenPage() {
               <button
                 type="button"
                 disabled={!isStallOpen && openScheduleMode === 'custom' && customOpenTime >= customCloseTime}
-                onClick={() => {
+                onClick={async () => {
                   const closing = isStallOpen;
                   if (!closing) {
                     const chosenHours =
@@ -2939,7 +3022,7 @@ export default function StanKitchenPage() {
                             openTime: customOpenTime,
                             closeTime: customCloseTime,
                           };
-                    setTenantOperatingHours(currentUser.tenantId, chosenHours);
+                    const res = await setTenantOperatingHours(currentUser.tenantId, chosenHours);
                     toggleTenantOpen(currentUser.tenantId);
                     appendStockLog(
                       'BUKA STAN',
@@ -2948,9 +3031,15 @@ export default function StanKitchenPage() {
                         chosenHours.mode === 'biasa' ? 'Seperti Biasa' : 'Custom'
                       })`
                     );
-                    showToast(
-                      `${currentUser.tenantName} BUKA (${chosenHours.openTime} – ${chosenHours.closeTime} WIB).`
-                    );
+                    if (!res.ok) {
+                      showToast(
+                        `${currentUser.tenantName} BUKA (${chosenHours.openTime} – ${chosenHours.closeTime} WIB), namun jam belum tersinkron ke cloud (${res.error}).`
+                      );
+                    } else {
+                      showToast(
+                        `${currentUser.tenantName} BUKA (${chosenHours.openTime} – ${chosenHours.closeTime} WIB).`
+                      );
+                    }
                   } else {
                     toggleTenantOpen(currentUser.tenantId);
                     appendStockLog(
@@ -3120,6 +3209,104 @@ export default function StanKitchenPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL 5: UBAH JAM OPERASIONAL STAN REAL-TIME */}
+      {editHoursModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-blue-950 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-300" />
+                <h3 className="text-sm font-black">Atur Jam Buka &amp; Tutup Stan</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditHoursModalOpen(false)}
+                className="p-1 rounded-md hover:bg-white/10 text-blue-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-3 text-xs text-slate-700">
+              <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-950 leading-relaxed">
+                Perubahan jam operasional langsung tampil di halaman mahasiswa untuk{' '}
+                <strong>{currentUser.tenantName}</strong> secara real-time.
+              </div>
+
+              <OperatingHoursSelector
+                openScheduleMode={openScheduleMode}
+                setOpenScheduleMode={setOpenScheduleMode}
+                customOpenTime={customOpenTime}
+                setCustomOpenTime={setCustomOpenTime}
+                customCloseTime={customCloseTime}
+                setCustomCloseTime={setCustomCloseTime}
+                label="Pilih Jadwal Operasional Baru:"
+              />
+            </div>
+
+            <div className="p-3.5 bg-slate-50 border-t border-slate-200 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setEditHoursModalOpen(false)}
+                className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={
+                  isSavingHours ||
+                  (openScheduleMode === 'custom' && customOpenTime >= customCloseTime)
+                }
+                onClick={async () => {
+                  setIsSavingHours(true);
+                  const chosenHours =
+                    openScheduleMode === 'biasa'
+                      ? DEFAULT_OPERATING_HOURS
+                      : {
+                          mode: 'custom' as const,
+                          openTime: customOpenTime,
+                          closeTime: customCloseTime,
+                        };
+                  const res = await setTenantOperatingHours(currentUser.tenantId, chosenHours);
+                  setIsSavingHours(false);
+                  appendStockLog(
+                    'UBAH JAM',
+                    currentUser.tenantName,
+                    `${chosenHours.openTime} – ${chosenHours.closeTime} WIB (${
+                      chosenHours.mode === 'biasa' ? 'Seperti Biasa' : 'Custom'
+                    })`
+                  );
+                  setEditHoursModalOpen(false);
+                  if (!res.ok) {
+                    showToast(
+                      `Jam diperbarui di perangkat ini (${chosenHours.openTime} – ${chosenHours.closeTime} WIB), namun sinkronisasi Supabase gagal: ${res.error}`
+                    );
+                  } else {
+                    showToast(
+                      `Jam buka ${currentUser.tenantName} diubah ke ${chosenHours.openTime} – ${chosenHours.closeTime} WIB dan langsung sinkron.`
+                    );
+                  }
+                }}
+                className="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSavingHours ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Menyimpan...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Simpan Jam Baru</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
