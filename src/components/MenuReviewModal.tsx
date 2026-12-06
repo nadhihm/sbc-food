@@ -32,7 +32,7 @@ export default function MenuReviewModal({
     return menuItems.filter((m) => m.tenantId === targetTenant.id);
   }, [targetTenant, menuItems]);
 
-  const effectiveMenuId = targetMenu?.id || selectedMenuId || tenantMenus[0]?.id || '';
+  const effectiveMenuId = targetMenu?.id || selectedMenuId || '__store__';
   const effectiveTenantId = targetMenu?.tenantId || targetTenant?.id || '';
 
   const targetReviews = useMemo(() => {
@@ -179,19 +179,20 @@ export default function MenuReviewModal({
               </div>
             )}
 
-            {!targetMenu && tenantMenus.length > 0 && (
+            {!targetMenu && (
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Pilih Menu yang Dinilai
+                  Objek Penilaian
                 </label>
                 <select
                   value={effectiveMenuId}
                   onChange={(e) => setSelectedMenuId(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20"
                 >
+                  <option value="__store__">Penilaian Toko / Pelayanan Stan</option>
                   {tenantMenus.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name}
+                      Menu: {m.name}
                     </option>
                   ))}
                 </select>
@@ -199,7 +200,9 @@ export default function MenuReviewModal({
             )}
 
             <div className="flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-              <span className="text-xs font-bold text-slate-700">Rating Rasa:</span>
+              <span className="text-xs font-bold text-slate-700">
+                {effectiveMenuId === '__store__' ? 'Rating Toko:' : 'Rating Rasa:'}
+              </span>
               <div className="flex items-center gap-1">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button

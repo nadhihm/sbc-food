@@ -301,6 +301,57 @@ export const MENU_ITEMS: MenuItem[] = [
 ];
 
 export const INITIAL_REVIEWS: MenuReview[] = [
+  // Penilaian Toko / Stan (Store-level reviews)
+  {
+    id: 'rev-store-3d-1',
+    menuId: '__store__',
+    tenantId: 't-3d',
+    customerName: 'Putri Maharani',
+    rating: 5,
+    comment: 'Pelayanan Kantin 3D sangat ramah, penyajian cepat, dan kemasannya rapi bersih.',
+    sentiment: 'positive',
+    createdAt: 'Hari ini',
+  },
+  {
+    id: 'rev-store-3d-2',
+    menuId: '__store__',
+    tenantId: 't-3d',
+    customerName: 'Dwiki',
+    rating: 5,
+    comment: 'Stan bersih dan selalu hangat makanannya, cocok jadi langganan di kampus.',
+    sentiment: 'positive',
+    createdAt: 'Kemarin',
+  },
+  {
+    id: 'rev-store-pmpk-1',
+    menuId: '__store__',
+    tenantId: 't-pempek',
+    customerName: 'Ayu Lestari',
+    rating: 5,
+    comment: 'Penjual Pempek Cek Ayu ramah banget dan tempatnya bersih nyaman.',
+    sentiment: 'positive',
+    createdAt: 'Hari ini',
+  },
+  {
+    id: 'rev-store-jus-1',
+    menuId: '__store__',
+    tenantId: 't-jus',
+    customerName: 'Farhan',
+    rating: 5,
+    comment: 'Buahnya selalu segar dan pengerjaan di Stan Jus super cepat.',
+    sentiment: 'positive',
+    createdAt: 'Kemarin',
+  },
+  {
+    id: 'rev-store-kopi-1',
+    menuId: '__store__',
+    tenantId: 't-kopi',
+    customerName: 'Riko',
+    rating: 5,
+    comment: 'Barista SBC Coffee ramah dan antrean tertib rapi.',
+    sentiment: 'positive',
+    createdAt: 'Kemarin',
+  },
   // Kantin 3D
   {
     id: 'rev-1',

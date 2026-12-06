@@ -14,7 +14,7 @@ import MenuReviewModal from '@/components/MenuReviewModal';
 import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment } from '@/lib/sentiment';
-import { ShoppingBag, ArrowRight, UtensilsCrossed, Star, MessageSquareHeart, Sparkles } from 'lucide-react';
+import { ShoppingBag, ArrowRight, UtensilsCrossed, Star, MessageSquareHeart } from 'lucide-react';
 import { Order, MenuItem, Tenant } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -27,7 +27,6 @@ export default function Home() {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [positiveOnlyFilter, setPositiveOnlyFilter] = useState(false);
   const [reviewModalTarget, setReviewModalTarget] = useState<{
     menu?: MenuItem | null;
     tenant?: Tenant | null;
@@ -64,10 +63,8 @@ export default function Home() {
         item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.tenantName.toLowerCase().includes(searchQuery.toLowerCase());
-      const menuSummary = menuSentimentMap.get(item.id);
-      const matchPositive = !positiveOnlyFilter || !menuSummary?.isNegativeMajority;
 
-      return matchTenant && matchCategory && matchQuery && matchPositive;
+      return matchTenant && matchCategory && matchQuery;
     });
 
     // Place negative-majority menus (and menus of negative-majority stalls) at the bottom
@@ -97,10 +94,32 @@ export default function Home() {
     selectedTenantId,
     selectedCategory,
     searchQuery,
-    positiveOnlyFilter,
     menuSentimentMap,
     tenantSentimentMap,
   ]);
+
+  const sortedStoreCards = useMemo(() => {
+    return TENANTS.map((t) => {
+      const summary = tenantSentimentMap.get(t.id)!;
+      const storePositiveComments = (summary?.positiveComments || []).filter(
+        (r) => r.menuId === '__store__'
+      );
+      const displayPositiveComments =
+        storePositiveComments.length > 0
+          ? storePositiveComments
+          : summary?.positiveComments || [];
+      return {
+        tenant: t,
+        summary,
+        displayPositiveComments,
+      };
+    }).sort((a, b) => {
+      if (a.summary.isNegativeMajority !== b.summary.isNegativeMajority) {
+        return a.summary.isNegativeMajority ? 1 : -1;
+      }
+      return b.summary.averageRating - a.summary.averageRating;
+    });
+  }, [tenantSentimentMap]);
 
   const selectedTenant = useMemo(() => {
     if (selectedTenantId === 'all') return null;
@@ -147,33 +166,65 @@ export default function Home() {
         />
 
         <div className="px-4 sm:px-6 py-2.5 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg sm:text-xl font-black text-blue-950 tracking-tight">
-                {activeTenantName}
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                Menampilkan {filteredMenuItems.length} pilihan menu tersedia
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setPositiveOnlyFilter((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer self-start sm:self-auto ${
-                positiveOnlyFilter
-                  ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                {positiveOnlyFilter ? 'Filter: Sentimen Positif Saja' : 'Semua Rating (Terbaik di Atas)'}
-              </span>
-            </button>
+          <div>
+            <h2 className="text-lg sm:text-xl font-black text-blue-950 tracking-tight">
+              {activeTenantName}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 font-medium">
+              Menampilkan {filteredMenuItems.length} pilihan menu tersedia
+            </p>
           </div>
 
-          {/* Selected Stall Rating & Sentiment Conclusion Card */}
+          {/* All Stalls Positive Comments Overview above Menu Grid */}
+          {selectedTenantId === 'all' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {sortedStoreCards.map(({ tenant, summary, displayPositiveComments }) => (
+                <button
+                  key={tenant.id}
+                  type="button"
+                  onClick={() => setReviewModalTarget({ tenant })}
+                  className={`text-left rounded-xl border p-3 transition cursor-pointer flex flex-col justify-between gap-2 ${
+                    summary.isNegativeMajority
+                      ? 'bg-slate-100 border-slate-300 hover:bg-slate-200/70'
+                      : 'bg-white border-slate-200 hover:border-blue-300 shadow-2xs'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-lg shrink-0">{tenant.avatar}</span>
+                      <span className="text-xs font-extrabold text-slate-900 truncate">
+                        {tenant.name}
+                      </span>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[11px] font-black shrink-0 ${
+                        summary.isNegativeMajority
+                          ? 'bg-slate-700 text-white'
+                          : 'bg-amber-500 text-white'
+                      }`}
+                    >
+                      <Star className="w-3 h-3 fill-current" />
+                      <span>{summary.formattedRating}</span>
+                    </span>
+                  </div>
+
+                  {/* Positive store comment ONLY when NOT negative majority */}
+                  {!summary.isNegativeMajority && displayPositiveComments[0] && (
+                    <div className="bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px] text-emerald-900">
+                      <p className="line-clamp-2 leading-snug">
+                        &ldquo;{displayPositiveComments[0].comment}&rdquo;
+                      </p>
+                      <span className="text-[10px] font-bold text-emerald-700 block mt-0.5">
+                        — {displayPositiveComments[0].customerName}
+                      </span>
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Selected Stall Rating & Positive Store Comments Card */}
           {selectedTenant && selectedTenantSummary && (
             <div
               className={`rounded-xl border p-4 shadow-xs transition ${
@@ -215,12 +266,12 @@ export default function Home() {
                   className="px-3.5 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
                 >
                   {selectedTenantSummary.isNegativeMajority
-                    ? 'Beri Rating Stan'
-                    : `Lihat & Beri Ulasan (${selectedTenantSummary.totalReviews})`}
+                    ? 'Beri Rating Toko'
+                    : `Lihat & Beri Ulasan Toko (${selectedTenantSummary.totalReviews})`}
                 </button>
               </div>
 
-              {/* Show positive conclusion & filtered positive highlights ONLY if NOT negative majority */}
+              {/* Show positive store conclusion & positive comments ONLY if NOT negative majority */}
               {!selectedTenantSummary.isNegativeMajority &&
                 selectedTenantSummary.positiveConclusion && (
                   <div className="mt-3 pt-3 border-t border-slate-200 space-y-2">
@@ -228,7 +279,7 @@ export default function Home() {
                       <MessageSquareHeart className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                       <div>
                         <strong className="block text-emerald-950">
-                          Kesimpulan Ulasan Pelanggan:
+                          Kesimpulan Ulasan Toko &amp; Menu:
                         </strong>
                         <span>{selectedTenantSummary.positiveConclusion}</span>
                       </div>
@@ -236,20 +287,29 @@ export default function Home() {
 
                     {selectedTenantSummary.positiveComments.length > 0 && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {selectedTenantSummary.positiveComments.slice(0, 2).map((rev) => (
-                          <div
-                            key={rev.id}
-                            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-700"
-                          >
-                            <div className="flex items-center justify-between font-bold text-slate-900 mb-0.5">
-                              <span>{rev.customerName}</span>
-                              <span className="text-amber-600">★ {rev.rating}/5</span>
+                        {[...selectedTenantSummary.positiveComments]
+                          .sort((a, b) =>
+                            (a.menuId === '__store__' ? 0 : 1) -
+                            (b.menuId === '__store__' ? 0 : 1)
+                          )
+                          .slice(0, 2)
+                          .map((rev) => (
+                            <div
+                              key={rev.id}
+                              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-700"
+                            >
+                              <div className="flex items-center justify-between font-bold text-slate-900 mb-0.5">
+                                <span>
+                                  {rev.customerName}
+                                  {rev.menuId === '__store__' ? ' • Ulasan Toko' : ''}
+                                </span>
+                                <span className="text-amber-600">★ {rev.rating}/5</span>
+                              </div>
+                              <p className="line-clamp-1 text-slate-600">
+                                &ldquo;{rev.comment}&rdquo;
+                              </p>
                             </div>
-                            <p className="line-clamp-1 text-slate-600">
-                              &ldquo;{rev.comment}&rdquo;
-                            </p>
-                          </div>
-                        ))}
+                          ))}
                       </div>
                     )}
                   </div>
