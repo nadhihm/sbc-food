@@ -68,6 +68,38 @@ interface StockActivityEntry {
 
 const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
 
+function formatThousandsInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  return Number(digits).toLocaleString('id-ID');
+}
+
+function RupiahPriceInput({
+  value,
+  onChange,
+  placeholder = '10.000',
+}: {
+  value: string;
+  onChange: (formatted: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <div className="relative flex items-center">
+      <span className="absolute left-3 text-xs sm:text-sm font-extrabold text-slate-500 pointer-events-none select-none">
+        Rp
+      </span>
+      <input
+        type="text"
+        inputMode="numeric"
+        value={value}
+        onChange={(e) => onChange(formatThousandsInput(e.target.value))}
+        placeholder={placeholder}
+        className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold text-slate-900"
+      />
+    </div>
+  );
+}
+
 function createNeutralMenuPlaceholder(category: 'makanan' | 'minuman' | 'snack'): string {
   const label = category === 'minuman' ? 'Minuman' : category === 'snack' ? 'Camilan' : 'Makanan';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eef2f7"/><circle cx="200" cy="126" r="42" fill="#dbeafe"/><path d="M185 110v32m10-32v14a8 8 0 0 0 16 0v-14m0 14v18" stroke="#1e3a8a" stroke-width="4" stroke-linecap="round" fill="none"/><text x="200" y="205" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#475569">${label} SBC</text></svg>`;
@@ -2512,7 +2544,7 @@ export default function StanKitchenPage() {
                             onClick={() => {
                               setEditingMenuTarget(m);
                               setEditMenuName(m.name);
-                              setEditMenuPrice(String(m.price));
+                              setEditMenuPrice(formatThousandsInput(String(m.price)));
                               setEditMenuCategory(m.category);
                               setEditMenuDesc(m.description);
                               setEditMenuError('');
@@ -3221,13 +3253,10 @@ export default function StanKitchenPage() {
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Harga (Rp)
                   </label>
-                  <input
-                    type="number"
-                    min={500}
-                    step={500}
+                  <RupiahPriceInput
                     value={editMenuPrice}
-                    onChange={(e) => setEditMenuPrice(e.target.value)}
-                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold"
+                    onChange={setEditMenuPrice}
+                    placeholder="10.000"
                   />
                 </div>
 
@@ -3533,13 +3562,10 @@ export default function StanKitchenPage() {
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Harga (Rp)
                   </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
+                  <RupiahPriceInput
                     value={addMenuPrice}
-                    onChange={(e) => setAddMenuPrice(e.target.value)}
-                    placeholder="Contoh: 10000"
-                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold"
+                    onChange={setAddMenuPrice}
+                    placeholder="15.000"
                   />
                 </div>
 
