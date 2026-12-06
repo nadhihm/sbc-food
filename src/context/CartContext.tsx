@@ -203,10 +203,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           const isExpired =
             row.payment_status === 'menunggu_pembayaran' &&
             Date.now() >=
-              getOrderDeadlineMs({
-                paymentMethod: row.payment_method,
-                createdAtTimestamp: createdTs,
-              });
+            getOrderDeadlineMs({
+              paymentMethod: row.payment_method,
+              createdAtTimestamp: createdTs,
+            });
 
           return {
             id: row.id,
@@ -741,8 +741,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         computedOverallStatus = allFinished
           ? 'selesai'
           : anyReady
-          ? 'siap_ambil'
-          : 'diproses';
+            ? 'siap_ambil'
+            : 'diproses';
 
         return {
           ...ord,
