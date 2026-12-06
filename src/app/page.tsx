@@ -198,39 +198,40 @@ export default function Home() {
                       : 'bg-white border-slate-200 hover:border-blue-300 shadow-2xs'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="space-y-1.5">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-lg shrink-0">{tenant.avatar}</span>
-                      <div className="min-w-0">
-                        <span className="text-xs font-extrabold text-slate-900 truncate block">
-                          {tenant.name}
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1">
-                          <Clock className="w-2.5 h-2.5 text-blue-700 shrink-0" />
-                          <span>
-                            {isTenantOpen(tenant.id)
-                              ? `${getTenantOperatingHours(tenant.id).openTime}–${getTenantOperatingHours(tenant.id).closeTime}`
-                              : 'Sedang Tutup'}
-                          </span>
-                        </span>
-                      </div>
+                      <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                        {tenant.name}
+                      </span>
                     </div>
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded shrink-0 border ${
-                        summary.isNegativeMajority
-                          ? 'bg-slate-200 border-slate-300'
-                          : 'bg-amber-50 border-amber-200'
-                      }`}
-                    >
-                      <StarRating
-                        rating={summary.averageRating}
-                        size="xs"
-                        muted={summary.isNegativeMajority}
-                        textClassName={`text-[11px] font-black ${
-                          summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
+
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1">
+                        <Clock className="w-2.5 h-2.5 text-blue-700 shrink-0" />
+                        <span>
+                          {isTenantOpen(tenant.id)
+                            ? `${getTenantOperatingHours(tenant.id).openTime}–${getTenantOperatingHours(tenant.id).closeTime}`
+                            : 'Sedang Tutup'}
+                        </span>
+                      </span>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded shrink-0 border ${
+                          summary.isNegativeMajority
+                            ? 'bg-slate-200 border-slate-300'
+                            : 'bg-amber-50 border-amber-200'
                         }`}
-                      />
-                    </span>
+                      >
+                        <StarRating
+                          rating={summary.averageRating}
+                          size="xs"
+                          muted={summary.isNegativeMajority}
+                          textClassName={`text-[11px] font-black ${
+                            summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
+                          }`}
+                        />
+                      </span>
+                    </div>
                   </div>
 
                   {/* Positive store comment ONLY when NOT negative majority */}

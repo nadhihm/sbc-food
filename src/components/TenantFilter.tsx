@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment } from '@/lib/sentiment';
-import { Store, Flame, Coffee, CupSoda } from 'lucide-react';
+import { Store, Flame, Coffee, CupSoda, Clock } from 'lucide-react';
 
 interface TenantFilterProps {
   selectedTenantId: string;
@@ -19,7 +19,7 @@ export default function TenantFilter({
   selectedCategory,
   setSelectedCategory,
 }: TenantFilterProps) {
-  const { isTenantOpen, reviews } = useCart();
+  const { isTenantOpen, reviews, getTenantOperatingHours } = useCart();
 
   const sortedTenants = useMemo(() => {
     return TENANTS.map((tenant) => {
@@ -69,12 +69,13 @@ export default function TenantFilter({
           {sortedTenants.map(({ tenant, summary }) => {
             const isSelected = selectedTenantId === tenant.id;
             const open = isTenantOpen(tenant.id);
+            const hours = getTenantOperatingHours(tenant.id);
             return (
               <button
                 key={tenant.id}
                 type="button"
                 onClick={() => setSelectedTenantId(tenant.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
+                className={`flex flex-col items-start gap-0.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0 border ${
                   isSelected
                     ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
                     : !open
@@ -82,25 +83,41 @@ export default function TenantFilter({
                     : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="text-base">{tenant.avatar}</span>
-                <span>{tenant.name}</span>
-                {!open ? (
-                  <span className="text-[10px] px-2 py-0.5 rounded font-black uppercase bg-rose-100 text-rose-700">
-                    Tutup
+                <div className="flex items-center gap-2">
+                  <span className="text-base">{tenant.avatar}</span>
+                  <span>{tenant.name}</span>
+                  {!open ? (
+                    <span className="text-[10px] px-2 py-0.5 rounded font-black uppercase bg-rose-100 text-rose-700">
+                      Tutup
+                    </span>
+                  ) : (
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded font-bold ${
+                        isSelected
+                          ? 'bg-blue-800 text-blue-100'
+                          : summary.isNegativeMajority
+                          ? 'bg-slate-200 text-slate-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      ★ {summary.averageRating.toFixed(1)}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1 text-[10px] font-semibold pl-6 ${
+                    isSelected
+                      ? 'text-blue-200'
+                      : !open
+                      ? 'text-rose-600'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  <Clock className="w-2.5 h-2.5 shrink-0" />
+                  <span>
+                    {open ? `${hours.openTime} – ${hours.closeTime} WIB` : 'Tutup Sementara'}
                   </span>
-                ) : (
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded font-bold ${
-                      isSelected
-                        ? 'bg-blue-800 text-blue-100'
-                        : summary.isNegativeMajority
-                        ? 'bg-slate-200 text-slate-700'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    ★ {summary.averageRating.toFixed(1)}
-                  </span>
-                )}
+                </span>
               </button>
             );
           })}
