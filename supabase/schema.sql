@@ -196,6 +196,8 @@ CREATE POLICY "Allow update tenants open status" ON public.tenants FOR UPDATE US
 
 DROP POLICY IF EXISTS "Public read menus" ON public.menus;
 CREATE POLICY "Public read menus" ON public.menus FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow insert menus" ON public.menus;
+CREATE POLICY "Allow insert menus" ON public.menus FOR INSERT WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow update menus stock" ON public.menus;
 CREATE POLICY "Allow update menus stock" ON public.menus FOR UPDATE USING (true) WITH CHECK (true);
 

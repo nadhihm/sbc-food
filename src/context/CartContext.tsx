@@ -109,6 +109,15 @@ interface CartContextType {
       category: 'makanan' | 'minuman' | 'snack';
     }
   ) => Promise<boolean>;
+  addMenuItem: (params: {
+    tenantId: string;
+    tenantName: string;
+    name: string;
+    price: number;
+    description: string;
+    category: 'makanan' | 'minuman' | 'snack';
+    imageUrl: string;
+  }) => Promise<{ ok: boolean; item?: MenuItem; error?: string }>;
   isTenantOpen: (tenantId: string) => boolean;
   isMenuAvailable: (menuId: string, tenantId?: string) => boolean;
   syncStatus: SyncStatus;
@@ -740,6 +749,65 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return false;
   };
 
+  const addMenuItem = async (params: {
+    tenantId: string;
+    tenantName: string;
+    name: string;
+    price: number;
+    description: string;
+    category: 'makanan' | 'minuman' | 'snack';
+    imageUrl: string;
+  }): Promise<{ ok: boolean; item?: MenuItem; error?: string }> => {
+    const cleanName = params.name.trim();
+    const cleanDesc = params.description.trim();
+    const slug = cleanName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 20);
+    const id = `m-${params.tenantId.replace(/^t-/, '')}-${slug || 'menu'}-${Date.now().toString(36)}`;
+
+    const newItem: MenuItem = {
+      id,
+      tenantId: params.tenantId,
+      tenantName: params.tenantName,
+      name: cleanName,
+      description: cleanDesc || `Menu ${cleanName} dari ${params.tenantName}.`,
+      price: params.price,
+      category: params.category,
+      imageUrl: params.imageUrl,
+      isPopular: false,
+      isAvailable: true,
+    };
+
+    setMenuItems((prev) => [...prev, newItem]);
+
+    if (!supabase) {
+      return { ok: true, item: newItem };
+    }
+
+    const { error } = await supabase.from('menus').insert({
+      id: newItem.id,
+      tenant_id: newItem.tenantId,
+      name: newItem.name,
+      description: newItem.description,
+      price: newItem.price,
+      category: newItem.category,
+      image_url: newItem.imageUrl,
+      is_popular: false,
+      is_available: true,
+      spicy_level: 0,
+    });
+
+    if (error) {
+      setMenuItems((prev) => prev.filter((item) => item.id !== newItem.id));
+      return { ok: false, error: error.message };
+    }
+
+    scheduleCloudSync();
+    return { ok: true, item: newItem };
+  };
+
   const addMenuReview = (params: {
     menuId: string;
     tenantId: string;
@@ -1339,6 +1407,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         toggleMenuAvailability,
         resetTenantStock,
         updateMenuDetails,
+        addMenuItem,
         isTenantOpen,
         isMenuAvailable,
         syncStatus,

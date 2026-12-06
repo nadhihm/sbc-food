@@ -36,6 +36,8 @@ import {
   Search,
   Pencil,
   History,
+  Plus,
+  ImagePlus,
   X,
   ShieldAlert,
 } from 'lucide-react';
@@ -51,12 +53,59 @@ interface AuthenticatedTenant {
 interface StockActivityEntry {
   id: string;
   timestamp: string;
-  action: 'STOK HABIS' | 'TERSEDIA' | 'PULIHKAN SEMUA' | 'EDIT MENU' | 'TUTUP STAN' | 'BUKA STAN' | 'UBAH JAM';
+  action:
+    | 'STOK HABIS'
+    | 'TERSEDIA'
+    | 'PULIHKAN SEMUA'
+    | 'EDIT MENU'
+    | 'TAMBAH MENU'
+    | 'TUTUP STAN'
+    | 'BUKA STAN'
+    | 'UBAH JAM';
   targetName: string;
   note?: string;
 }
 
 const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
+
+const DEFAULT_MENU_IMAGE_BY_CATEGORY: Record<'makanan' | 'minuman' | 'snack', string> = {
+  makanan: '/images/kantin3d/model-tahu.jpg',
+  minuman: 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=600&auto=format&fit=crop&q=80',
+  snack: '/images/kantin3d/somai.jpg',
+};
+
+function resizeMenuImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Format gambar tidak valid.'));
+      img.onload = () => {
+        const maxWidth = 560;
+        const maxHeight = 420;
+        let width = img.width;
+        let height = img.height;
+        const scale = Math.min(maxWidth / width, maxHeight / height, 1);
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Browser tidak mendukung pemrosesan gambar.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 const OPERATING_TIME_SLOTS = [
   '06:00',
@@ -727,6 +776,14 @@ export default function StanKitchenPage() {
   const [editMenuDesc, setEditMenuDesc] = useState<string>('');
   const [editMenuError, setEditMenuError] = useState<string>('');
   const [isSavingMenuEdit, setIsSavingMenuEdit] = useState<boolean>(false);
+  const [addMenuModalOpen, setAddMenuModalOpen] = useState<boolean>(false);
+  const [addMenuName, setAddMenuName] = useState<string>('');
+  const [addMenuPrice, setAddMenuPrice] = useState<string>('');
+  const [addMenuCategory, setAddMenuCategory] = useState<'makanan' | 'minuman' | 'snack'>('makanan');
+  const [addMenuDesc, setAddMenuDesc] = useState<string>('');
+  const [addMenuImageUrl, setAddMenuImageUrl] = useState<string>('');
+  const [addMenuError, setAddMenuError] = useState<string>('');
+  const [isSavingNewMenu, setIsSavingNewMenu] = useState<boolean>(false);
   const [stockActivityLog, setStockActivityLog] = useState<StockActivityEntry[]>([]);
 
   const knownPaidOrderIdsRef = useRef<Set<string> | null>(null);
@@ -751,6 +808,7 @@ export default function StanKitchenPage() {
     toggleMenuAvailability,
     resetTenantStock,
     updateMenuDetails,
+    addMenuItem,
     isTenantOpen,
     syncStatus,
     isOrdersReady,
@@ -2326,16 +2384,35 @@ export default function StanKitchenPage() {
                   </p>
                 </div>
 
-                {soldOutCount > 0 && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setConfirmBulkRestoreOpen(true)}
-                    className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-auto"
+                    onClick={() => {
+                      setAddMenuName('');
+                      setAddMenuPrice('');
+                      setAddMenuCategory('makanan');
+                      setAddMenuDesc('');
+                      setAddMenuImageUrl('');
+                      setAddMenuError('');
+                      setAddMenuModalOpen(true);
+                    }}
+                    className="px-3.5 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Pulihkan Semua ({soldOutCount})</span>
+                    <Plus className="w-4 h-4" />
+                    <span>Tambah Menu</span>
                   </button>
-                )}
+
+                  {soldOutCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmBulkRestoreOpen(true)}
+                      className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Pulihkan Semua ({soldOutCount})</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Search & Category / Stock Filters */}
@@ -3309,6 +3386,218 @@ export default function StanKitchenPage() {
                 )}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* POP-UP MODAL 6: TAMBAH MENU BARU KE DATABASE */}
+      {addMenuModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <Plus className="w-4 h-4 text-amber-300" />
+                <h3 className="text-sm font-black">Tambah Menu Baru ({currentUser.tenantName})</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddMenuModalOpen(false)}
+                className="p-1 rounded-md hover:bg-white/10 text-blue-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAddMenuError('');
+                const cleanName = addMenuName.trim();
+                const parsedPrice = Number(addMenuPrice.replace(/\D/g, ''));
+                if (!cleanName) {
+                  setAddMenuError('Nama menu wajib diisi.');
+                  return;
+                }
+                if (!parsedPrice || parsedPrice < 500) {
+                  setAddMenuError('Masukkan harga valid minimal Rp 500.');
+                  return;
+                }
+                const fallbackCategoryImg =
+                  tenantMenu.find((m) => m.category === addMenuCategory)?.imageUrl ||
+                  DEFAULT_MENU_IMAGE_BY_CATEGORY[addMenuCategory];
+                const finalImageUrl = addMenuImageUrl.trim() || fallbackCategoryImg;
+
+                setIsSavingNewMenu(true);
+                const res = await addMenuItem({
+                  tenantId: currentUser.tenantId,
+                  tenantName: currentUser.tenantName,
+                  name: cleanName,
+                  price: parsedPrice,
+                  category: addMenuCategory,
+                  description: addMenuDesc,
+                  imageUrl: finalImageUrl,
+                });
+                setIsSavingNewMenu(false);
+
+                if (res.ok) {
+                  appendStockLog(
+                    'TAMBAH MENU',
+                    cleanName,
+                    `${formatRupiah(parsedPrice)} • ${addMenuCategory}`
+                  );
+                  showToast(`Menu baru "${cleanName}" berhasil ditambahkan dan langsung tampil di katalog.`);
+                  setAddMenuModalOpen(false);
+                } else {
+                  setAddMenuError(res.error || 'Gagal menyimpan menu baru ke server. Coba lagi.');
+                }
+              }}
+              className="p-4 sm:p-5 space-y-3 overflow-y-auto"
+            >
+              {addMenuError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {addMenuError}
+                </div>
+              )}
+
+              {/* Photo preview & easy phone gallery upload */}
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <img
+                  src={
+                    addMenuImageUrl.trim() ||
+                    tenantMenu.find((m) => m.category === addMenuCategory)?.imageUrl ||
+                    DEFAULT_MENU_IMAGE_BY_CATEGORY[addMenuCategory]
+                  }
+                  alt="Preview foto menu"
+                  className="w-16 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0"
+                />
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                    Foto Menu (Opsional)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-900 border border-blue-300 text-xs font-bold cursor-pointer transition">
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      <span>Pilih Foto dari HP</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const compressed = await resizeMenuImageToDataUrl(file);
+                            setAddMenuImageUrl(compressed);
+                            setAddMenuError('');
+                          } catch (err) {
+                            setAddMenuError(
+                              err instanceof Error ? err.message : 'Gagal memproses foto menu.'
+                            );
+                          }
+                        }}
+                      />
+                    </label>
+                    {addMenuImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setAddMenuImageUrl('')}
+                        className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-200 cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    Jika belum ada foto, otomatis memakai foto bawaan kategori stan.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Nama Menu
+                </label>
+                <input
+                  type="text"
+                  value={addMenuName}
+                  onChange={(e) => setAddMenuName(e.target.value)}
+                  placeholder="Contoh: Es Teh Jumbo / Pempek Lenjer"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Harga (Rp)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={addMenuPrice}
+                    onChange={(e) => setAddMenuPrice(e.target.value)}
+                    placeholder="Contoh: 10000"
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Kategori
+                  </label>
+                  <select
+                    value={addMenuCategory}
+                    onChange={(e) =>
+                      setAddMenuCategory(e.target.value as 'makanan' | 'minuman' | 'snack')
+                    }
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                  >
+                    <option value="makanan">Makanan</option>
+                    <option value="minuman">Minuman</option>
+                    <option value="snack">Camilan / Snack</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Deskripsi Singkat (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={addMenuDesc}
+                  onChange={(e) => setAddMenuDesc(e.target.value)}
+                  placeholder="Contoh: Disajikan hangat dengan bumbu khas stan..."
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                />
+              </div>
+
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAddMenuModalOpen(false)}
+                  className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingNewMenu}
+                  className="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  {isSavingNewMenu ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Simpan Menu Baru</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
