@@ -11,10 +11,11 @@ import OrderReceiptModal from '@/components/OrderReceiptModal';
 import OrdersHistoryModal from '@/components/OrdersHistoryModal';
 import VirtualConcierge from '@/components/VirtualConcierge';
 import MenuReviewModal from '@/components/MenuReviewModal';
+import StarRating from '@/components/StarRating';
 import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment } from '@/lib/sentiment';
-import { ShoppingBag, ArrowRight, UtensilsCrossed, Star, MessageSquareHeart } from 'lucide-react';
+import { ShoppingBag, ArrowRight, UtensilsCrossed, MessageSquareHeart } from 'lucide-react';
 import { Order, MenuItem, Tenant } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -197,14 +198,20 @@ export default function Home() {
                       </span>
                     </div>
                     <span
-                      className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[11px] font-black shrink-0 ${
+                      className={`inline-flex items-center px-2 py-0.5 rounded shrink-0 border ${
                         summary.isNegativeMajority
-                          ? 'bg-slate-700 text-white'
-                          : 'bg-amber-500 text-white'
+                          ? 'bg-slate-200 border-slate-300'
+                          : 'bg-amber-50 border-amber-200'
                       }`}
                     >
-                      <Star className="w-3 h-3 fill-current" />
-                      <span>{summary.formattedRating}</span>
+                      <StarRating
+                        rating={summary.averageRating}
+                        size="xs"
+                        muted={summary.isNegativeMajority}
+                        textClassName={`text-[11px] font-black ${
+                          summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
+                        }`}
+                      />
                     </span>
                   </div>
 
@@ -244,14 +251,22 @@ export default function Home() {
                         {selectedTenant.name}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-black ${
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-md border ${
                           selectedTenantSummary.isNegativeMajority
-                            ? 'bg-slate-700 text-white'
-                            : 'bg-amber-500 text-white'
+                            ? 'bg-slate-200 border-slate-300'
+                            : 'bg-amber-50 border-amber-200'
                         }`}
                       >
-                        <Star className="w-3.5 h-3.5 fill-current" />
-                        <span>{selectedTenantSummary.formattedRating}</span>
+                        <StarRating
+                          rating={selectedTenantSummary.averageRating}
+                          size="sm"
+                          muted={selectedTenantSummary.isNegativeMajority}
+                          textClassName={`text-xs font-black ${
+                            selectedTenantSummary.isNegativeMajority
+                              ? 'text-slate-700'
+                              : 'text-amber-900'
+                          }`}
+                        />
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -298,12 +313,16 @@ export default function Home() {
                               key={rev.id}
                               className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-700"
                             >
-                              <div className="flex items-center justify-between font-bold text-slate-900 mb-0.5">
-                                <span>
+                              <div className="flex items-center justify-between font-bold text-slate-900 mb-0.5 gap-2">
+                                <span className="truncate">
                                   {rev.customerName}
                                   {rev.menuId === '__store__' ? ' • Ulasan Toko' : ''}
                                 </span>
-                                <span className="text-amber-600">★ {rev.rating}/5</span>
+                                <StarRating
+                                  rating={rev.rating}
+                                  size="xs"
+                                  textClassName="text-[11px] font-black text-amber-700"
+                                />
                               </div>
                               <p className="line-clamp-1 text-slate-600">
                                 &ldquo;{rev.comment}&rdquo;

@@ -5,7 +5,8 @@ import Image from 'next/image';
 import { MenuItem } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment } from '@/lib/sentiment';
-import { Plus, Minus, Flame, MessageSquare, Check, X, Star } from 'lucide-react';
+import StarRating from '@/components/StarRating';
+import { Plus, Minus, Flame, MessageSquare, Check, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface MenuCardProps {
@@ -90,30 +91,29 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
           </div>
 
           <div className="p-4 flex flex-col">
-            <div className="flex items-start justify-between gap-2 mb-1.5">
-              <h3 className="font-extrabold text-slate-900 text-base leading-snug line-clamp-1 group-hover:text-blue-900 transition-colors">
-                {item.name}
-              </h3>
-              <button
-                type="button"
-                onClick={() => onOpenReviews?.(item)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-black shrink-0 border transition cursor-pointer ${
-                  sentimentSummary.isNegativeMajority
-                    ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+            <h3 className="font-extrabold text-slate-900 text-base leading-snug line-clamp-1 mb-1.5 group-hover:text-blue-900 transition-colors">
+              {item.name}
+            </h3>
+
+            <button
+              type="button"
+              onClick={() => onOpenReviews?.(item)}
+              className={`inline-flex items-center px-2 py-0.5 rounded-md border w-fit mb-2 transition cursor-pointer ${
+                sentimentSummary.isNegativeMajority
+                  ? 'bg-slate-100 border-slate-300 hover:bg-slate-200'
+                  : 'bg-amber-50 border-amber-200 hover:bg-amber-100'
+              }`}
+              title="Lihat rating & ulasan rasa"
+            >
+              <StarRating
+                rating={sentimentSummary.averageRating}
+                size="xs"
+                muted={sentimentSummary.isNegativeMajority}
+                textClassName={`text-[11px] font-black ${
+                  sentimentSummary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
                 }`}
-                title="Lihat rating & ulasan rasa"
-              >
-                <Star
-                  className={`w-3.5 h-3.5 ${
-                    sentimentSummary.isNegativeMajority
-                      ? 'fill-slate-500 text-slate-500'
-                      : 'fill-amber-400 text-amber-500'
-                  }`}
-                />
-                <span>{sentimentSummary.formattedRating}</span>
-              </button>
-            </div>
+              />
+            </button>
 
             <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed mb-2.5">
               {item.description}

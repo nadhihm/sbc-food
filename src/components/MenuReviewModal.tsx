@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { MenuItem, Tenant } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment, classifyReviewSentiment } from '@/lib/sentiment';
+import StarRating from '@/components/StarRating';
 import { Star, X, MessageSquareHeart, Send, CheckCircle2 } from 'lucide-react';
 
 interface MenuReviewModalProps {
@@ -110,14 +111,20 @@ export default function MenuReviewModal({
           >
             <div className="flex items-center gap-3">
               <div
-                className={`px-3 py-1.5 rounded-lg font-black text-base flex items-center gap-1 ${
+                className={`px-3 py-1.5 rounded-lg border flex items-center ${
                   summary.isNegativeMajority
-                    ? 'bg-slate-700 text-white'
-                    : 'bg-amber-500 text-white'
+                    ? 'bg-slate-200 border-slate-300'
+                    : 'bg-amber-100/80 border-amber-300'
                 }`}
               >
-                <Star className="w-4 h-4 fill-current" />
-                <span>{summary.formattedRating}</span>
+                <StarRating
+                  rating={summary.averageRating}
+                  size="sm"
+                  muted={summary.isNegativeMajority}
+                  textClassName={`text-sm font-black ${
+                    summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-900'
+                  }`}
+                />
               </div>
               <div>
                 <p className="text-xs font-extrabold text-slate-900">
@@ -151,12 +158,13 @@ export default function MenuReviewModal({
                     key={rev.id}
                     className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-900">{rev.customerName}</span>
-                      <div className="flex items-center gap-1 text-amber-600 font-black text-[11px]">
-                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                        <span>{rev.rating}/5</span>
-                      </div>
+                      <StarRating
+                        rating={rev.rating}
+                        size="xs"
+                        textClassName="text-[11px] font-black text-amber-700"
+                      />
                     </div>
                     <p className="text-slate-700 leading-relaxed">&ldquo;{rev.comment}&rdquo;</p>
                     <span className="text-[10px] text-slate-400 block">{rev.createdAt}</span>
