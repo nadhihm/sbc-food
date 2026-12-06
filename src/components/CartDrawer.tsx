@@ -121,7 +121,7 @@ export default function CartDrawer({
                       Keranjang Masih Kosong
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-xs mb-5">
-                      Silakan pilih menu dari Kantin 3D, Pempek Cek Ayu, atau Stan kuliner lainnya!
+                      Silakan pilih menu dari Kantin 3D, Ayam Geprek Mbak&apos;e, atau Stan kuliner lainnya!
                     </p>
                     <button
                       type="button"

@@ -30,7 +30,7 @@ export default function Banner() {
             Pesan Sekali, Nikmati Kuliner Berbagai Stan Kampus
           </h2>
           <p className="text-sm sm:text-base text-blue-100/90 mb-5 leading-relaxed">
-            Kantin 3D, Pempek Cek Ayu, Aneka Jus Segar, dan Kopi SBC. Bayar praktis terpusat via QRIS atau Kasir Sentral BLU.
+            Kantin 3D, Ayam Geprek Mbak&apos;e, Aneka Jus Segar, dan Kopi SBC. Bayar praktis terpusat via QRIS atau Kasir Sentral BLU.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold text-white/95">

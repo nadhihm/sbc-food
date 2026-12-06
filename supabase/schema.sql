@@ -114,7 +114,7 @@ $$;
 INSERT INTO public.tenants (id, name, category, location, rating, is_open, avatar, queue_prefix)
 VALUES
   ('t-3d', 'Kantin 3D', 'Pempek, Tekwan & Jajanan', 'Stan 01 - Sayap Kanan', 4.8, true, '🍲', 'A'),
-  ('t-pempek', 'Pempek Cek Ayu', 'Khas Palembang', 'Stan 03 - Tengah', 4.9, true, '🥟', 'B'),
+  ('t-pempek', 'Ayam Geprek Mbak''e', 'Ayam Geprek, Nasi Goreng & Rice Bowl', 'Stan 03 - Tengah', 4.9, true, '🍗', 'B'),
   ('t-jus', 'Aneka Jus Buah Segar', 'Minuman Sehat', 'Stan 05 - Sayap Kiri', 4.7, true, '🥤', 'C'),
   ('t-kopi', 'SBC Coffee & Toast', 'Kopi & Roti Bakar', 'Stan 07 - Pintu Masuk', 4.8, true, '☕', 'D')
 ON CONFLICT (id) DO NOTHING;
@@ -141,10 +141,11 @@ VALUES
   ('m-3d-8', 't-3d', 'Somai (1 Pcs)', 'Siomay ikan kukus lembut satuan (1 pcs) dengan taburan wortel parut, nikmat disantap hangat.', 2000, 'snack', '/images/kantin3d/somai.jpg', false, true, 0),
   ('m-3d-9', 't-3d', 'Srikaya (1 Pcs)', 'Jajanan tradisional Palembang berbahan santan, telur, dan daun pandan harum bertekstur lembut manis (1 pcs).', 2000, 'snack', '/images/kantin3d/srikaya.jpg', false, true, 0),
   ('m-3d-10', 't-3d', 'Agar-Agar (1 Pcs)', 'Puding agar-agar lapis merah santan segar bercita rasa manis lembut (1 pcs).', 2000, 'snack', '/images/kantin3d/agar-agar.jpg', false, true, 0),
-  ('m-pmpk-1', 't-pempek', 'Paket Pempek Campur (5 Pcs)', 'Kombinasi 2 lenjer kecil, 2 adaan, dan 1 pempek kulit gurih dengan cuko asli gula batok Linggau yang kental pedas asam.', 20000, 'makanan', 'https://images.unsplash.com/photo-1626804475297-41608ea09aeb?w=600&auto=format&fit=crop&q=80', true, true, 2),
-  ('m-pmpk-2', 't-pempek', 'Pempek Kapal Selam Telur Utuh', 'Pempek ikan tenggiri ukuran besar berisi satu butir telur ayam utuh, digoreng garing di luar lembut di dalam.', 16000, 'makanan', 'https://images.unsplash.com/photo-1541832676-9b763b0239ab?w=600&auto=format&fit=crop&q=80', true, true, 0),
-  ('m-pmpk-3', 't-pempek', 'Lenggang Panggang Daun Pisang', 'Adonan pempek dipanggang bersama telur bebek beralas daun pisang harum dengan taburan ebi bubuk.', 15000, 'makanan', 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=600&auto=format&fit=crop&q=80', false, true, 0),
-  ('m-pmpk-4', 't-pempek', 'Es Kacang Merah Khas Palembang', 'Kacang merah empuk manis berpadu es serut, sirup merah, santan gurih, dan kental manis cokelat.', 10000, 'minuman', 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-pmpk-1', 't-pempek', 'Nasi Goreng Special', 'Nasi goreng spesial bumbu gurih khas Mbak''e dengan suwiran ayam, telur, kerupuk renyah, dan acar segar.', 10000, 'makanan', '/images/mbake/nasi-goreng-special.jpg', true, true, 1),
+  ('m-pmpk-2', 't-pempek', 'Ayam Geprek Saos Richeese', 'Ayam geprek krispi disiram saos keju Richeese lumer gurih pedas lengkap dengan nasi hangat dan lalapan segar.', 10000, 'makanan', '/images/mbake/ayam-geprek-richeese.jpg', true, true, 2),
+  ('m-pmpk-3', 't-pempek', 'Nasi Telur Kribo', 'Nasi hangat dengan telur dadar kribo renyah gurih dan irisan timun segar, menu hemat favorit mahasiswa.', 8000, 'makanan', '/images/mbake/nasi-telur-kribo.jpg', true, true, 1),
+  ('m-pmpk-4', 't-pempek', 'Ayam Geprek Saos Lada Hitam', 'Ayam geprek renyah dengan siraman saos lada hitam gurih hangat lengkap dengan nasi putih dan timun.', 10000, 'makanan', '/images/mbake/ayam-geprek-lada-hitam.jpg', true, true, 2),
+  ('m-pmpk-5', 't-pempek', 'Rice Bowl', 'Rice bowl praktis berisi nasi pulen dengan potongan ayam panggang berbumbu manis gurih dan taburan daun bawang.', 8000, 'makanan', '/images/mbake/rice-bowl.jpg', false, true, 1),
   ('m-jus-1', 't-jus', 'Jus Alpukat Kocok Coklat', 'Alpukat mentega asli dikocok kental dengan susu kental manis cokelat dan es serut dingin.', 12000, 'minuman', 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80', true, true, 0),
   ('m-jus-2', 't-jus', 'Jus Mangga Harum Manis', 'Potongan buah mangga segar matang pohon diblender kental manis alami tanpa pemanis buatan.', 10000, 'minuman', 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?w=600&auto=format&fit=crop&q=80', true, true, 0),
   ('m-jus-3', 't-jus', 'Jus Buah Naga Merah', 'Kaya antioksidan dan serat, warna merah alami pekat dengan perasan jeruk nipis segar.', 10000, 'minuman', 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=600&auto=format&fit=crop&q=80', false, true, 0),

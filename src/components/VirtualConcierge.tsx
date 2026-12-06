@@ -54,12 +54,15 @@ export default function VirtualConcierge() {
       let matched: MenuItem[] = [];
       let botReply = '';
 
-      if (q.includes('pedas') || q.includes('cuko') || q.includes('sambal')) {
-        matched = availableMenus.filter((m) => (m.spicyLevel && m.spicyLevel > 0) || m.description.toLowerCase().includes('cuko'));
-        botReply = 'Rekomendasi menu pedas mantap dengan cuko/sambal di SBC Food:';
+      if (q.includes('pedas') || q.includes('cuko') || q.includes('sambal') || q.includes('geprek')) {
+        matched = availableMenus.filter((m) => (m.spicyLevel && m.spicyLevel > 0) || m.description.toLowerCase().includes('cuko') || m.tenantId === 't-pempek');
+        botReply = 'Rekomendasi menu pedas & geprek mantap di SBC Food:';
       } else if (q.includes('pempek') || q.includes('tekwan') || q.includes('model') || q.includes('palembang') || q.includes('kapal')) {
-        matched = availableMenus.filter((m) => m.tenantId === 't-3d' || m.tenantId === 't-pempek');
-        botReply = 'Cita rasa khas Palembang dari Kantin 3D & Pempek Cek Ayu:';
+        matched = availableMenus.filter((m) => m.tenantId === 't-3d');
+        botReply = 'Cita rasa khas Palembang dari Kantin 3D:';
+      } else if (q.includes('ayam') || q.includes('nasi') || q.includes('telur') || q.includes('rice') || q.includes('mbak')) {
+        matched = availableMenus.filter((m) => m.tenantId === 't-pempek');
+        botReply = "Menu favorit Ayam Geprek Mbak'e:";
       } else if (q.includes('minum') || q.includes('haus') || q.includes('jus') || q.includes('segar') || q.includes('kopi')) {
         matched = availableMenus.filter((m) => m.category === 'minuman');
         botReply = 'Pelepas dahaga segar dari Stan Jus Buah & Kopi SBC:';
