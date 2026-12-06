@@ -95,25 +95,35 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
               {item.name}
             </h3>
 
-            <button
-              type="button"
-              onClick={() => onOpenReviews?.(item)}
-              className={`inline-flex items-center px-2 py-0.5 rounded-md border w-fit mb-2 transition cursor-pointer ${
-                sentimentSummary.isNegativeMajority
-                  ? 'bg-slate-100 border-slate-300 hover:bg-slate-200'
-                  : 'bg-amber-50 border-amber-200 hover:bg-amber-100'
-              }`}
-              title="Lihat rating & ulasan rasa"
-            >
-              <StarRating
-                rating={sentimentSummary.averageRating}
-                size="xs"
-                muted={sentimentSummary.isNegativeMajority}
-                textClassName={`text-[11px] font-black ${
-                  sentimentSummary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
+            {sentimentSummary.totalReviews > 0 ? (
+              <button
+                type="button"
+                onClick={() => onOpenReviews?.(item)}
+                className={`inline-flex items-center px-2 py-0.5 rounded-md border w-fit mb-2 transition cursor-pointer ${
+                  sentimentSummary.isNegativeMajority
+                    ? 'bg-slate-100 border-slate-300 hover:bg-slate-200'
+                    : 'bg-amber-50 border-amber-200 hover:bg-amber-100'
                 }`}
-              />
-            </button>
+                title="Lihat rating & ulasan rasa"
+              >
+                <StarRating
+                  rating={sentimentSummary.averageRating}
+                  size="xs"
+                  muted={sentimentSummary.isNegativeMajority}
+                  textClassName={`text-[11px] font-black ${
+                    sentimentSummary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
+                  }`}
+                />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenReviews?.(item)}
+                className="inline-flex items-center px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 w-fit mb-2 hover:bg-slate-100 transition cursor-pointer"
+              >
+                Belum ada ulasan
+              </button>
+            )}
 
             <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed mb-2.5">
               {item.description}

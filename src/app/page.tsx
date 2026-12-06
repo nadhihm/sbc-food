@@ -215,35 +215,48 @@ export default function Home() {
                             : 'Sedang Tutup'}
                         </span>
                       </span>
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded shrink-0 border ${
-                          summary.isNegativeMajority
-                            ? 'bg-slate-200 border-slate-300'
-                            : 'bg-amber-50 border-amber-200'
-                        }`}
-                      >
-                        <StarRating
-                          rating={summary.averageRating}
-                          size="xs"
-                          muted={summary.isNegativeMajority}
-                          textClassName={`text-[11px] font-black ${
-                            summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
+                      {summary.totalReviews === 0 ? (
+                        <span className="text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded shrink-0">
+                          Baru
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded shrink-0 border ${
+                            summary.isNegativeMajority
+                              ? 'bg-slate-200 border-slate-300'
+                              : 'bg-amber-50 border-amber-200'
                           }`}
-                        />
-                      </span>
+                        >
+                          <StarRating
+                            rating={summary.averageRating}
+                            size="xs"
+                            muted={summary.isNegativeMajority}
+                            textClassName={`text-[11px] font-black ${
+                              summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
+                            }`}
+                          />
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   {/* Positive store comment ONLY when NOT negative majority */}
-                  {!summary.isNegativeMajority && displayPositiveComments[0] && (
-                    <div className="bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px] text-emerald-900">
-                      <p className="line-clamp-2 leading-snug">
-                        &ldquo;{displayPositiveComments[0].comment}&rdquo;
-                      </p>
-                      <span className="text-[10px] font-bold text-emerald-700 block mt-0.5">
-                        — {displayPositiveComments[0].customerName}
-                      </span>
+                  {summary.totalReviews === 0 ? (
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-500">
+                      Belum ada ulasan toko — klik untuk beri penilaian.
                     </div>
+                  ) : (
+                    !summary.isNegativeMajority &&
+                    displayPositiveComments[0] && (
+                      <div className="bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px] text-emerald-900">
+                        <p className="line-clamp-2 leading-snug">
+                          &ldquo;{displayPositiveComments[0].comment}&rdquo;
+                        </p>
+                        <span className="text-[10px] font-bold text-emerald-700 block mt-0.5">
+                          — {displayPositiveComments[0].customerName}
+                        </span>
+                      </div>
+                    )
                   )}
                 </button>
               ))}
@@ -269,24 +282,30 @@ export default function Home() {
                       <span className="text-sm sm:text-base font-black text-slate-900">
                         {selectedTenant.name}
                       </span>
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-md border ${
-                          selectedTenantSummary.isNegativeMajority
-                            ? 'bg-slate-200 border-slate-300'
-                            : 'bg-amber-50 border-amber-200'
-                        }`}
-                      >
-                        <StarRating
-                          rating={selectedTenantSummary.averageRating}
-                          size="sm"
-                          muted={selectedTenantSummary.isNegativeMajority}
-                          textClassName={`text-xs font-black ${
+                      {selectedTenantSummary.totalReviews === 0 ? (
+                        <span className="text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-md">
+                          Belum ada ulasan
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-md border ${
                             selectedTenantSummary.isNegativeMajority
-                              ? 'text-slate-700'
-                              : 'text-amber-900'
+                              ? 'bg-slate-200 border-slate-300'
+                              : 'bg-amber-50 border-amber-200'
                           }`}
-                        />
-                      </span>
+                        >
+                          <StarRating
+                            rating={selectedTenantSummary.averageRating}
+                            size="sm"
+                            muted={selectedTenantSummary.isNegativeMajority}
+                            textClassName={`text-xs font-black ${
+                              selectedTenantSummary.isNegativeMajority
+                                ? 'text-slate-700'
+                                : 'text-amber-900'
+                            }`}
+                          />
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                       <span>

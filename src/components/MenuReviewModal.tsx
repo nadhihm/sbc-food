@@ -232,28 +232,36 @@ export default function MenuReviewModal({
           {/* Numeric Rating Banner */}
           <div
             className={`p-3.5 rounded-lg border flex items-center justify-between gap-3 ${
-              summary.isNegativeMajority
-                ? 'bg-slate-100 border-slate-300'
-                : 'bg-amber-50/70 border-amber-200'
+              summary.totalReviews === 0
+                ? 'bg-slate-50 border-slate-200'
+                : summary.isNegativeMajority
+                  ? 'bg-slate-100 border-slate-300'
+                  : 'bg-amber-50/70 border-amber-200'
             }`}
           >
             <div className="flex items-center gap-3">
-              <div
-                className={`px-3 py-1.5 rounded-lg border flex items-center ${
-                  summary.isNegativeMajority
-                    ? 'bg-slate-200 border-slate-300'
-                    : 'bg-amber-100/80 border-amber-300'
-                }`}
-              >
-                <StarRating
-                  rating={summary.averageRating}
-                  size="sm"
-                  muted={summary.isNegativeMajority}
-                  textClassName={`text-sm font-black ${
-                    summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-900'
+              {summary.totalReviews === 0 ? (
+                <div className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-extrabold text-slate-600">
+                  Belum Ada Rating
+                </div>
+              ) : (
+                <div
+                  className={`px-3 py-1.5 rounded-lg border flex items-center ${
+                    summary.isNegativeMajority
+                      ? 'bg-slate-200 border-slate-300'
+                      : 'bg-amber-100/80 border-amber-300'
                   }`}
-                />
-              </div>
+                >
+                  <StarRating
+                    rating={summary.averageRating}
+                    size="sm"
+                    muted={summary.isNegativeMajority}
+                    textClassName={`text-sm font-black ${
+                      summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-900'
+                    }`}
+                  />
+                </div>
+              )}
               <div>
                 <p className="text-xs font-extrabold text-slate-900">
                   {summary.totalReviews > 0
@@ -261,9 +269,11 @@ export default function MenuReviewModal({
                     : 'Belum ada ulasan pembeli'}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {summary.isNegativeMajority
-                    ? 'Rating rendah — urutan diturunkan ke bagian akhir'
-                    : 'Sentimen positif dominan'}
+                  {summary.totalReviews === 0
+                    ? 'Jadilah pembeli pertama yang memberi ulasan resmi'
+                    : summary.isNegativeMajority
+                      ? 'Rating rendah — urutan diturunkan ke bagian akhir'
+                      : 'Sentimen positif dominan'}
                 </p>
               </div>
             </div>

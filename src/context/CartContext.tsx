@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { MenuItem, CartItem, Order, TenantSubOrder, MenuReview } from '@/types';
-import { MENU_ITEMS, TENANTS, INITIAL_REVIEWS } from '@/data/mockData';
+import { MENU_ITEMS, TENANTS } from '@/data/mockData';
 import { classifyReviewSentiment } from '@/lib/sentiment';
 import { supabase } from '@/lib/supabase';
 
@@ -148,7 +148,7 @@ const STORAGE_KEY_TABLE = 'sbc_food_table_v1';
 const STORAGE_KEY_TYPE = 'sbc_food_type_v1';
 const STORAGE_KEY_CLOSED_TENANTS = 'sbc_food_closed_tenants_v1';
 const STORAGE_KEY_SOLD_OUT_MENUS = 'sbc_food_sold_out_menus_v1';
-const STORAGE_KEY_REVIEWS = 'sbc_food_reviews_v1';
+const STORAGE_KEY_REVIEWS = 'sbc_food_reviews_v2';
 const STORAGE_KEY_TENANT_HOURS = 'sbc_food_tenant_hours_v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
@@ -162,7 +162,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [closedTenants, setClosedTenants] = useState<string[]>([]);
   const [soldOutMenuIds, setSoldOutMenuIds] = useState<string[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
-  const [reviews, setReviews] = useState<MenuReview[]>(INITIAL_REVIEWS);
+  const [reviews, setReviews] = useState<MenuReview[]>([]);
   const [tenantHoursMap, setTenantHoursMap] = useState<Record<string, TenantOperatingHours>>({});
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabase ? 'connecting' : 'offline');
   const [isOrdersReady, setIsOrdersReady] = useState<boolean>(!supabase);
@@ -207,8 +207,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const [tenantsRes, menusRes, ordersRes] = await Promise.all([
-        supabase.from('tenants').select('id, name, is_open'),
+      let tenantsRes = await supabase
+        .from('tenants')
+        .select('id, name, is_open, open_time, close_time, schedule_mode');
+
+      if (tenantsRes.error) {
+        const fallbackTenantsRes = await supabase
+          .from('tenants')
+          .select('id, name, is_open');
+        tenantsRes = fallbackTenantsRes as typeof tenantsRes;
+      }
+
+      const [menusRes, ordersRes, reviewsRes] = await Promise.all([
         supabase
           .from('menus')
           .select('id, tenant_id, name, description, price, category, image_url, is_popular, is_available, spicy_level')
@@ -220,6 +230,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           )
           .order('created_at', { ascending: false })
           .limit(100),
+        supabase
+          .from('reviews')
+          .select(
+            'id, menu_id, tenant_id, verified_order_id, customer_name, rating, comment, sentiment, created_at'
+          )
+          .order('created_at', { ascending: false })
+          .limit(200),
       ]);
 
       if (tenantsRes.error || menusRes.error || ordersRes.error) {
@@ -238,6 +255,72 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         .filter((t: { id: string; is_open: boolean }) => !t.is_open)
         .map((t: { id: string }) => t.id);
       setClosedTenants(nextClosed);
+
+      const nextHoursFromCloud: Record<string, TenantOperatingHours> = {};
+      (
+        tenantsRes.data as Array<{
+          id: string;
+          open_time?: string | null;
+          close_time?: string | null;
+          schedule_mode?: string | null;
+        }>
+      ).forEach((t) => {
+        if (t.open_time && t.close_time) {
+          nextHoursFromCloud[t.id] = {
+            mode: t.schedule_mode === 'custom' ? 'custom' : 'biasa',
+            openTime: t.open_time,
+            closeTime: t.close_time,
+          };
+        }
+      });
+      if (Object.keys(nextHoursFromCloud).length > 0) {
+        setTenantHoursMap((prev) => {
+          const merged = { ...prev, ...nextHoursFromCloud };
+          try {
+            localStorage.setItem(STORAGE_KEY_TENANT_HOURS, JSON.stringify(merged));
+          } catch {
+            // Fallback
+          }
+          return merged;
+        });
+      }
+
+      if (!reviewsRes.error && reviewsRes.data) {
+        const mappedReviews: MenuReview[] = (
+          reviewsRes.data as Array<{
+            id: string;
+            menu_id: string;
+            tenant_id: string;
+            verified_order_id: string;
+            customer_name: string;
+            rating: number;
+            comment: string;
+            sentiment: 'positive' | 'negative';
+            created_at: string;
+          }>
+        ).map((r) => ({
+          id: r.id,
+          menuId: r.menu_id,
+          tenantId: r.tenant_id,
+          verifiedOrderId: r.verified_order_id,
+          customerName: r.customer_name,
+          rating: r.rating,
+          comment: r.comment,
+          sentiment: r.sentiment,
+          createdAt: new Date(r.created_at).toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        }));
+        setReviews(mappedReviews);
+        try {
+          localStorage.setItem(STORAGE_KEY_REVIEWS, JSON.stringify(mappedReviews));
+        } catch {
+          // Fallback
+        }
+      }
 
       const nextSoldOut = (menusRes.data || [])
         .filter((m: { id: string; is_available: boolean }) => !m.is_available)
@@ -416,6 +499,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, scheduleCloudSync)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tenant_orders' }, scheduleCloudSync)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, scheduleCloudSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'reviews' }, scheduleCloudSync)
         .subscribe();
     }
 
@@ -515,6 +599,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
+
+    if (supabase) {
+      supabase
+        .from('tenants')
+        .update({
+          open_time: hours.openTime,
+          close_time: hours.closeTime,
+          schedule_mode: hours.mode,
+        })
+        .eq('id', tenantId)
+        .then(({ error }) => {
+          if (!error) scheduleCloudSync();
+        });
+    }
   };
 
   const getTenantOperatingHours = useCallback(
@@ -714,6 +812,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
+
+    if (supabase) {
+      supabase
+        .from('reviews')
+        .insert({
+          id: newReview.id,
+          menu_id: newReview.menuId,
+          tenant_id: newReview.tenantId,
+          verified_order_id: matchedOrder.id,
+          customer_name: newReview.customerName,
+          rating: newReview.rating,
+          comment: newReview.comment,
+          sentiment: newReview.sentiment,
+        })
+        .then(({ error }) => {
+          if (!error) scheduleCloudSync();
+        });
+    }
 
     return { ok: true, review: newReview };
   };

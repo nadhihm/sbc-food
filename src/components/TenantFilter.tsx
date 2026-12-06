@@ -90,6 +90,16 @@ export default function TenantFilter({
                     <span className="text-[10px] px-2 py-0.5 rounded font-black uppercase bg-rose-100 text-rose-700">
                       Tutup
                     </span>
+                  ) : summary.totalReviews === 0 ? (
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                        isSelected
+                          ? 'bg-blue-800 text-blue-100'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      Baru
+                    </span>
                   ) : (
                     <span
                       className={`text-xs px-2 py-0.5 rounded font-bold ${

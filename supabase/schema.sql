@@ -11,9 +11,16 @@ CREATE TABLE IF NOT EXISTS public.tenants (
   location TEXT NOT NULL,
   rating NUMERIC(2,1) NOT NULL DEFAULT 4.8,
   is_open BOOLEAN NOT NULL DEFAULT true,
+  open_time TEXT NOT NULL DEFAULT '07:30',
+  close_time TEXT NOT NULL DEFAULT '17:00',
+  schedule_mode TEXT NOT NULL DEFAULT 'biasa',
   avatar TEXT NOT NULL,
   queue_prefix TEXT NOT NULL
 );
+
+ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS open_time TEXT NOT NULL DEFAULT '07:30';
+ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS close_time TEXT NOT NULL DEFAULT '17:00';
+ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS schedule_mode TEXT NOT NULL DEFAULT 'biasa';
 
 -- 2. Tabel Akun Login Mitra Stan (Password terenkripsi bcrypt, terkunci via RLS)
 CREATE TABLE IF NOT EXISTS public.tenant_accounts (
@@ -253,7 +260,34 @@ $$;
 INSERT INTO public.cashier_accounts (username, password_hash, full_name, role, role_label, counter)
 VALUES
   ('kasir01', crypt('KasirSBC#2026', gen_salt('bf')), 'Petugas Kasir Loket 1', 'kasir', 'Kasir Sentral BLU', 'Loket Sentral 01'),
-  ('adminblu', crypt('AdminBLU#2026', gen_salt('bf')), 'Pengelola Sentra BLU', 'admin_blu', 'Admin Keuangan BLU', 'Kantor Pengelola SBC')
+  ('adminblu', crypt('AdminBLU#2026', gen_salt('bf')), 'Pengelola Sentra BLU', 'admin_blu', 'Admin Keuangan BLU', 'Kantor Pengelola SBC');
+
+-- 8. Tabel Ulasan Pembeli Terverifikasi (Wajib Struk LUNAS, Real-Time)
+CREATE TABLE IF NOT EXISTS public.reviews (
+  id TEXT PRIMARY KEY,
+  menu_id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  verified_order_id TEXT NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+  customer_name TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT NOT NULL,
+  sentiment TEXT NOT NULL CHECK (sentiment IN ('positive', 'negative')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (verified_order_id, tenant_id, menu_id)
+);
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.reviews;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read reviews" ON public.reviews;
+CREATE POLICY "Public read reviews" ON public.reviews FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow insert verified reviews" ON public.reviews;
+CREATE POLICY "Allow insert verified reviews" ON public.reviews FOR INSERT WITH CHECK (true);
 ON CONFLICT (username) DO NOTHING;
 
 
