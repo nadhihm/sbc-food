@@ -5,7 +5,7 @@ import { MenuItem, Tenant } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment, classifyReviewSentiment } from '@/lib/sentiment';
 import StarRating from '@/components/StarRating';
-import { Star, X, MessageSquareHeart, Send, CheckCircle2 } from 'lucide-react';
+import { Star, X, MessageSquareHeart, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface MenuReviewModalProps {
   isOpen: boolean;
@@ -23,7 +23,9 @@ export default function MenuReviewModal({
   const { reviews, menuItems, addMenuReview, customerName } = useCart();
 
   const [selectedMenuId, setSelectedMenuId] = useState<string>('');
-  const [rating, setRating] = useState<number>(5);
+  const [rating, setRating] = useState<number>(0);
+  const [hoverRating, setHoverRating] = useState<number>(0);
+  const [ratingError, setRatingError] = useState<string>('');
   const [authorName, setAuthorName] = useState<string>(customerName || '');
   const [comment, setComment] = useState<string>('');
   const [submittedNotice, setSubmittedNotice] = useState<string>('');
@@ -51,17 +53,24 @@ export default function MenuReviewModal({
   }, [targetReviews, targetTenant]);
 
   const liveSentimentPreview = useMemo(() => {
-    if (!comment.trim() && rating === 5) return null;
+    if (rating < 1 || !comment.trim()) return null;
     return classifyReviewSentiment(rating, comment);
   }, [rating, comment]);
 
   if (!isOpen || (!targetMenu && !targetTenant)) return null;
 
   const title = targetMenu ? targetMenu.name : targetTenant?.name || 'Ulasan Stan';
-  const subtitle = targetMenu ? targetMenu.tenantName : targetTenant?.location || '';
+  const subtitle = targetMenu ? targetTenant?.name || targetMenu.tenantName : targetTenant?.location || '';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setRatingError('');
+
+    if (rating < 1) {
+      setRatingError('Harap pilih rating bintang (1–5) terlebih dahulu.');
+      return;
+    }
+
     if (!effectiveMenuId || !effectiveTenantId || !comment.trim()) return;
 
     addMenuReview({
@@ -73,7 +82,8 @@ export default function MenuReviewModal({
     });
 
     setComment('');
-    setRating(5);
+    setRating(0);
+    setHoverRating(0);
     setSubmittedNotice('Ulasan Anda berhasil disimpan dan diproses filter sentimen.');
     setTimeout(() => setSubmittedNotice(''), 3500);
   };
@@ -207,30 +217,56 @@ export default function MenuReviewModal({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-              <span className="text-xs font-bold text-slate-700">
-                {effectiveMenuId === '__store__' ? 'Rating Toko:' : 'Rating Rasa:'}
-              </span>
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    className="p-1 cursor-pointer transition hover:scale-110"
-                    title={`${star} Bintang`}
-                  >
-                    <Star
-                      className={`w-5 h-5 ${
-                        star <= rating
-                          ? 'fill-amber-400 text-amber-500'
-                          : 'text-slate-300'
-                      }`}
-                    />
-                  </button>
-                ))}
-                <span className="ml-1.5 text-xs font-black text-slate-800">{rating}/5</span>
+            <div>
+              <div
+                className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border ${
+                  ratingError
+                    ? 'bg-red-50/70 border-red-400'
+                    : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <span className="text-xs font-bold text-slate-700">
+                  {effectiveMenuId === '__store__' ? 'Rating Toko:' : 'Rating Rasa:'}
+                </span>
+                <div
+                  className="flex items-center gap-1"
+                  onMouseLeave={() => setHoverRating(0)}
+                >
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const active = star <= (hoverRating || rating);
+                    return (
+                      <button
+                        key={star}
+                        type="button"
+                        onMouseEnter={() => setHoverRating(star)}
+                        onClick={() => {
+                          setRating(star);
+                          if (ratingError) setRatingError('');
+                        }}
+                        className="p-1 cursor-pointer transition hover:scale-110"
+                        title={`${star} Bintang`}
+                      >
+                        <Star
+                          className={`w-5 h-5 ${
+                            active
+                              ? 'fill-amber-400 text-amber-500'
+                              : 'text-slate-300'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                  <span className="ml-1.5 text-xs font-black text-slate-700 min-w-[42px] text-right">
+                    {rating > 0 ? `${rating}/5` : 'Pilih'}
+                  </span>
+                </div>
               </div>
+              {ratingError && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{ratingError}</span>
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-2">
