@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useCart } from '@/context/CartContext';
+import { useCart, DEFAULT_OPERATING_HOURS } from '@/context/CartContext';
 import { TENANTS } from '@/data/mockData';
 import { MenuItem } from '@/types';
 import { supabase } from '@/lib/supabase';
@@ -58,6 +58,40 @@ interface StockActivityEntry {
 }
 
 const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
+
+const OPERATING_TIME_SLOTS = [
+  '06:00',
+  '06:30',
+  '07:00',
+  '07:30',
+  '08:00',
+  '08:30',
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '12:00',
+  '12:30',
+  '13:00',
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+  '16:30',
+  '17:00',
+  '17:30',
+  '18:00',
+  '18:30',
+  '19:00',
+  '19:30',
+  '20:00',
+  '20:30',
+  '21:00',
+];
 
 const STORAGE_KEY_AUTH = 'sbc_tenant_auth_v1';
 
@@ -546,6 +580,9 @@ export default function StanKitchenPage() {
   const [confirmBulkRestoreOpen, setConfirmBulkRestoreOpen] = useState<boolean>(false);
   const [confirmStallToggleOpen, setConfirmStallToggleOpen] = useState<boolean>(false);
   const [stallCloseReason, setStallCloseReason] = useState<string>('');
+  const [openScheduleMode, setOpenScheduleMode] = useState<'biasa' | 'custom'>('biasa');
+  const [customOpenTime, setCustomOpenTime] = useState<string>(DEFAULT_OPERATING_HOURS.openTime);
+  const [customCloseTime, setCustomCloseTime] = useState<string>(DEFAULT_OPERATING_HOURS.closeTime);
   const [editingMenuTarget, setEditingMenuTarget] = useState<MenuItem | null>(null);
   const [editMenuName, setEditMenuName] = useState<string>('');
   const [editMenuPrice, setEditMenuPrice] = useState<string>('');
@@ -572,6 +609,8 @@ export default function StanKitchenPage() {
     soldOutMenuIds,
     menuItems,
     toggleTenantOpen,
+    setTenantOperatingHours,
+    getTenantOperatingHours,
     toggleMenuAvailability,
     resetTenantStock,
     updateMenuDetails,
@@ -784,6 +823,9 @@ export default function StanKitchenPage() {
   }, [soundEnabled, showToast, currentUser, markOrderAnnounced]);
 
   const isStallOpen = currentUser ? isTenantOpen(currentUser.tenantId) : true;
+  const activeOperatingHours = currentUser
+    ? getTenantOperatingHours(currentUser.tenantId)
+    : DEFAULT_OPERATING_HOURS;
   const displayAvatar = currentUser
     ? TENANTS.find((t) => t.id === currentUser.tenantId)?.avatar || currentUser.avatar
     : '';
@@ -1446,6 +1488,10 @@ export default function StanKitchenPage() {
               <button
                 type="button"
                 onClick={() => {
+                  const savedHours = getTenantOperatingHours(currentUser.tenantId);
+                  setOpenScheduleMode(savedHours.mode);
+                  setCustomOpenTime(savedHours.openTime);
+                  setCustomCloseTime(savedHours.closeTime);
                   setStallCloseReason('');
                   setConfirmStallToggleOpen(true);
                 }}
@@ -1555,6 +1601,10 @@ export default function StanKitchenPage() {
             <button
               type="button"
               onClick={() => {
+                const savedHours = getTenantOperatingHours(currentUser.tenantId);
+                setOpenScheduleMode(savedHours.mode);
+                setCustomOpenTime(savedHours.openTime);
+                setCustomCloseTime(savedHours.closeTime);
                 setStallCloseReason('');
                 setConfirmStallToggleOpen(true);
               }}
@@ -1573,6 +1623,14 @@ export default function StanKitchenPage() {
                 <Store className="w-3.5 h-3.5 text-blue-300" />
                 <span>{currentUser.location}</span>
               </div>
+              {isStallOpen && (
+                <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-blue-900/90 text-amber-200 text-[11px] font-bold border border-blue-700">
+                  <Clock className="w-3 h-3 text-amber-300" />
+                  <span>
+                    Buka: {activeOperatingHours.openTime} – {activeOperatingHours.closeTime} WIB
+                  </span>
+                </div>
+              )}
               {syncStatus === 'connected' && (
                 <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-200 text-[10px] font-bold border border-emerald-500/60">
                   <Cloud className="w-3 h-3 text-emerald-300" />
@@ -2728,7 +2786,7 @@ export default function StanKitchenPage() {
                 )}
               </div>
 
-              {isStallOpen && (
+              {isStallOpen ? (
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                     Catatan Penutupan (Opsional)
@@ -2740,6 +2798,122 @@ export default function StanKitchenPage() {
                     placeholder="Contoh: Istirahat sholat / Tutup harian..."
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
                   />
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <label className="block text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+                    Pilih Jam Buka Hari Ini:
+                  </label>
+
+                  {/* Easy tap cards — no manual keyboard typing needed */}
+                  <div className="grid grid-cols-1 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenScheduleMode('biasa');
+                        setCustomOpenTime(DEFAULT_OPERATING_HOURS.openTime);
+                        setCustomCloseTime(DEFAULT_OPERATING_HOURS.closeTime);
+                      }}
+                      className={`w-full text-left p-3.5 rounded-xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${
+                        openScheduleMode === 'biasa'
+                          ? 'bg-emerald-50 border-emerald-600 shadow-xs'
+                          : 'bg-white border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div>
+                        <span className="text-sm font-black text-slate-900 block">
+                          Seperti Biasa (Normal)
+                        </span>
+                        <span className="text-xs font-bold text-emerald-700">
+                          Jam {DEFAULT_OPERATING_HOURS.openTime} – {DEFAULT_OPERATING_HOURS.closeTime} WIB
+                        </span>
+                      </div>
+                      <span
+                        className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                          openScheduleMode === 'biasa'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            : 'border-slate-300'
+                        }`}
+                      >
+                        {openScheduleMode === 'biasa' && <Check className="w-3.5 h-3.5" />}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setOpenScheduleMode('custom')}
+                      className={`w-full text-left p-3.5 rounded-xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${
+                        openScheduleMode === 'custom'
+                          ? 'bg-blue-50 border-blue-700 shadow-xs'
+                          : 'bg-white border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div>
+                        <span className="text-sm font-black text-slate-900 block">
+                          Custom (Pilih Jam Sendiri)
+                        </span>
+                        <span className="text-xs text-slate-600">
+                          Pilih jam buka &amp; jam tutup lewat daftar tanpa mengetik
+                        </span>
+                      </div>
+                      <span
+                        className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                          openScheduleMode === 'custom'
+                            ? 'border-blue-700 bg-blue-700 text-white'
+                            : 'border-slate-300'
+                        }`}
+                      >
+                        {openScheduleMode === 'custom' && <Check className="w-3.5 h-3.5" />}
+                      </span>
+                    </button>
+                  </div>
+
+                  {openScheduleMode === 'custom' && (
+                    <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-extrabold text-blue-950 mb-1">
+                            Buka Dari Jam
+                          </label>
+                          <select
+                            value={customOpenTime}
+                            onChange={(e) => setCustomOpenTime(e.target.value)}
+                            className="w-full px-3 py-2.5 text-sm font-black bg-white border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-700 cursor-pointer"
+                          >
+                            {OPERATING_TIME_SLOTS.slice(0, -2).map((slot) => (
+                              <option key={slot} value={slot}>
+                                {slot} WIB
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-extrabold text-blue-950 mb-1">
+                            Sampai Jam
+                          </label>
+                          <select
+                            value={customCloseTime}
+                            onChange={(e) => setCustomCloseTime(e.target.value)}
+                            className="w-full px-3 py-2.5 text-sm font-black bg-white border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-700 cursor-pointer"
+                          >
+                            {OPERATING_TIME_SLOTS.slice(2).map((slot) => (
+                              <option key={slot} value={slot}>
+                                {slot} WIB
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {customOpenTime >= customCloseTime && (
+                        <p className="text-[11px] font-bold text-red-600 flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>Jam tutup harus lebih akhir dari jam buka.</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -2753,24 +2927,42 @@ export default function StanKitchenPage() {
               </button>
               <button
                 type="button"
+                disabled={!isStallOpen && openScheduleMode === 'custom' && customOpenTime >= customCloseTime}
                 onClick={() => {
                   const closing = isStallOpen;
-                  toggleTenantOpen(currentUser.tenantId);
-                  appendStockLog(
-                    closing ? 'TUTUP STAN' : 'BUKA STAN',
-                    currentUser.tenantName,
-                    closing
-                      ? stallCloseReason || 'Stan ditutup sementara oleh pengelola'
-                      : 'Stan dibuka untuk menerima pesanan'
-                  );
-                  showToast(
-                    closing
-                      ? `${currentUser.tenantName} ditandai TUTUP di layar mahasiswa.`
-                      : `${currentUser.tenantName} kembali BUKA di layar mahasiswa.`
-                  );
+                  if (!closing) {
+                    const chosenHours =
+                      openScheduleMode === 'biasa'
+                        ? DEFAULT_OPERATING_HOURS
+                        : {
+                            mode: 'custom' as const,
+                            openTime: customOpenTime,
+                            closeTime: customCloseTime,
+                          };
+                    setTenantOperatingHours(currentUser.tenantId, chosenHours);
+                    toggleTenantOpen(currentUser.tenantId);
+                    appendStockLog(
+                      'BUKA STAN',
+                      currentUser.tenantName,
+                      `Jam buka ${chosenHours.openTime} – ${chosenHours.closeTime} WIB (${
+                        chosenHours.mode === 'biasa' ? 'Seperti Biasa' : 'Custom'
+                      })`
+                    );
+                    showToast(
+                      `${currentUser.tenantName} BUKA (${chosenHours.openTime} – ${chosenHours.closeTime} WIB).`
+                    );
+                  } else {
+                    toggleTenantOpen(currentUser.tenantId);
+                    appendStockLog(
+                      'TUTUP STAN',
+                      currentUser.tenantName,
+                      stallCloseReason || 'Stan ditutup sementara oleh pengelola'
+                    );
+                    showToast(`${currentUser.tenantName} ditandai TUTUP di layar mahasiswa.`);
+                  }
                   setConfirmStallToggleOpen(false);
                 }}
-                className={`flex-1 py-2.5 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer ${
+                className={`flex-1 py-2.5 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   isStallOpen ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
                 }`}
               >

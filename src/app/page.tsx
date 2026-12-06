@@ -15,7 +15,7 @@ import StarRating from '@/components/StarRating';
 import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment } from '@/lib/sentiment';
-import { ShoppingBag, ArrowRight, UtensilsCrossed, MessageSquareHeart } from 'lucide-react';
+import { ShoppingBag, ArrowRight, UtensilsCrossed, MessageSquareHeart, Clock } from 'lucide-react';
 import { Order, MenuItem, Tenant } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -33,7 +33,15 @@ export default function Home() {
     tenant?: Tenant | null;
   } | null>(null);
 
-  const { totalItems, totalPrice, setActiveOrder, menuItems, reviews } = useCart();
+  const {
+    totalItems,
+    totalPrice,
+    setActiveOrder,
+    menuItems,
+    reviews,
+    getTenantOperatingHours,
+    isTenantOpen,
+  } = useCart();
 
   const tenantSentimentMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof analyzeSentiment>>();
@@ -193,9 +201,19 @@ export default function Home() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-lg shrink-0">{tenant.avatar}</span>
-                      <span className="text-xs font-extrabold text-slate-900 truncate">
-                        {tenant.name}
-                      </span>
+                      <div className="min-w-0">
+                        <span className="text-xs font-extrabold text-slate-900 truncate block">
+                          {tenant.name}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1">
+                          <Clock className="w-2.5 h-2.5 text-blue-700 shrink-0" />
+                          <span>
+                            {isTenantOpen(tenant.id)
+                              ? `${getTenantOperatingHours(tenant.id).openTime}–${getTenantOperatingHours(tenant.id).closeTime}`
+                              : 'Sedang Tutup'}
+                          </span>
+                        </span>
+                      </div>
                     </div>
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded shrink-0 border ${
@@ -269,8 +287,18 @@ export default function Home() {
                         />
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {selectedTenant.location} • {selectedTenant.category}
+                    <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      <span>
+                        {selectedTenant.location} • {selectedTenant.category}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                        <Clock className="w-3 h-3 text-blue-700" />
+                        <span>
+                          {isTenantOpen(selectedTenant.id)
+                            ? `Buka ${getTenantOperatingHours(selectedTenant.id).openTime} – ${getTenantOperatingHours(selectedTenant.id).closeTime} WIB`
+                            : 'Sedang Tutup'}
+                        </span>
+                      </span>
                     </p>
                   </div>
                 </div>

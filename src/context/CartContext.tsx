@@ -18,6 +18,18 @@ export type SyncStatus = 'connecting' | 'connected' | 'needs_policy' | 'offline'
 export const QRIS_TIMEOUT_MS = 5 * 60 * 1000;
 export const CASH_TIMEOUT_MS = 15 * 60 * 1000;
 
+export interface TenantOperatingHours {
+  mode: 'biasa' | 'custom';
+  openTime: string;
+  closeTime: string;
+}
+
+export const DEFAULT_OPERATING_HOURS: TenantOperatingHours = {
+  mode: 'biasa',
+  openTime: '07:30',
+  closeTime: '17:00',
+};
+
 export function getOrderDeadlineMs(
   ord: Pick<Order, 'paymentMethod' | 'createdAtTimestamp'>
 ): number {
@@ -81,6 +93,8 @@ interface CartContextType {
     comment: string;
   }) => { ok: boolean; review?: MenuReview; message?: string };
   toggleTenantOpen: (tenantId: string) => void;
+  setTenantOperatingHours: (tenantId: string, hours: TenantOperatingHours) => void;
+  getTenantOperatingHours: (tenantId: string) => TenantOperatingHours;
   toggleMenuAvailability: (menuId: string) => void;
   resetTenantStock: (menuIds: string[]) => void;
   updateMenuDetails: (
@@ -135,6 +149,7 @@ const STORAGE_KEY_TYPE = 'sbc_food_type_v1';
 const STORAGE_KEY_CLOSED_TENANTS = 'sbc_food_closed_tenants_v1';
 const STORAGE_KEY_SOLD_OUT_MENUS = 'sbc_food_sold_out_menus_v1';
 const STORAGE_KEY_REVIEWS = 'sbc_food_reviews_v1';
+const STORAGE_KEY_TENANT_HOURS = 'sbc_food_tenant_hours_v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -148,6 +163,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [soldOutMenuIds, setSoldOutMenuIds] = useState<string[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
   const [reviews, setReviews] = useState<MenuReview[]>(INITIAL_REVIEWS);
+  const [tenantHoursMap, setTenantHoursMap] = useState<Record<string, TenantOperatingHours>>({});
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabase ? 'connecting' : 'offline');
   const [isOrdersReady, setIsOrdersReady] = useState<boolean>(!supabase);
 
@@ -175,6 +191,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       const savedReviews = localStorage.getItem(STORAGE_KEY_REVIEWS);
       if (savedReviews) setReviews(JSON.parse(savedReviews));
+
+      const savedHours = localStorage.getItem(STORAGE_KEY_TENANT_HOURS);
+      if (savedHours) setTenantHoursMap(JSON.parse(savedHours));
     } catch {
       // LocalStorage fallback
     }
@@ -372,7 +391,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         e.key === STORAGE_KEY_CART ||
         e.key === STORAGE_KEY_CLOSED_TENANTS ||
         e.key === STORAGE_KEY_SOLD_OUT_MENUS ||
-        e.key === STORAGE_KEY_REVIEWS
+        e.key === STORAGE_KEY_REVIEWS ||
+        e.key === STORAGE_KEY_TENANT_HOURS
       ) {
         loadFromStorage();
       }
@@ -484,6 +504,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         });
     }
   };
+
+  const setTenantOperatingHours = (tenantId: string, hours: TenantOperatingHours) => {
+    setTenantHoursMap((prev) => {
+      const next = { ...prev, [tenantId]: hours };
+      try {
+        localStorage.setItem(STORAGE_KEY_TENANT_HOURS, JSON.stringify(next));
+      } catch {
+        // Fallback
+      }
+      return next;
+    });
+  };
+
+  const getTenantOperatingHours = useCallback(
+    (tenantId: string): TenantOperatingHours => {
+      return tenantHoursMap[tenantId] || DEFAULT_OPERATING_HOURS;
+    },
+    [tenantHoursMap]
+  );
 
   const toggleMenuAvailability = (menuId: string) => {
     const currentlySoldOut = soldOutMenuIds.includes(menuId);
@@ -1160,6 +1199,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         reviews,
         addMenuReview,
         toggleTenantOpen,
+        setTenantOperatingHours,
+        getTenantOperatingHours,
         toggleMenuAvailability,
         resetTenantStock,
         updateMenuDetails,
