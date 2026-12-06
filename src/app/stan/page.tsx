@@ -33,7 +33,6 @@ import {
   ClipboardCopy,
   Check,
   Loader2,
-  Cloud,
   Search,
   Pencil,
   History,
@@ -1542,135 +1541,146 @@ export default function StanKitchenPage() {
     <div className="min-h-screen bg-slate-100 flex flex-col pb-20">
       {/* Top Navbar strictly for Authenticated Tenant */}
       <header className="sticky top-0 z-40 bg-blue-950 text-white border-b border-blue-900 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center border border-blue-800 shrink-0">
-              <ChefHat className="w-5 h-5 text-blue-200" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <h1 className="text-sm sm:text-lg font-black tracking-tight text-white whitespace-nowrap">
-                  Kitchen Display SBC
-                </h1>
-                <span className="text-[10px] font-bold bg-blue-800 text-blue-200 px-1.5 sm:px-2 py-0.5 rounded border border-blue-700 whitespace-nowrap shrink-0">
-                  DAPUR STAN
-                </span>
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center border border-blue-800 shrink-0">
+                <ChefHat className="w-5 h-5 text-blue-200" />
               </div>
-              <p className="text-[11px] text-blue-200 truncate">
-                Terautentikasi: <strong>{currentUser.tenantName}</strong> ({currentUser.location})
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 border-t border-blue-900/80 sm:pt-0 sm:border-t-0 shrink-0">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  const next = !soundEnabled;
-                  setSoundEnabled(next);
-                  if (next) {
-                    await unlockKitchenAudio(true);
-                    setAudioUnlocked(true);
-                    playKitchenChime(
-                      'test',
-                      'Oke, suara asisten dapur sudah aktif ya!'
-                    );
-                    showToast('Suara asisten dapur aktif.');
-                  } else {
-                    stopKitchenSpeech();
-                    showToast('Suara bel dapur dibisukan.');
-                  }
-                }}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${soundEnabled
-                    ? 'bg-blue-900 border-blue-700 text-blue-100 hover:bg-blue-800'
-                    : 'bg-slate-800 border-slate-600 text-slate-400 hover:text-white'
-                  }`}
-                title={soundEnabled ? 'Suara Aktif (Klik untuk bisukan)' : 'Suara Bisu (Klik untuk aktifkan)'}
-              >
-                {soundEnabled ? (
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                ) : (
-                  <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                )}
-                <span>{soundEnabled ? 'Suara On' : 'Bisu'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={async () => {
-                  await unlockKitchenAudio(true);
-                  setAudioUnlocked(true);
-                  setSoundEnabled(true);
-                  const latestRealOrder = tenantOrdersList[0];
-                  if (latestRealOrder) {
-                    const realSpeech = buildIncomingOrderSpeech(
-                      latestRealOrder.customerName,
-                      latestRealOrder.tableNumber,
-                      latestRealOrder.subOrder.items
-                    );
-                    playKitchenChime('test', realSpeech);
-                    showToast(`Memutar suara pesanan ${latestRealOrder.customerName}...`);
-                  } else {
-                    const sampleMenu1 = tenantMenu[0]?.name || 'Ayam Geprek Sambal Korek';
-                    const sampleMenu2 = tenantMenu[1]?.name || 'Es Teh Manis';
-                    const sampleSpeech = buildIncomingOrderSpeech(
-                      'Nadhin',
-                      '04',
-                      [
-                        { menuName: sampleMenu1, quantity: 1, notes: 'sambal dipisah' },
-                        { menuName: sampleMenu2, quantity: 1 },
-                      ]
-                    );
-                    playKitchenChime('test', sampleSpeech);
-                    showToast('Memutar contoh suara pesanan masuk...');
-                  }
-                }}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
-                title="Uji Contoh Suara Pesanan Masuk"
-              >
-                <Bell className="w-3.5 h-3.5 shrink-0" />
-                <span>Tes</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={openHoursEditor}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-blue-700 bg-blue-900/90 hover:bg-blue-800 text-amber-200 transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                title="Ubah Jam Buka & Tutup Stan"
-              >
-                <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="hidden sm:inline">
-                  {activeOperatingHours.openTime}–{activeOperatingHours.closeTime}
-                </span>
-                <span className="sm:hidden">Jam</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const savedHours = getTenantOperatingHours(currentUser.tenantId);
-                  setOpenScheduleMode(savedHours.mode);
-                  setCustomOpenTime(savedHours.openTime);
-                  setCustomCloseTime(savedHours.closeTime);
-                  setStallCloseReason('');
-                  setConfirmStallToggleOpen(true);
-                }}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${isStallOpen
-                    ? 'bg-emerald-900/60 border-emerald-500 text-emerald-200'
-                    : 'bg-rose-900/60 border-rose-500 text-rose-200'
-                  }`}
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${isStallOpen ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-                <span>{isStallOpen ? 'Buka' : 'Tutup'}</span>
-              </button>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <h1 className="text-sm sm:text-lg font-black tracking-tight text-white whitespace-nowrap">
+                    Kitchen Display SBC
+                  </h1>
+                  <span className="text-[10px] font-bold bg-blue-800 text-blue-200 px-1.5 sm:px-2 py-0.5 rounded border border-blue-700 whitespace-nowrap shrink-0">
+                    DAPUR STAN
+                  </span>
+                </div>
+                <p className="text-[11px] text-blue-200 truncate">
+                  Terautentikasi: <strong>{currentUser.tenantName}</strong> ({currentUser.location})
+                </p>
+              </div>
             </div>
 
-            {/* Logout Button */}
+            {/* Mobile Logout Button */}
             <button
               type="button"
               onClick={handleLogout}
-              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-200 hover:text-white border border-rose-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              className="sm:hidden px-2.5 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-200 hover:text-white border border-rose-700 text-[11px] font-bold transition cursor-pointer flex items-center gap-1 shrink-0"
+              title="Keluar dari Akun Stan"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>Keluar</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-blue-900/80 sm:pt-0 sm:border-t-0 sm:flex sm:items-center sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                if (next) {
+                  await unlockKitchenAudio(true);
+                  setAudioUnlocked(true);
+                  playKitchenChime(
+                    'test',
+                    'Oke, suara asisten dapur sudah aktif ya!'
+                  );
+                  showToast('Suara asisten dapur aktif.');
+                } else {
+                  stopKitchenSpeech();
+                  showToast('Suara bel dapur dibisukan.');
+                }
+              }}
+              className={`px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${soundEnabled
+                  ? 'bg-blue-900 border-blue-700 text-blue-100 hover:bg-blue-800'
+                  : 'bg-slate-800 border-slate-600 text-slate-400 hover:text-white'
+                }`}
+              title={soundEnabled ? 'Suara Aktif (Klik untuk bisukan)' : 'Suara Bisu (Klik untuk aktifkan)'}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              )}
+              <span>{soundEnabled ? 'Suara On' : 'Suara Bisu'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                await unlockKitchenAudio(true);
+                setAudioUnlocked(true);
+                setSoundEnabled(true);
+                const latestRealOrder = tenantOrdersList[0];
+                if (latestRealOrder) {
+                  const realSpeech = buildIncomingOrderSpeech(
+                    latestRealOrder.customerName,
+                    latestRealOrder.tableNumber,
+                    latestRealOrder.subOrder.items
+                  );
+                  playKitchenChime('test', realSpeech);
+                  showToast(`Memutar suara pesanan ${latestRealOrder.customerName}...`);
+                } else {
+                  const sampleMenu1 = tenantMenu[0]?.name || 'Ayam Geprek Sambal Korek';
+                  const sampleMenu2 = tenantMenu[1]?.name || 'Es Teh Manis';
+                  const sampleSpeech = buildIncomingOrderSpeech(
+                    'Nadhin',
+                    '04',
+                    [
+                      { menuName: sampleMenu1, quantity: 1, notes: 'sambal dipisah' },
+                      { menuName: sampleMenu2, quantity: 1 },
+                    ]
+                  );
+                  playKitchenChime('test', sampleSpeech);
+                  showToast('Memutar contoh suara pesanan masuk...');
+                }
+              }}
+              className="px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+              title="Uji Contoh Suara Pesanan Masuk"
+            >
+              <Bell className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Tes Suara</span>
+              <span className="hidden sm:inline">Tes</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openHoursEditor}
+              className="px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold border border-blue-700 bg-blue-900/90 hover:bg-blue-800 text-amber-200 transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+              title="Ubah Jam Buka & Tutup Stan"
+            >
+              <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>
+                {activeOperatingHours.openTime}–{activeOperatingHours.closeTime}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const savedHours = getTenantOperatingHours(currentUser.tenantId);
+                setOpenScheduleMode(savedHours.mode);
+                setCustomOpenTime(savedHours.openTime);
+                setCustomCloseTime(savedHours.closeTime);
+                setStallCloseReason('');
+                setConfirmStallToggleOpen(true);
+              }}
+              className={`px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${isStallOpen
+                  ? 'bg-emerald-900/60 border-emerald-500 text-emerald-200'
+                  : 'bg-rose-900/60 border-rose-500 text-rose-200'
+                }`}
+            >
+              <span className={`w-2 h-2 rounded-full shrink-0 ${isStallOpen ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+              <span>{isStallOpen ? 'Stan Buka' : 'Stan Tutup'}</span>
+            </button>
+
+            {/* Desktop Logout Button */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="hidden sm:flex px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-200 hover:text-white border border-rose-700 text-xs font-bold transition cursor-pointer items-center gap-1.5 whitespace-nowrap"
               title="Keluar dari Akun Stan"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
@@ -1681,7 +1691,7 @@ export default function StanKitchenPage() {
       </header>
 
       {/* Main Container */}
-      <main className="max-w-6xl mx-auto w-full px-4 py-4 space-y-4">
+      <main className="max-w-6xl mx-auto w-full px-3 sm:px-4 py-3.5 sm:py-4 space-y-3.5 sm:space-y-4">
         {/* Cloud Realtime Sync Alert if RLS Policies Missing */}
         {syncStatus === 'needs_policy' && (
           <div className="bg-amber-50 border border-amber-300 text-amber-900 px-4 py-3 rounded-lg text-xs flex items-start gap-2">
@@ -1777,10 +1787,10 @@ export default function StanKitchenPage() {
         )}
 
         {/* Isolated Stall Banner */}
-        <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-950 text-white rounded-lg p-4 sm:p-5 border border-blue-900 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-950 text-white rounded-xl p-3.5 sm:p-5 border border-blue-900 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4">
           <div>
-            <div className="flex items-center gap-2 flex-wrap mb-1.5">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-blue-800/80 text-blue-200 text-xs font-bold border border-blue-700">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-blue-800/80 text-blue-200 text-[11px] sm:text-xs font-bold border border-blue-700">
                 <Store className="w-3.5 h-3.5 text-blue-300" />
                 <span>{currentUser.location}</span>
               </div>
@@ -1801,38 +1811,32 @@ export default function StanKitchenPage() {
                   </span>
                 </button>
               )}
-              {syncStatus === 'connected' && (
-                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-200 text-[10px] font-bold border border-emerald-500/60">
-                  <Cloud className="w-3 h-3 text-emerald-300" />
-                  <span>Supabase Realtime Aktif</span>
-                </div>
-              )}
             </div>
-            <h2 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2">
+            <h2 className="text-base sm:text-2xl font-black text-white flex items-center gap-2">
               <span>{displayAvatar}</span>
               <span>Layar Dapur: {currentUser.tenantName}</span>
             </h2>
-            <p className="text-xs text-blue-200 mt-0.5">
+            <p className="text-[11px] sm:text-xs text-blue-200 mt-0.5 leading-relaxed">
               Data pesanan, stok menu, dan omzet di halaman ini terenkripsi khusus untuk stan Anda.
             </p>
           </div>
 
           {/* Quick Metrics */}
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3">
-            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
+            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-2.5 sm:px-4 py-2 sm:py-2.5 text-center">
               <span className="text-[10px] text-blue-200 block font-bold uppercase tracking-wider">
                 Total Porsi Terjual
               </span>
-              <span className="text-lg sm:text-xl font-black text-white">
+              <span className="text-base sm:text-xl font-black text-white">
                 {totalPortions} Porsi
               </span>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
+            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-2.5 sm:px-4 py-2 sm:py-2.5 text-center">
               <span className="text-[10px] text-blue-200 block font-bold uppercase tracking-wider">
                 Omzet Lunas Sesi Ini
               </span>
-              <span className="text-lg sm:text-xl font-black text-emerald-300">
+              <span className="text-base sm:text-xl font-black text-emerald-300">
                 {formatRupiah(totalPaidRevenue)}
               </span>
             </div>
@@ -1840,17 +1844,17 @@ export default function StanKitchenPage() {
         </div>
 
         {/* Main View Navigation Tabs */}
-        <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-white p-1 sm:p-1.5 rounded-lg border border-slate-300 shadow-xs">
           <button
             type="button"
             onClick={() => setActiveTab('antrean')}
-            className={`py-2 px-2 sm:px-4 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${activeTab === 'antrean'
+            className={`py-2 px-1 sm:px-4 rounded-md text-[11px] sm:text-sm font-bold transition cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-center ${activeTab === 'antrean'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
               }`}
           >
-            <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">Antrean Dapur</span>
+            <Utensils className="w-4 h-4 shrink-0" />
+            <span className="leading-tight">Antrean Dapur</span>
             {activeOrdersCount > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${activeTab === 'antrean' ? 'bg-amber-400 text-blue-950' : 'bg-blue-100 text-blue-900'
@@ -1864,13 +1868,13 @@ export default function StanKitchenPage() {
           <button
             type="button"
             onClick={() => setActiveTab('stok')}
-            className={`py-2 px-2 sm:px-4 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${activeTab === 'stok'
+            className={`py-2 px-1 sm:px-4 rounded-md text-[11px] sm:text-sm font-bold transition cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-center ${activeTab === 'stok'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
               }`}
           >
-            <PackageCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">Stok Menu</span>
+            <PackageCheck className="w-4 h-4 shrink-0" />
+            <span className="leading-tight">Stok Menu</span>
             {soldOutCount > 0 && (
               <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">
                 {soldOutCount} Habis
@@ -1881,95 +1885,93 @@ export default function StanKitchenPage() {
           <button
             type="button"
             onClick={() => setActiveTab('omzet')}
-            className={`py-2 px-2 sm:px-4 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${activeTab === 'omzet'
+            className={`py-2 px-1 sm:px-4 rounded-md text-[11px] sm:text-sm font-bold transition cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-center ${activeTab === 'omzet'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
               }`}
           >
-            <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">Rekap Omzet</span>
+            <TrendingUp className="w-4 h-4 shrink-0" />
+            <span className="leading-tight">Rekap Omzet</span>
           </button>
         </div>
 
         {/* TAB 1: ANTREAN DAPUR */}
         {activeTab === 'antrean' && (
-          <div className="space-y-4">
-            {/* Filter Status Tabs + Test Bell */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('all')}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${statusFilter === 'all'
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                >
-                  Semua ({tenantOrdersList.length})
-                </button>
+          <div className="space-y-3.5 sm:space-y-4">
+            {/* Filter Status Tabs */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('all')}
+                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer ${statusFilter === 'all'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+              >
+                Semua ({tenantOrdersList.length})
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('antri')}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${statusFilter === 'antri'
-                      ? 'bg-amber-600 text-white border-amber-600'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>Perlu Dimasak</span>
-                  {countAntri > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black flex items-center justify-center">
-                      {countAntri}
-                    </span>
-                  )}
-                </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('antri')}
+                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${statusFilter === 'antri'
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Perlu Dimasak</span>
+                {countAntri > 0 && (
+                  <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black flex items-center justify-center">
+                    {countAntri}
+                  </span>
+                )}
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('dimasak')}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${statusFilter === 'dimasak'
-                      ? 'bg-blue-900 text-white border-blue-900'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  <span>Sedang Dimasak</span>
-                  {countDimasak > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-black flex items-center justify-center">
-                      {countDimasak}
-                    </span>
-                  )}
-                </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('dimasak')}
+                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${statusFilter === 'dimasak'
+                    ? 'bg-blue-900 text-white border-blue-900'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+              >
+                <Flame className="w-3.5 h-3.5" />
+                <span>Sedang Dimasak</span>
+                {countDimasak > 0 && (
+                  <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-black flex items-center justify-center">
+                    {countDimasak}
+                  </span>
+                )}
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('siap')}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${statusFilter === 'siap'
-                      ? 'bg-emerald-700 text-white border-emerald-700'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                >
-                  <Bell className="w-3.5 h-3.5" />
-                  <span>Siap Diambil</span>
-                  {countSiap > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black flex items-center justify-center">
-                      {countSiap}
-                    </span>
-                  )}
-                </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('siap')}
+                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${statusFilter === 'siap'
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Siap Diambil</span>
+                {countSiap > 0 && (
+                  <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black flex items-center justify-center">
+                    {countSiap}
+                  </span>
+                )}
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('selesai')}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${statusFilter === 'selesai'
-                      ? 'bg-slate-700 text-white border-slate-700'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                >
-                  Selesai ({countSelesai})
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('selesai')}
+                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer ${statusFilter === 'selesai'
+                    ? 'bg-slate-700 text-white border-slate-700'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+              >
+                Selesai ({countSelesai})
+              </button>
             </div>
 
             {/* Alert banner when paid orders sit >= 5 mins unexecuted */}
@@ -2349,7 +2351,7 @@ export default function StanKitchenPage() {
                   />
                 </div>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {(
                     [
                       { id: 'all', label: 'Semua' },
@@ -3033,7 +3035,7 @@ export default function StanKitchenPage() {
                     );
                     if (!res.ok) {
                       showToast(
-                        `${currentUser.tenantName} BUKA (${chosenHours.openTime} – ${chosenHours.closeTime} WIB), namun jam belum tersinkron ke cloud (${res.error}).`
+                        `${currentUser.tenantName} BUKA (${chosenHours.openTime} – ${chosenHours.closeTime} WIB), namun jam belum tersinkron ke server.`
                       );
                     } else {
                       showToast(
@@ -3284,7 +3286,7 @@ export default function StanKitchenPage() {
                   setEditHoursModalOpen(false);
                   if (!res.ok) {
                     showToast(
-                      `Jam diperbarui di perangkat ini (${chosenHours.openTime} – ${chosenHours.closeTime} WIB), namun sinkronisasi Supabase gagal: ${res.error}`
+                      `Jam diperbarui di perangkat ini (${chosenHours.openTime} – ${chosenHours.closeTime} WIB), namun sinkronisasi server belum selesai.`
                     );
                   } else {
                     showToast(

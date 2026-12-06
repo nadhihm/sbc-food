@@ -27,7 +27,6 @@ import {
   Bell,
   Volume2,
   VolumeX,
-  Cloud,
   Download,
   ClipboardCopy,
   Check,
@@ -891,12 +890,6 @@ export default function KasirPortalPage() {
                 <ShieldCheck className="w-3.5 h-3.5 text-blue-300" />
                 <span>{currentUser.roleLabel}</span>
               </div>
-              {syncStatus === 'connected' && (
-                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-200 text-[10px] font-bold border border-emerald-500/60">
-                  <Cloud className="w-3 h-3 text-emerald-300" />
-                  <span>Supabase Realtime Aktif</span>
-                </div>
-              )}
             </div>
             <h2 className="text-lg sm:text-2xl font-black text-white">
               {isAdminBlu
