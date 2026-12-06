@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
+import { analyzeSentiment } from '@/lib/sentiment';
 import { Store, Flame, Coffee, CupSoda } from 'lucide-react';
 
 interface TenantFilterProps {
@@ -18,7 +19,20 @@ export default function TenantFilter({
   selectedCategory,
   setSelectedCategory,
 }: TenantFilterProps) {
-  const { isTenantOpen } = useCart();
+  const { isTenantOpen, reviews } = useCart();
+
+  const sortedTenants = useMemo(() => {
+    return TENANTS.map((tenant) => {
+      const tenantReviews = reviews.filter((r) => r.tenantId === tenant.id);
+      const summary = analyzeSentiment(tenantReviews, tenant.rating);
+      return { tenant, summary };
+    }).sort((a, b) => {
+      if (a.summary.isNegativeMajority !== b.summary.isNegativeMajority) {
+        return a.summary.isNegativeMajority ? 1 : -1;
+      }
+      return b.summary.averageRating - a.summary.averageRating;
+    });
+  }, [reviews]);
 
   const categories = [
     { id: 'all', label: 'Semua Menu', icon: Store },
@@ -52,7 +66,7 @@ export default function TenantFilter({
             <span>Semua Stan</span>
           </button>
 
-          {TENANTS.map((tenant) => {
+          {sortedTenants.map(({ tenant, summary }) => {
             const isSelected = selectedTenantId === tenant.id;
             const open = isTenantOpen(tenant.id);
             return (
@@ -79,10 +93,12 @@ export default function TenantFilter({
                     className={`text-xs px-2 py-0.5 rounded font-bold ${
                       isSelected
                         ? 'bg-blue-800 text-blue-100'
+                        : summary.isNegativeMajority
+                        ? 'bg-slate-200 text-slate-700'
                         : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    ★ {tenant.rating}
+                    ★ {summary.averageRating.toFixed(1)}
                   </span>
                 )}
               </button>

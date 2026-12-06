@@ -1,20 +1,27 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Image from 'next/image';
 import { MenuItem } from '@/types';
 import { useCart } from '@/context/CartContext';
-import { Plus, Minus, Flame, MessageSquare, Check, X } from 'lucide-react';
+import { analyzeSentiment } from '@/lib/sentiment';
+import { Plus, Minus, Flame, MessageSquare, Check, X, Star } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface MenuCardProps {
   item: MenuItem;
+  onOpenReviews?: (item: MenuItem) => void;
 }
 
-export default function MenuCard({ item }: MenuCardProps) {
-  const { cart, addToCart, updateQuantity, isTenantOpen, isMenuAvailable } = useCart();
+export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
+  const { cart, addToCart, updateQuantity, isTenantOpen, isMenuAvailable, reviews } = useCart();
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [note, setNote] = useState('');
+
+  const sentimentSummary = useMemo(() => {
+    const itemReviews = reviews.filter((r) => r.menuId === item.id);
+    return analyzeSentiment(itemReviews, 4.8);
+  }, [reviews, item.id]);
 
   const stallOpen = isTenantOpen(item.tenantId);
   const available = isMenuAvailable(item.id, item.tenantId);
@@ -82,13 +89,59 @@ export default function MenuCard({ item }: MenuCardProps) {
             </div>
           </div>
 
-          <div className="p-4">
-            <h3 className="font-extrabold text-slate-900 text-base leading-snug line-clamp-1 mb-1.5 group-hover:text-blue-900 transition-colors">
-              {item.name}
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed mb-3">
+          <div className="p-4 flex flex-col">
+            <div className="flex items-start justify-between gap-2 mb-1.5">
+              <h3 className="font-extrabold text-slate-900 text-base leading-snug line-clamp-1 group-hover:text-blue-900 transition-colors">
+                {item.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => onOpenReviews?.(item)}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-black shrink-0 border transition cursor-pointer ${
+                  sentimentSummary.isNegativeMajority
+                    ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                }`}
+                title="Lihat rating & ulasan rasa"
+              >
+                <Star
+                  className={`w-3.5 h-3.5 ${
+                    sentimentSummary.isNegativeMajority
+                      ? 'fill-slate-500 text-slate-500'
+                      : 'fill-amber-400 text-amber-500'
+                  }`}
+                />
+                <span>{sentimentSummary.formattedRating}</span>
+              </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed mb-2.5">
               {item.description}
             </p>
+
+            {/* Sentiment filter: show positive conclusion ONLY when positive comments dominate */}
+            {!sentimentSummary.isNegativeMajority && sentimentSummary.positiveComments.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => onOpenReviews?.(item)}
+                className="text-left p-2 rounded-lg bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-900 hover:bg-emerald-100/80 transition cursor-pointer"
+              >
+                <span className="font-extrabold text-emerald-800 block mb-0.5">
+                  Kesimpulan Rasa ({sentimentSummary.positiveCount} ulasan positif)
+                </span>
+                <span className="line-clamp-1 text-emerald-700">
+                  &ldquo;{sentimentSummary.positiveComments[0].comment}&rdquo;
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenReviews?.(item)}
+                className="text-left text-[11px] font-bold text-blue-800 hover:text-blue-950 transition cursor-pointer w-fit"
+              >
+                + Beri Rating &amp; Ulasan
+              </button>
+            )}
           </div>
         </div>
 

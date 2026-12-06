@@ -1,8 +1,9 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { MenuItem, CartItem, Order, TenantSubOrder } from '@/types';
-import { MENU_ITEMS, TENANTS } from '@/data/mockData';
+import { MenuItem, CartItem, Order, TenantSubOrder, MenuReview } from '@/types';
+import { MENU_ITEMS, TENANTS, INITIAL_REVIEWS } from '@/data/mockData';
+import { classifyReviewSentiment } from '@/lib/sentiment';
 import { supabase } from '@/lib/supabase';
 
 interface TenantGroup {
@@ -71,6 +72,14 @@ interface CartContextType {
   closedTenants: string[];
   soldOutMenuIds: string[];
   menuItems: MenuItem[];
+  reviews: MenuReview[];
+  addMenuReview: (params: {
+    menuId: string;
+    tenantId: string;
+    customerName: string;
+    rating: number;
+    comment: string;
+  }) => MenuReview;
   toggleTenantOpen: (tenantId: string) => void;
   toggleMenuAvailability: (menuId: string) => void;
   resetTenantStock: (menuIds: string[]) => void;
@@ -125,6 +134,7 @@ const STORAGE_KEY_TABLE = 'sbc_food_table_v1';
 const STORAGE_KEY_TYPE = 'sbc_food_type_v1';
 const STORAGE_KEY_CLOSED_TENANTS = 'sbc_food_closed_tenants_v1';
 const STORAGE_KEY_SOLD_OUT_MENUS = 'sbc_food_sold_out_menus_v1';
+const STORAGE_KEY_REVIEWS = 'sbc_food_reviews_v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -137,6 +147,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [closedTenants, setClosedTenants] = useState<string[]>([]);
   const [soldOutMenuIds, setSoldOutMenuIds] = useState<string[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
+  const [reviews, setReviews] = useState<MenuReview[]>(INITIAL_REVIEWS);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabase ? 'connecting' : 'offline');
   const [isOrdersReady, setIsOrdersReady] = useState<boolean>(!supabase);
 
@@ -161,6 +172,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       const savedSoldOut = localStorage.getItem(STORAGE_KEY_SOLD_OUT_MENUS);
       if (savedSoldOut) setSoldOutMenuIds(JSON.parse(savedSoldOut));
+
+      const savedReviews = localStorage.getItem(STORAGE_KEY_REVIEWS);
+      if (savedReviews) setReviews(JSON.parse(savedReviews));
     } catch {
       // LocalStorage fallback
     }
@@ -357,7 +371,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         e.key === STORAGE_KEY_ORDERS ||
         e.key === STORAGE_KEY_CART ||
         e.key === STORAGE_KEY_CLOSED_TENANTS ||
-        e.key === STORAGE_KEY_SOLD_OUT_MENUS
+        e.key === STORAGE_KEY_SOLD_OUT_MENUS ||
+        e.key === STORAGE_KEY_REVIEWS
       ) {
         loadFromStorage();
       }
@@ -576,6 +591,39 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
     return false;
+  };
+
+  const addMenuReview = (params: {
+    menuId: string;
+    tenantId: string;
+    customerName: string;
+    rating: number;
+    comment: string;
+  }): MenuReview => {
+    const cleanComment = params.comment.trim();
+    const sentiment = classifyReviewSentiment(params.rating, cleanComment);
+    const newReview: MenuReview = {
+      id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      menuId: params.menuId,
+      tenantId: params.tenantId,
+      customerName: params.customerName.trim() || 'Mahasiswa',
+      rating: params.rating,
+      comment: cleanComment,
+      sentiment,
+      createdAt: 'Baru saja',
+    };
+
+    setReviews((prev) => {
+      const next = [newReview, ...prev];
+      try {
+        localStorage.setItem(STORAGE_KEY_REVIEWS, JSON.stringify(next));
+      } catch {
+        // Fallback
+      }
+      return next;
+    });
+
+    return newReview;
   };
 
   const addToCart = (item: MenuItem, notes: string = '') => {
@@ -1056,6 +1104,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         closedTenants,
         soldOutMenuIds,
         menuItems,
+        reviews,
+        addMenuReview,
         toggleTenantOpen,
         toggleMenuAvailability,
         resetTenantStock,

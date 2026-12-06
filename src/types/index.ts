@@ -61,3 +61,14 @@ export interface Order {
   totalAmount: number;
   tenantOrders: TenantSubOrder[];
 }
+
+export interface MenuReview {
+  id: string;
+  menuId: string;
+  tenantId: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  sentiment: 'positive' | 'negative';
+  createdAt: string;
+}

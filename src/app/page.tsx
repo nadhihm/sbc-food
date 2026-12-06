@@ -10,10 +10,12 @@ import CheckoutModal from '@/components/CheckoutModal';
 import OrderReceiptModal from '@/components/OrderReceiptModal';
 import OrdersHistoryModal from '@/components/OrdersHistoryModal';
 import VirtualConcierge from '@/components/VirtualConcierge';
+import MenuReviewModal from '@/components/MenuReviewModal';
 import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
-import { ShoppingBag, ArrowRight, UtensilsCrossed } from 'lucide-react';
-import { Order } from '@/types';
+import { analyzeSentiment } from '@/lib/sentiment';
+import { ShoppingBag, ArrowRight, UtensilsCrossed, Star, MessageSquareHeart, Sparkles } from 'lucide-react';
+import { Order, MenuItem, Tenant } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function Home() {
@@ -25,11 +27,34 @@ export default function Home() {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [positiveOnlyFilter, setPositiveOnlyFilter] = useState(false);
+  const [reviewModalTarget, setReviewModalTarget] = useState<{
+    menu?: MenuItem | null;
+    tenant?: Tenant | null;
+  } | null>(null);
 
-  const { totalItems, totalPrice, setActiveOrder, menuItems } = useCart();
+  const { totalItems, totalPrice, setActiveOrder, menuItems, reviews } = useCart();
+
+  const tenantSentimentMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof analyzeSentiment>>();
+    TENANTS.forEach((t) => {
+      const tReviews = reviews.filter((r) => r.tenantId === t.id);
+      map.set(t.id, analyzeSentiment(tReviews, t.rating));
+    });
+    return map;
+  }, [reviews]);
+
+  const menuSentimentMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof analyzeSentiment>>();
+    menuItems.forEach((m) => {
+      const mReviews = reviews.filter((r) => r.menuId === m.id);
+      map.set(m.id, analyzeSentiment(mReviews, 4.8));
+    });
+    return map;
+  }, [menuItems, reviews]);
 
   const filteredMenuItems = useMemo(() => {
-    return menuItems.filter((item) => {
+    const filtered = menuItems.filter((item) => {
       const matchTenant =
         selectedTenantId === 'all' || item.tenantId === selectedTenantId;
       const matchCategory =
@@ -39,16 +64,55 @@ export default function Home() {
         item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.tenantName.toLowerCase().includes(searchQuery.toLowerCase());
+      const menuSummary = menuSentimentMap.get(item.id);
+      const matchPositive = !positiveOnlyFilter || !menuSummary?.isNegativeMajority;
 
-      return matchTenant && matchCategory && matchQuery;
+      return matchTenant && matchCategory && matchQuery && matchPositive;
     });
-  }, [menuItems, selectedTenantId, selectedCategory, searchQuery]);
 
-  const activeTenantName = useMemo(() => {
-    if (selectedTenantId === 'all') return 'Semua Menu SBC Food';
-    const t = TENANTS.find((item) => item.id === selectedTenantId);
-    return t ? t.name : 'Stan Kuliner';
+    // Place negative-majority menus (and menus of negative-majority stalls) at the bottom
+    return [...filtered].sort((a, b) => {
+      const aMenuBad = menuSentimentMap.get(a.id)?.isNegativeMajority ? 1 : 0;
+      const bMenuBad = menuSentimentMap.get(b.id)?.isNegativeMajority ? 1 : 0;
+      const aTenantBad =
+        selectedTenantId === 'all' && tenantSentimentMap.get(a.tenantId)?.isNegativeMajority
+          ? 1
+          : 0;
+      const bTenantBad =
+        selectedTenantId === 'all' && tenantSentimentMap.get(b.tenantId)?.isNegativeMajority
+          ? 1
+          : 0;
+
+      const aIsLast = aMenuBad || aTenantBad;
+      const bIsLast = bMenuBad || bTenantBad;
+      if (aIsLast !== bIsLast) return aIsLast - bIsLast;
+
+      const aRating = menuSentimentMap.get(a.id)?.averageRating ?? 4.8;
+      const bRating = menuSentimentMap.get(b.id)?.averageRating ?? 4.8;
+      if (bRating !== aRating) return bRating - aRating;
+      return (b.isPopular ? 1 : 0) - (a.isPopular ? 1 : 0);
+    });
+  }, [
+    menuItems,
+    selectedTenantId,
+    selectedCategory,
+    searchQuery,
+    positiveOnlyFilter,
+    menuSentimentMap,
+    tenantSentimentMap,
+  ]);
+
+  const selectedTenant = useMemo(() => {
+    if (selectedTenantId === 'all') return null;
+    return TENANTS.find((item) => item.id === selectedTenantId) || null;
   }, [selectedTenantId]);
+
+  const selectedTenantSummary = useMemo(() => {
+    if (!selectedTenant) return null;
+    return tenantSentimentMap.get(selectedTenant.id) || null;
+  }, [selectedTenant, tenantSentimentMap]);
+
+  const activeTenantName = selectedTenant ? selectedTenant.name : 'Semua Menu SBC Food';
 
   const handleSelectHistoricalOrder = (order: Order) => {
     setActiveOrder(order);
@@ -82,15 +146,116 @@ export default function Home() {
           setSelectedCategory={setSelectedCategory}
         />
 
-        <div className="px-4 sm:px-6 py-2.5 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-blue-950 tracking-tight">
-              {activeTenantName}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 font-medium">
-              Menampilkan {filteredMenuItems.length} pilihan menu tersedia
-            </p>
+        <div className="px-4 sm:px-6 py-2.5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg sm:text-xl font-black text-blue-950 tracking-tight">
+                {activeTenantName}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 font-medium">
+                Menampilkan {filteredMenuItems.length} pilihan menu tersedia
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPositiveOnlyFilter((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer self-start sm:self-auto ${
+                positiveOnlyFilter
+                  ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>
+                {positiveOnlyFilter ? 'Filter: Sentimen Positif Saja' : 'Semua Rating (Terbaik di Atas)'}
+              </span>
+            </button>
           </div>
+
+          {/* Selected Stall Rating & Sentiment Conclusion Card */}
+          {selectedTenant && selectedTenantSummary && (
+            <div
+              className={`rounded-xl border p-4 shadow-xs transition ${
+                selectedTenantSummary.isNegativeMajority
+                  ? 'bg-slate-100 border-slate-300'
+                  : 'bg-white border-blue-200'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-2xl shrink-0">
+                    {selectedTenant.avatar}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm sm:text-base font-black text-slate-900">
+                        {selectedTenant.name}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-black ${
+                          selectedTenantSummary.isNegativeMajority
+                            ? 'bg-slate-700 text-white'
+                            : 'bg-amber-500 text-white'
+                        }`}
+                      >
+                        <Star className="w-3.5 h-3.5 fill-current" />
+                        <span>{selectedTenantSummary.formattedRating}</span>
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {selectedTenant.location} • {selectedTenant.category}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setReviewModalTarget({ tenant: selectedTenant })}
+                  className="px-3.5 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  {selectedTenantSummary.isNegativeMajority
+                    ? 'Beri Rating Stan'
+                    : `Lihat & Beri Ulasan (${selectedTenantSummary.totalReviews})`}
+                </button>
+              </div>
+
+              {/* Show positive conclusion & filtered positive highlights ONLY if NOT negative majority */}
+              {!selectedTenantSummary.isNegativeMajority &&
+                selectedTenantSummary.positiveConclusion && (
+                  <div className="mt-3 pt-3 border-t border-slate-200 space-y-2">
+                    <div className="flex items-start gap-2 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
+                      <MessageSquareHeart className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="block text-emerald-950">
+                          Kesimpulan Ulasan Pelanggan:
+                        </strong>
+                        <span>{selectedTenantSummary.positiveConclusion}</span>
+                      </div>
+                    </div>
+
+                    {selectedTenantSummary.positiveComments.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {selectedTenantSummary.positiveComments.slice(0, 2).map((rev) => (
+                          <div
+                            key={rev.id}
+                            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-700"
+                          >
+                            <div className="flex items-center justify-between font-bold text-slate-900 mb-0.5">
+                              <span>{rev.customerName}</span>
+                              <span className="text-amber-600">★ {rev.rating}/5</span>
+                            </div>
+                            <p className="line-clamp-1 text-slate-600">
+                              &ldquo;{rev.comment}&rdquo;
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+            </div>
+          )}
         </div>
 
         <div className="px-4 sm:px-6 py-2">
@@ -120,7 +285,11 @@ export default function Home() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
               {filteredMenuItems.map((item) => (
-                <MenuCard key={item.id} item={item} />
+                <MenuCard
+                  key={item.id}
+                  item={item}
+                  onOpenReviews={(menu) => setReviewModalTarget({ menu })}
+                />
               ))}
             </div>
           )}
@@ -183,6 +352,14 @@ export default function Home() {
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
         onSelectOrder={handleSelectHistoricalOrder}
+      />
+
+      <MenuReviewModal
+        key={reviewModalTarget?.menu?.id || reviewModalTarget?.tenant?.id || 'closed'}
+        isOpen={Boolean(reviewModalTarget)}
+        onClose={() => setReviewModalTarget(null)}
+        targetMenu={reviewModalTarget?.menu}
+        targetTenant={reviewModalTarget?.tenant}
       />
     </div>
   );
