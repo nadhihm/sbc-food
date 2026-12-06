@@ -68,11 +68,11 @@ interface StockActivityEntry {
 
 const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
 
-const DEFAULT_MENU_IMAGE_BY_CATEGORY: Record<'makanan' | 'minuman' | 'snack', string> = {
-  makanan: '/images/kantin3d/model-tahu.jpg',
-  minuman: 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=600&auto=format&fit=crop&q=80',
-  snack: '/images/kantin3d/somai.jpg',
-};
+function createNeutralMenuPlaceholder(category: 'makanan' | 'minuman' | 'snack'): string {
+  const label = category === 'minuman' ? 'Minuman' : category === 'snack' ? 'Camilan' : 'Makanan';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eef2f7"/><circle cx="200" cy="126" r="42" fill="#dbeafe"/><path d="M185 110v32m10-32v14a8 8 0 0 0 16 0v-14m0 14v18" stroke="#1e3a8a" stroke-width="4" stroke-linecap="round" fill="none"/><text x="200" y="205" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#475569">${label} SBC</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
 
 function resizeMenuImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -3192,7 +3192,7 @@ export default function StanKitchenPage() {
                   showToast(`Menu "${cleanName}" berhasil disimpan ke database!`);
                   setEditingMenuTarget(null);
                 } else {
-                  setEditMenuError('Gagal menyimpan perubahan ke Supabase. Coba lagi.');
+                  setEditMenuError('Gagal menyimpan perubahan ke server. Coba lagi.');
                 }
               }}
               className="p-4 sm:p-5 space-y-3.5"
@@ -3421,10 +3421,8 @@ export default function StanKitchenPage() {
                   setAddMenuError('Masukkan harga valid minimal Rp 500.');
                   return;
                 }
-                const fallbackCategoryImg =
-                  tenantMenu.find((m) => m.category === addMenuCategory)?.imageUrl ||
-                  DEFAULT_MENU_IMAGE_BY_CATEGORY[addMenuCategory];
-                const finalImageUrl = addMenuImageUrl.trim() || fallbackCategoryImg;
+                const finalImageUrl =
+                  addMenuImageUrl.trim() || createNeutralMenuPlaceholder(addMenuCategory);
 
                 setIsSavingNewMenu(true);
                 const res = await addMenuItem({
@@ -3460,15 +3458,18 @@ export default function StanKitchenPage() {
 
               {/* Photo preview & easy phone gallery upload */}
               <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <img
-                  src={
-                    addMenuImageUrl.trim() ||
-                    tenantMenu.find((m) => m.category === addMenuCategory)?.imageUrl ||
-                    DEFAULT_MENU_IMAGE_BY_CATEGORY[addMenuCategory]
-                  }
-                  alt="Preview foto menu"
-                  className="w-16 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0"
-                />
+                {addMenuImageUrl.trim() ? (
+                  <img
+                    src={addMenuImageUrl.trim()}
+                    alt="Preview foto menu"
+                    className="w-16 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-lg border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-slate-400 shrink-0">
+                    <ImagePlus className="w-5 h-5" />
+                    <span className="text-[9px] font-bold mt-0.5">Kosong</span>
+                  </div>
+                )}
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                     Foto Menu (Opsional)
@@ -3476,7 +3477,7 @@ export default function StanKitchenPage() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-900 border border-blue-300 text-xs font-bold cursor-pointer transition">
                       <ImagePlus className="w-3.5 h-3.5" />
-                      <span>Pilih Foto dari HP</span>
+                      <span>{addMenuImageUrl ? 'Ganti Foto' : 'Pilih Foto dari HP'}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -3502,12 +3503,14 @@ export default function StanKitchenPage() {
                         onClick={() => setAddMenuImageUrl('')}
                         className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-200 cursor-pointer"
                       >
-                        Reset
+                        Hapus
                       </button>
                     )}
                   </div>
                   <p className="text-[10px] text-slate-500">
-                    Jika belum ada foto, otomatis memakai foto bawaan kategori stan.
+                    {addMenuImageUrl
+                      ? 'Foto menu siap disimpan ke database bersama data menu.'
+                      : 'Belum ada foto dipilih. Unggah dari galeri/kamera atau simpan tanpa foto.'}
                   </p>
                 </div>
               </div>
