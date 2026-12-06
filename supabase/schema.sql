@@ -106,7 +106,7 @@ $$;
 -- Seed Data 4 Stan SBC Food
 INSERT INTO public.tenants (id, name, category, location, rating, is_open, avatar, queue_prefix)
 VALUES
-  ('t-3d', 'Kantin 3D', 'Aneka Nasi & Ayam', 'Stan 01 - Sayap Kanan', 4.8, true, '🍗', 'A'),
+  ('t-3d', 'Kantin 3D', 'Pempek, Tekwan & Jajanan', 'Stan 01 - Sayap Kanan', 4.8, true, '🍲', 'A'),
   ('t-pempek', 'Pempek Cek Ayu', 'Khas Palembang', 'Stan 03 - Tengah', 4.9, true, '🥟', 'B'),
   ('t-jus', 'Aneka Jus Buah Segar', 'Minuman Sehat', 'Stan 05 - Sayap Kiri', 4.7, true, '🥤', 'C'),
   ('t-kopi', 'SBC Coffee & Toast', 'Kopi & Roti Bakar', 'Stan 07 - Pintu Masuk', 4.8, true, '☕', 'D')
@@ -124,10 +124,16 @@ ON CONFLICT (tenant_id) DO NOTHING;
 -- Seed Daftar Menu Awal
 INSERT INTO public.menus (id, tenant_id, name, description, price, category, image_url, is_popular, is_available, spicy_level)
 VALUES
-  ('m-3d-1', 't-3d', 'Ayam Geprek Sambal Korek + Nasi', 'Ayam goreng tepung renyah diuleg cabai rawit pedas khas 3D, disajikan hangat dengan nasi pulen dan lalapan timun.', 15000, 'makanan', 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=600&auto=format&fit=crop&q=80', true, true, 3),
-  ('m-3d-2', 't-3d', 'Nasi Goreng Spesial 3D', 'Nasi goreng racikan bumbu khas ditambah suwiran ayam, telur ceplok setengah matang, dan kerupuk.', 14000, 'makanan', 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=600&auto=format&fit=crop&q=80', true, true, 1),
-  ('m-3d-3', 't-3d', 'Mie Ayam Bakso Urat', 'Mie kenyal gurih dengan tumisan ayam kecap gurih, kuah kaldu sapi, sawi hijau, dan 2 butir bakso urat sapi.', 13000, 'makanan', 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=600&auto=format&fit=crop&q=80', false, true, 0),
-  ('m-3d-4', 't-3d', 'Es Teh Manis Jumbo', 'Teh melati seduh segar dengan es batu kristal melimpah, pelepas dahaga nomor satu.', 4000, 'minuman', 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600&auto=format&fit=crop&q=80', true, true, 0),
+  ('m-3d-1', 't-3d', 'Model Tahu', 'Model ikan goreng isi tahu lembut disajikan dengan kuah kaldu udang gurih, soun, timun, dan taburan bawang goreng.', 7000, 'makanan', '/images/kantin3d/model-tahu.jpg', true, true, 0),
+  ('m-3d-2', 't-3d', 'Model Telur', 'Model ikan goreng isi telur utuh dalam kuah kaldu udang hangat lengkap dengan soun, timun segar, dan seledri.', 9000, 'makanan', '/images/kantin3d/model-telur.jpg', true, true, 0),
+  ('m-3d-3', 't-3d', 'Tekwan', 'Bola-bola pempek ikan khas Palembang dengan kuah kaldu udang gurih, soun, jamur kuping, bengkoang, dan daun bawang.', 7000, 'makanan', '/images/kantin3d/tekwan.jpg', true, true, 0),
+  ('m-3d-4', 't-3d', 'Model Tahu + Mie', 'Model tahu gurih dipadukan dengan mie kuning kenyal, kuah kaldu udang hangat, timun segar, dan bawang goreng.', 11000, 'makanan', '/images/kantin3d/model-tahu-mie.jpg', false, true, 0),
+  ('m-3d-5', 't-3d', 'Model Telur + Mie', 'Model telur utuh yang mengenyangkan dengan tambahan mie kuning kenyal dalam kuah kaldu udang gurih khas Palembang.', 13000, 'makanan', '/images/kantin3d/model-telur-mie.jpg', true, true, 0),
+  ('m-3d-6', 't-3d', 'Pempek Kapal Selam', 'Pempek ikan besar isi telur utuh digoreng keemasan, disajikan dengan cuko hitam kental dan irisan timun segar.', 10000, 'makanan', '/images/kantin3d/pempek-kapal-selam.jpg', true, true, 1),
+  ('m-3d-7', 't-3d', 'Aneka Pempek', 'Pilihan pempek satuan kecil (lenjer, adaan, telur kecil, atau kulit) lengkap dengan cuko asli Palembang.', 2000, 'makanan', '/images/kantin3d/aneka-pempek.jpg', false, true, 1),
+  ('m-3d-8', 't-3d', 'Somai (1 Pcs)', 'Siomay ikan kukus lembut satuan (1 pcs) dengan taburan wortel parut, nikmat disantap hangat.', 2000, 'snack', '/images/kantin3d/somai.jpg', false, true, 0),
+  ('m-3d-9', 't-3d', 'Srikaya (1 Pcs)', 'Jajanan tradisional Palembang berbahan santan, telur, dan daun pandan harum bertekstur lembut manis (1 pcs).', 2000, 'snack', '/images/kantin3d/srikaya.jpg', false, true, 0),
+  ('m-3d-10', 't-3d', 'Agar-Agar (1 Pcs)', 'Puding agar-agar lapis merah santan segar bercita rasa manis lembut (1 pcs).', 2000, 'snack', '/images/kantin3d/agar-agar.jpg', false, true, 0),
   ('m-pmpk-1', 't-pempek', 'Paket Pempek Campur (5 Pcs)', 'Kombinasi 2 lenjer kecil, 2 adaan, dan 1 pempek kulit gurih dengan cuko asli gula batok Linggau yang kental pedas asam.', 20000, 'makanan', 'https://images.unsplash.com/photo-1626804475297-41608ea09aeb?w=600&auto=format&fit=crop&q=80', true, true, 2),
   ('m-pmpk-2', 't-pempek', 'Pempek Kapal Selam Telur Utuh', 'Pempek ikan tenggiri ukuran besar berisi satu butir telur ayam utuh, digoreng garing di luar lembut di dalam.', 16000, 'makanan', 'https://images.unsplash.com/photo-1541832676-9b763b0239ab?w=600&auto=format&fit=crop&q=80', true, true, 0),
   ('m-pmpk-3', 't-pempek', 'Lenggang Panggang Daun Pisang', 'Adonan pempek dipanggang bersama telur bebek beralas daun pisang harum dengan taburan ebi bubuk.', 15000, 'makanan', 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=600&auto=format&fit=crop&q=80', false, true, 0),

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { MENU_ITEMS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { supabase } from '@/lib/supabase';
 import {
@@ -536,6 +535,7 @@ export default function StanKitchenPage() {
     orders,
     updateTenantOrderStatus,
     soldOutMenuIds,
+    menuItems,
     toggleTenantOpen,
     toggleMenuAvailability,
     resetTenantStock,
@@ -751,8 +751,8 @@ export default function StanKitchenPage() {
 
   const tenantMenu = useMemo(() => {
     if (!currentUser) return [];
-    return MENU_ITEMS.filter((m) => m.tenantId === currentUser.tenantId);
-  }, [currentUser]);
+    return menuItems.filter((m) => m.tenantId === currentUser.tenantId);
+  }, [currentUser, menuItems]);
 
   const soldOutCount = useMemo(() => {
     return tenantMenu.filter((m) => soldOutMenuIds.includes(m.id)).length;

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { MenuItem, CartItem, Order, TenantSubOrder } from '@/types';
+import { MENU_ITEMS, TENANTS } from '@/data/mockData';
 import { supabase } from '@/lib/supabase';
 
 interface TenantGroup {
@@ -69,6 +70,7 @@ interface CartContextType {
   cancelOrder: (orderId: string, reason?: 'manual' | 'expired') => void;
   closedTenants: string[];
   soldOutMenuIds: string[];
+  menuItems: MenuItem[];
   toggleTenantOpen: (tenantId: string) => void;
   toggleMenuAvailability: (menuId: string) => void;
   resetTenantStock: (menuIds: string[]) => void;
@@ -125,6 +127,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [showTableModal, setShowTableModal] = useState<boolean>(false);
   const [closedTenants, setClosedTenants] = useState<string[]>([]);
   const [soldOutMenuIds, setSoldOutMenuIds] = useState<string[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabase ? 'connecting' : 'offline');
   const [isOrdersReady, setIsOrdersReady] = useState<boolean>(!supabase);
 
@@ -163,8 +166,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const [tenantsRes, menusRes, ordersRes] = await Promise.all([
-        supabase.from('tenants').select('id, is_open'),
-        supabase.from('menus').select('id, is_available'),
+        supabase.from('tenants').select('id, name, is_open'),
+        supabase
+          .from('menus')
+          .select('id, tenant_id, name, description, price, category, image_url, is_popular, is_available, spicy_level')
+          .order('id', { ascending: true }),
         supabase
           .from('orders')
           .select(
@@ -195,6 +201,48 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         .filter((m: { id: string; is_available: boolean }) => !m.is_available)
         .map((m: { id: string }) => m.id);
       setSoldOutMenuIds(nextSoldOut);
+
+      if (menusRes.data && menusRes.data.length > 0) {
+        const tenantNameMap = new Map<string, string>(
+          (tenantsRes.data || []).map((t: { id: string; name?: string }) => [
+            t.id,
+            t.name || TENANTS.find((tn) => tn.id === t.id)?.name || t.id,
+          ])
+        );
+        const mappedMenus: MenuItem[] = (
+          menusRes.data as Array<{
+            id: string;
+            tenant_id: string;
+            name: string;
+            description: string;
+            price: number;
+            category: 'makanan' | 'minuman' | 'snack';
+            image_url: string;
+            is_popular: boolean;
+            is_available: boolean;
+            spicy_level?: number | null;
+          }>
+        ).map((m) => ({
+          id: m.id,
+          tenantId: m.tenant_id,
+          tenantName:
+            tenantNameMap.get(m.tenant_id) ||
+            TENANTS.find((tn) => tn.id === m.tenant_id)?.name ||
+            m.tenant_id,
+          name: m.name,
+          description: m.description,
+          price: m.price,
+          category: m.category,
+          imageUrl: m.image_url,
+          isPopular: m.is_popular,
+          isAvailable: m.is_available,
+          spicyLevel: m.spicy_level || undefined,
+        }));
+        mappedMenus.sort((a, b) =>
+          a.id.localeCompare(b.id, undefined, { numeric: true })
+        );
+        setMenuItems(mappedMenus);
+      }
 
       const mappedOrders: Order[] = ((ordersRes.data || []) as unknown as DbOrderRow[]).map(
         (row) => {
@@ -939,6 +987,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         cancelOrder,
         closedTenants,
         soldOutMenuIds,
+        menuItems,
         toggleTenantOpen,
         toggleMenuAvailability,
         resetTenantStock,

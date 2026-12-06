@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { TENANTS, MENU_ITEMS } from '@/data/mockData';
+import { TENANTS } from '@/data/mockData';
 import { CartItem, MenuItem, Order } from '@/types';
 import {
   useCart,
@@ -170,6 +170,7 @@ export default function KasirPortalPage() {
     toggleTenantOpen,
     isTenantOpen,
     isMenuAvailable,
+    menuItems,
     syncStatus,
     isOrdersReady,
   } = useCart();
@@ -468,7 +469,7 @@ export default function KasirPortalPage() {
   }, [orders, bluFeePercent]);
 
   const walkInMenus = useMemo(() => {
-    return MENU_ITEMS.filter((m) => {
+    return menuItems.filter((m) => {
       const matchTenant = walkInTenantFilter === 'all' || m.tenantId === walkInTenantFilter;
       const matchSearch =
         !walkInSearch.trim() ||
@@ -476,7 +477,7 @@ export default function KasirPortalPage() {
         m.tenantName.toLowerCase().includes(walkInSearch.toLowerCase());
       return matchTenant && matchSearch;
     });
-  }, [walkInTenantFilter, walkInSearch]);
+  }, [menuItems, walkInTenantFilter, walkInSearch]);
 
   const walkInTotal = useMemo(
     () => walkInCart.reduce((acc, ci) => acc + ci.menuItem.price * ci.quantity, 0),

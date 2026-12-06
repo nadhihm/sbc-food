@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { Bot, X, Sparkles, Send, Plus, Check, GraduationCap } from 'lucide-react';
-import { MENU_ITEMS } from '@/data/mockData';
 import { MenuItem } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { AnimatePresence } from 'framer-motion';
@@ -17,7 +16,7 @@ interface ChatMessage {
 export default function VirtualConcierge() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
-  const { addToCart, isMenuAvailable } = useCart();
+  const { addToCart, isMenuAvailable, menuItems } = useCart();
   const [addedIds, setAddedIds] = useState<string[]>([]);
 
   const initialMessages: ChatMessage[] = [
@@ -51,16 +50,16 @@ export default function VirtualConcierge() {
 
     setTimeout(() => {
       const q = userText.toLowerCase();
-      const availableMenus = MENU_ITEMS.filter((m) => isMenuAvailable(m.id, m.tenantId));
+      const availableMenus = menuItems.filter((m) => isMenuAvailable(m.id, m.tenantId));
       let matched: MenuItem[] = [];
       let botReply = '';
 
-      if (q.includes('pedas') || q.includes('geprek') || q.includes('sambal')) {
-        matched = availableMenus.filter((m) => (m.spicyLevel && m.spicyLevel > 0) || m.name.toLowerCase().includes('geprek'));
-        botReply = 'Rekomendasi menu pedas mantap di SBC Food yang paling favorit:';
-      } else if (q.includes('pempek') || q.includes('cuko') || q.includes('palembang') || q.includes('kapal')) {
-        matched = availableMenus.filter((m) => m.tenantId === 't-pempek');
-        botReply = 'Cita rasa khas Palembang dari Stan Pempek Cek Ayu:';
+      if (q.includes('pedas') || q.includes('cuko') || q.includes('sambal')) {
+        matched = availableMenus.filter((m) => (m.spicyLevel && m.spicyLevel > 0) || m.description.toLowerCase().includes('cuko'));
+        botReply = 'Rekomendasi menu pedas mantap dengan cuko/sambal di SBC Food:';
+      } else if (q.includes('pempek') || q.includes('tekwan') || q.includes('model') || q.includes('palembang') || q.includes('kapal')) {
+        matched = availableMenus.filter((m) => m.tenantId === 't-3d' || m.tenantId === 't-pempek');
+        botReply = 'Cita rasa khas Palembang dari Kantin 3D & Pempek Cek Ayu:';
       } else if (q.includes('minum') || q.includes('haus') || q.includes('jus') || q.includes('segar') || q.includes('kopi')) {
         matched = availableMenus.filter((m) => m.category === 'minuman');
         botReply = 'Pelepas dahaga segar dari Stan Jus Buah & Kopi SBC:';

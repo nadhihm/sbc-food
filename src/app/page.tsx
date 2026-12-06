@@ -10,7 +10,7 @@ import CheckoutModal from '@/components/CheckoutModal';
 import OrderReceiptModal from '@/components/OrderReceiptModal';
 import OrdersHistoryModal from '@/components/OrdersHistoryModal';
 import VirtualConcierge from '@/components/VirtualConcierge';
-import { MENU_ITEMS, TENANTS } from '@/data/mockData';
+import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { ShoppingBag, ArrowRight, UtensilsCrossed } from 'lucide-react';
 import { Order } from '@/types';
@@ -26,10 +26,10 @@ export default function Home() {
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
-  const { totalItems, totalPrice, setActiveOrder } = useCart();
+  const { totalItems, totalPrice, setActiveOrder, menuItems } = useCart();
 
   const filteredMenuItems = useMemo(() => {
-    return MENU_ITEMS.filter((item) => {
+    return menuItems.filter((item) => {
       const matchTenant =
         selectedTenantId === 'all' || item.tenantId === selectedTenantId;
       const matchCategory =
@@ -42,7 +42,7 @@ export default function Home() {
 
       return matchTenant && matchCategory && matchQuery;
     });
-  }, [selectedTenantId, selectedCategory, searchQuery]);
+  }, [menuItems, selectedTenantId, selectedCategory, searchQuery]);
 
   const activeTenantName = useMemo(() => {
     if (selectedTenantId === 'all') return 'Semua Menu SBC Food';
