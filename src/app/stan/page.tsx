@@ -69,9 +69,9 @@ interface StockActivityEntry {
 const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
 
 function formatThousandsInput(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
+  const digits = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
   if (!digits) return '';
-  return Number(digits).toLocaleString('id-ID');
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
 function RupiahPriceInput({
