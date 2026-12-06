@@ -803,20 +803,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       createdAt: 'Baru saja',
     };
 
-    setReviews((prev) => {
-      const next = [newReview, ...prev];
-      try {
-        localStorage.setItem(STORAGE_KEY_REVIEWS, JSON.stringify(next));
-      } catch {
-        // Fallback
-      }
-      return next;
-    });
+    const nextReviewsList = [newReview, ...reviews];
+    setReviews(nextReviewsList);
+    try {
+      localStorage.setItem(STORAGE_KEY_REVIEWS, JSON.stringify(nextReviewsList));
+    } catch {
+      // Fallback
+    }
+
+    const tenantReviewsAfter = nextReviewsList.filter(
+      (r) => r.tenantId === params.tenantId
+    );
+    const nextTenantAvg = Number(
+      (
+        tenantReviewsAfter.reduce((sum, r) => sum + r.rating, 0) /
+        Math.max(1, tenantReviewsAfter.length)
+      ).toFixed(1)
+    );
 
     if (supabase) {
-      supabase
-        .from('reviews')
-        .insert({
+      Promise.all([
+        supabase.from('reviews').insert({
           id: newReview.id,
           menu_id: newReview.menuId,
           tenant_id: newReview.tenantId,
@@ -825,10 +832,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           rating: newReview.rating,
           comment: newReview.comment,
           sentiment: newReview.sentiment,
-        })
-        .then(({ error }) => {
-          if (!error) scheduleCloudSync();
-        });
+        }),
+        supabase
+          .from('tenants')
+          .update({ rating: nextTenantAvg })
+          .eq('id', params.tenantId),
+      ]).then(() => scheduleCloudSync());
     }
 
     return { ok: true, review: newReview };

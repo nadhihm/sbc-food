@@ -260,7 +260,8 @@ $$;
 INSERT INTO public.cashier_accounts (username, password_hash, full_name, role, role_label, counter)
 VALUES
   ('kasir01', crypt('KasirSBC#2026', gen_salt('bf')), 'Petugas Kasir Loket 1', 'kasir', 'Kasir Sentral BLU', 'Loket Sentral 01'),
-  ('adminblu', crypt('AdminBLU#2026', gen_salt('bf')), 'Pengelola Sentra BLU', 'admin_blu', 'Admin Keuangan BLU', 'Kantor Pengelola SBC');
+  ('adminblu', crypt('AdminBLU#2026', gen_salt('bf')), 'Pengelola Sentra BLU', 'admin_blu', 'Admin Keuangan BLU', 'Kantor Pengelola SBC')
+ON CONFLICT (username) DO NOTHING;
 
 -- 8. Tabel Ulasan Pembeli Terverifikasi (Wajib Struk LUNAS, Real-Time)
 CREATE TABLE IF NOT EXISTS public.reviews (
@@ -276,6 +277,33 @@ CREATE TABLE IF NOT EXISTS public.reviews (
   UNIQUE (verified_order_id, tenant_id, menu_id)
 );
 
+-- Trigger otomatis memperbarui rata-rata rating di tabel public.tenants setiap ada ulasan baru
+CREATE OR REPLACE FUNCTION public.sync_tenant_average_rating()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  target_tenant TEXT;
+  avg_score NUMERIC(2,1);
+BEGIN
+  target_tenant := COALESCE(NEW.tenant_id, OLD.tenant_id);
+  SELECT ROUND(AVG(rating)::numeric, 1) INTO avg_score
+  FROM public.reviews
+  WHERE tenant_id = target_tenant;
+
+  IF avg_score IS NOT NULL THEN
+    UPDATE public.tenants SET rating = avg_score WHERE id = target_tenant;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_tenant_rating ON public.reviews;
+CREATE TRIGGER trg_sync_tenant_rating
+AFTER INSERT OR UPDATE OR DELETE ON public.reviews
+FOR EACH ROW EXECUTE FUNCTION public.sync_tenant_average_rating();
+
 DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE public.reviews;
@@ -288,6 +316,5 @@ DROP POLICY IF EXISTS "Public read reviews" ON public.reviews;
 CREATE POLICY "Public read reviews" ON public.reviews FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Allow insert verified reviews" ON public.reviews;
 CREATE POLICY "Allow insert verified reviews" ON public.reviews FOR INSERT WITH CHECK (true);
-ON CONFLICT (username) DO NOTHING;
 
 
