@@ -76,10 +76,10 @@ interface CartContextType {
   addMenuReview: (params: {
     menuId: string;
     tenantId: string;
-    customerName: string;
+    orderId: string;
     rating: number;
     comment: string;
-  }) => MenuReview;
+  }) => { ok: boolean; review?: MenuReview; message?: string };
   toggleTenantOpen: (tenantId: string) => void;
   toggleMenuAvailability: (menuId: string) => void;
   resetTenantStock: (menuIds: string[]) => void;
@@ -596,17 +596,70 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const addMenuReview = (params: {
     menuId: string;
     tenantId: string;
-    customerName: string;
+    orderId: string;
     rating: number;
     comment: string;
-  }): MenuReview => {
+  }): { ok: boolean; review?: MenuReview; message?: string } => {
+    const normalizedCode = params.orderId.trim().toUpperCase();
+    const matchedOrder = orders.find(
+      (ord) => ord.id.toUpperCase() === normalizedCode
+    );
+
+    if (!matchedOrder) {
+      return {
+        ok: false,
+        message: 'Kode pesanan tidak ditemukan. Pastikan Anda sudah memesan terlebih dahulu.',
+      };
+    }
+
+    if (matchedOrder.paymentStatus !== 'lunas') {
+      return {
+        ok: false,
+        message: 'Hanya pesanan yang sudah berstatus LUNAS yang dapat memberikan ulasan.',
+      };
+    }
+
+    const subOrder = matchedOrder.tenantOrders.find(
+      (to) => to.tenantId === params.tenantId && to.status !== 'dibatalkan'
+    );
+    if (!subOrder) {
+      return {
+        ok: false,
+        message: 'Kode pesanan ini tidak memuat pembelian dari stan tersebut.',
+      };
+    }
+
+    if (
+      params.menuId !== '__store__' &&
+      !subOrder.items.some((it) => it.menuId === params.menuId)
+    ) {
+      return {
+        ok: false,
+        message: 'Kode pesanan ini tidak memuat pembelian menu yang dipilih.',
+      };
+    }
+
+    const alreadyReviewed = reviews.some(
+      (r) =>
+        r.verifiedOrderId?.toUpperCase() === matchedOrder.id.toUpperCase() &&
+        r.menuId === params.menuId &&
+        r.tenantId === params.tenantId
+    );
+    if (alreadyReviewed) {
+      return {
+        ok: false,
+        message: 'Struk pesanan ini sudah digunakan untuk mengulas menu/toko tersebut.',
+      };
+    }
+
     const cleanComment = params.comment.trim();
     const sentiment = classifyReviewSentiment(params.rating, cleanComment);
     const newReview: MenuReview = {
       id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       menuId: params.menuId,
       tenantId: params.tenantId,
-      customerName: params.customerName.trim() || 'Mahasiswa',
+      customerName: matchedOrder.customerName.trim() || 'Mahasiswa',
+      verifiedOrderId: matchedOrder.id,
       rating: params.rating,
       comment: cleanComment,
       sentiment,
@@ -623,7 +676,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
 
-    return newReview;
+    return { ok: true, review: newReview };
   };
 
   const addToCart = (item: MenuItem, notes: string = '') => {

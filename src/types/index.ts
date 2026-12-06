@@ -67,6 +67,7 @@ export interface MenuReview {
   menuId: string;
   tenantId: string;
   customerName: string;
+  verifiedOrderId?: string;
   rating: number;
   comment: string;
   sentiment: 'positive' | 'negative';
