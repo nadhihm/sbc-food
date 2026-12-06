@@ -51,6 +51,40 @@ let sharedAudioCtx: AudioContext | null = null;
 let cachedIndonesianVoice: SpeechSynthesisVoice | null = null;
 let cachedLocalIndonesianVoice: SpeechSynthesisVoice | null = null;
 let speechPrimed = false;
+let activeSpeechSessionId = 0;
+let activeAttemptId = 0;
+let intentionallyStoppedSpeech = false;
+let activeKeepAliveTimer: ReturnType<typeof setInterval> | null = null;
+let activeSpeechWatchdog: ReturnType<typeof setTimeout> | null = null;
+let activeSpeechRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearSpeechTimers() {
+  if (activeKeepAliveTimer) {
+    clearInterval(activeKeepAliveTimer);
+    activeKeepAliveTimer = null;
+  }
+  if (activeSpeechWatchdog) {
+    clearTimeout(activeSpeechWatchdog);
+    activeSpeechWatchdog = null;
+  }
+  if (activeSpeechRetryTimer) {
+    clearTimeout(activeSpeechRetryTimer);
+    activeSpeechRetryTimer = null;
+  }
+}
+
+function stopKitchenSpeech() {
+  intentionallyStoppedSpeech = true;
+  activeSpeechSessionId += 1;
+  clearSpeechTimers();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore
+    }
+  }
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -60,6 +94,15 @@ function getAudioContext(): AudioContext | null {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (AudioCtx) {
       sharedAudioCtx = new AudioCtx();
+      sharedAudioCtx.onstatechange = () => {
+        if (
+          sharedAudioCtx &&
+          (sharedAudioCtx.state === 'suspended' ||
+            (sharedAudioCtx.state as string) === 'interrupted')
+        ) {
+          sharedAudioCtx.resume().catch(() => {});
+        }
+      };
     }
   }
   return sharedAudioCtx;
@@ -197,18 +240,32 @@ function unlockKitchenAudio(fromUserGesture = false): Promise<void> {
   return Promise.resolve();
 }
 
+function getRemainingSpeechText(fullText: string, charIndex: number): string {
+  if (charIndex <= 15 || charIndex >= fullText.length - 10) {
+    return fullText;
+  }
+  let wordStart = charIndex;
+  while (wordStart > 0 && fullText[wordStart - 1] !== ' ') {
+    wordStart -= 1;
+  }
+  const sliced = fullText.slice(wordStart).trim();
+  return sliced.length >= 8 ? sliced : fullText;
+}
+
 function speakIndonesian(text: string, onStarted?: () => void) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     loadIndonesianVoice();
     const synth = window.speechSynthesis;
+    const sessionId = ++activeSpeechSessionId;
+    clearSpeechTimers();
+
     let startedNotified = false;
-    let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 
     const notifyStarted = () => {
-      if (watchdogTimer) {
-        clearTimeout(watchdogTimer);
-        watchdogTimer = null;
+      if (activeSpeechWatchdog) {
+        clearTimeout(activeSpeechWatchdog);
+        activeSpeechWatchdog = null;
       }
       if (!startedNotified) {
         startedNotified = true;
@@ -216,8 +273,17 @@ function speakIndonesian(text: string, onStarted?: () => void) {
       }
     };
 
-    const triggerSpeak = (mode: 'preferred' | 'local_fallback') => {
-      const utterance = new SpeechSynthesisUtterance(text);
+    const triggerSpeak = (
+      currentText: string,
+      mode: 'preferred' | 'local_fallback',
+      retryCount: number
+    ) => {
+      if (activeSpeechSessionId !== sessionId || intentionallyStoppedSpeech) return;
+
+      const attemptId = ++activeAttemptId;
+      clearSpeechTimers();
+
+      const utterance = new SpeechSynthesisUtterance(currentText);
       utterance.lang = 'id-ID';
       if (mode === 'preferred' && cachedIndonesianVoice) {
         utterance.voice = cachedIndonesianVoice;
@@ -232,23 +298,83 @@ function speakIndonesian(text: string, onStarted?: () => void) {
       (window as unknown as { __sbcActiveUtterance?: SpeechSynthesisUtterance }).__sbcActiveUtterance =
         utterance;
 
-      utterance.onstart = () => notifyStarted();
-      utterance.onerror = () => {
-        if (watchdogTimer) {
-          clearTimeout(watchdogTimer);
-          watchdogTimer = null;
+      let utteranceStartedAt = 0;
+      let lastCharIndex = 0;
+      let handledEnd = false;
+      const minExpectedMs = Math.min(2800, Math.max(550, Math.round(currentText.length * 24)));
+
+      const isCurrentAttempt = () =>
+        activeSpeechSessionId === sessionId &&
+        activeAttemptId === attemptId &&
+        !intentionallyStoppedSpeech;
+
+      activeKeepAliveTimer = setInterval(() => {
+        if (!isCurrentAttempt()) {
+          clearSpeechTimers();
+          return;
         }
-        if (mode === 'preferred') {
-          synth.cancel();
-          setTimeout(() => triggerSpeak('local_fallback'), 60);
+        if (synth.paused) {
+          synth.resume();
+        }
+      }, 250);
+
+      utterance.onstart = () => {
+        if (!isCurrentAttempt()) return;
+        utteranceStartedAt = Date.now();
+        notifyStarted();
+      };
+
+      utterance.onboundary = (ev) => {
+        if (!isCurrentAttempt()) return;
+        if (typeof ev.charIndex === 'number' && ev.charIndex > lastCharIndex) {
+          lastCharIndex = ev.charIndex;
         }
       };
 
+      utterance.onpause = () => {
+        if (isCurrentAttempt()) {
+          synth.resume();
+        }
+      };
+
+      const scheduleContinue = (nextMode: 'preferred' | 'local_fallback') => {
+        if (handledEnd || !isCurrentAttempt()) return;
+        handledEnd = true;
+        clearSpeechTimers();
+        if (retryCount >= 3) return;
+        const remaining = getRemainingSpeechText(currentText, lastCharIndex);
+        activeSpeechRetryTimer = setTimeout(() => {
+          triggerSpeak(remaining, nextMode, retryCount + 1);
+        }, 420);
+      };
+
+      utterance.onerror = () => {
+        if (!isCurrentAttempt()) {
+          return;
+        }
+        const nextMode = mode === 'preferred' ? 'local_fallback' : mode;
+        scheduleContinue(nextMode);
+      };
+
+      utterance.onend = () => {
+        if (handledEnd || !isCurrentAttempt()) {
+          return;
+        }
+        const elapsed = utteranceStartedAt > 0 ? Date.now() - utteranceStartedAt : 0;
+        // If another notification/audio stream interrupted TTS abruptly before it could finish, resume it
+        if (utteranceStartedAt === 0 || elapsed < minExpectedMs) {
+          scheduleContinue(mode);
+          return;
+        }
+        handledEnd = true;
+        clearSpeechTimers();
+      };
+
       if (mode === 'preferred') {
-        watchdogTimer = setTimeout(() => {
-          if (!startedNotified) {
+        activeSpeechWatchdog = setTimeout(() => {
+          if (isCurrentAttempt() && utteranceStartedAt === 0) {
             synth.cancel();
-            triggerSpeak('local_fallback');
+            triggerSpeak(currentText, 'local_fallback', retryCount + 1);
           }
         }, 1200);
       }
@@ -257,11 +383,13 @@ function speakIndonesian(text: string, onStarted?: () => void) {
       synth.speak(utterance);
     };
 
+    intentionallyStoppedSpeech = false;
     if (synth.speaking || synth.pending) {
+      activeAttemptId += 1;
       synth.cancel();
-      setTimeout(() => triggerSpeak('preferred'), 80);
+      activeSpeechRetryTimer = setTimeout(() => triggerSpeak(text, 'preferred', 0), 80);
     } else {
-      triggerSpeak('preferred');
+      triggerSpeak(text, 'preferred', 0);
     }
   } catch {
     // Speech synthesis unavailable
@@ -1167,8 +1295,8 @@ export default function StanKitchenPage() {
                       'Oke, suara asisten dapur sudah aktif ya!'
                     );
                     showToast('Suara asisten dapur aktif.');
-                  } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                    window.speechSynthesis.cancel();
+                  } else {
+                    stopKitchenSpeech();
                     showToast('Suara bel dapur dibisukan.');
                   }
                 }}
