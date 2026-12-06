@@ -194,7 +194,6 @@ function buildReadyCallSpeech(
 function buildUnexecutedReminderSpeech(
   customerName: string,
   tableNumber: string,
-  elapsedMins: number,
   items: Array<{ menuName: string; quantity: number; notes?: string }>
 ): string {
   const cleanName = customerName.trim();
@@ -207,7 +206,7 @@ function buildUnexecutedReminderSpeech(
       ? 'pesanan bungkus'
       : `untuk Meja ${tableNumber}`;
   const itemsPhrase = formatSpokenOrderItems(items);
-  return `Perhatian dapur! Pesanan ${whoPhrase}, ${locationPhrase} sudah menunggu ${elapsedMins} menit dan belum dimasak. Pesanannya: ${itemsPhrase}. Segera dieksekusi ya!`;
+  return `Halo kak! Pesanan ${whoPhrase}, ${locationPhrase} masih menunggu nih. Pesanannya: ${itemsPhrase}. Segera eksekusi ya!`;
 }
 
 function unlockKitchenAudio(fromUserGesture = false): Promise<void> {
@@ -959,18 +958,12 @@ export default function StanKitchenPage() {
     // Avoid colliding if a fresh incoming order announcement was just queued in the last 3 seconds
     if (Date.now() - lastPlaybackAttemptRef.current < 3000) return;
 
-    const elapsedMins = getElapsedMinutes(
-      targetOrder.createdAtTimestamp,
-      targetOrder.createdAt,
-      nowMs
-    );
     const speech = buildUnexecutedReminderSpeech(
       targetOrder.customerName,
       targetOrder.tableNumber,
-      elapsedMins,
       targetOrder.subOrder.items
     );
-    const toastMsg = `⏰ Pengingat ${elapsedMins} menit: Pesanan ${targetOrder.customerName} (${formatTableLabel(targetOrder.tableNumber)}) belum dieksekusi!`;
+    const toastMsg = `⏰ Pengingat: Pesanan ${targetOrder.customerName} (${formatTableLabel(targetOrder.tableNumber)}) masih menunggu — segera eksekusi!`;
 
     lastRemindedAtRef.current[targetOrder.orderId] = nowMs;
     try {
