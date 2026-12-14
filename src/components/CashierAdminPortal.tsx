@@ -258,7 +258,11 @@ export default function CashierAdminPortal({
       const saved = localStorage.getItem(authStorageKey);
       if (saved) {
         const parsed = JSON.parse(saved) as CashierSession;
-        if (parsed && parsed.username && (!isAdminPortal || parsed.role === 'admin_blu')) {
+        if (
+          parsed &&
+          parsed.username &&
+          (isAdminPortal ? parsed.role === 'admin_blu' : parsed.role === 'kasir')
+        ) {
           setCurrentUser(parsed);
         }
       }
@@ -399,6 +403,11 @@ export default function CashierAdminPortal({
         return;
       }
 
+      if (!isAdminPortal && data.user.role !== 'kasir') {
+        setLoginError('Akun Admin BLU hanya dapat masuk melalui portal /admin.');
+        return;
+      }
+
       unlockKasirAudio();
       setCurrentUser(data.user);
       setActiveTab(defaultTab);
@@ -448,7 +457,7 @@ export default function CashierAdminPortal({
   );
 
   useEffect(() => {
-    if (!currentUser || !isOrdersReady) return;
+    if (!currentUser || !isOrdersReady || isAdminPortal) return;
 
     let persisted = new Set<string>();
     try {
@@ -489,7 +498,7 @@ export default function CashierAdminPortal({
     } catch {
       // Fallback
     }
-  }, [pendingCashOrders, currentUser, isOrdersReady, soundEnabled, showToast]);
+  }, [pendingCashOrders, currentUser, isOrdersReady, isAdminPortal, soundEnabled, showToast]);
 
   const filteredOrders = useMemo(() => {
     const base =
@@ -771,16 +780,16 @@ export default function CashierAdminPortal({
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-blue-50 text-blue-900 text-xs font-bold mb-2 border border-blue-200">
               <GraduationCap className="w-3.5 h-3.5 text-blue-700" />
               <span>
-                {isAdminPortal ? 'ADMIN KEUANGAN BLU UIN RF' : 'KASIR SENTRAL & ADMIN BLU UIN RF'}
+                {isAdminPortal ? 'ADMIN KEUANGAN BLU UIN RF' : 'LOKET KASIR SENTRAL UIN RF'}
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-blue-950">
-              {isAdminPortal ? 'Login Portal Admin BLU' : 'Login Portal Kasir BLU'}
+              {isAdminPortal ? 'Login Portal Admin BLU' : 'Login Loket Kasir Sentral'}
             </h2>
             <p className="text-xs text-slate-500 mt-1">
               {isAdminPortal
-                ? 'Pusat kendali keuangan, persentase bagi hasil BLU, status stan, & audit transaksi Sentra SBC Food.'
-                : 'Otoritas khusus verifikasi pembayaran tunai & pelaporan omzet Sentra SBC Food.'}
+                ? 'Pusat kendali keuangan, persentase bagi hasil BLU, katalog menu, akun pengguna, & status stan.'
+                : 'Otoritas khusus petugas kasir untuk verifikasi pembayaran tunai & pesanan langsung di loket.'}
             </p>
           </div>
 
@@ -803,7 +812,7 @@ export default function CashierAdminPortal({
                 htmlFor="kasir-username"
                 className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
               >
-                Username Kasir / BLU
+                {isAdminPortal ? 'Username Admin BLU' : 'Username Kasir Loket'}
               </label>
               <div className="relative">
                 <User
@@ -1011,17 +1020,6 @@ export default function CashierAdminPortal({
               </button>
             )}
 
-            {isAdminPortal && (
-              <Link
-                href="/kasir"
-                className="px-2.5 py-1.5 rounded-lg bg-blue-900/80 hover:bg-blue-800 text-blue-100 border border-blue-700 text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Wallet className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="hidden sm:inline">Loket Kasir</span>
-                <span className="sm:hidden">Kasir</span>
-              </Link>
-            )}
-
             <button
               type="button"
               onClick={handleLogout}
@@ -1067,20 +1065,31 @@ export default function CashierAdminPortal({
             </h2>
             <p className="text-xs text-blue-200 mt-0.5">
               {isAdminBlu
-                ? 'Pantau omzet seluruh stan, atur persentase bagi hasil BLU, kontrol status stan, dan audit transaksi.'
+                ? 'Kelola omzet & bagi hasil BLU, katalog menu seluruh stan, akun pengguna, dan operasional stan.'
                 : 'Verifikasi pembayaran tunai mahasiswa, layani pemesanan langsung di loket, dan cetak struk resmi.'}
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3">
-            <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
-              <span className="text-[10px] text-amber-200 block font-bold uppercase tracking-wider">
-                Menunggu Bayar
-              </span>
-              <span className="text-lg sm:text-xl font-black text-amber-300">
-                {pendingCashOrders.length} Pesanan
-              </span>
-            </div>
+            {isAdminPortal ? (
+              <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
+                <span className="text-[10px] text-amber-200 block font-bold uppercase tracking-wider">
+                  Stan &amp; Katalog
+                </span>
+                <span className="text-lg sm:text-xl font-black text-amber-300">
+                  {tenants.filter((t) => isTenantOpen(t.id)).length}/{tenants.length} Stan • {menuItems.length} Menu
+                </span>
+              </div>
+            ) : (
+              <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
+                <span className="text-[10px] text-amber-200 block font-bold uppercase tracking-wider">
+                  Menunggu Bayar
+                </span>
+                <span className="text-lg sm:text-xl font-black text-amber-300">
+                  {pendingCashOrders.length} Pesanan
+                </span>
+              </div>
+            )}
 
             <div className="bg-white/10 backdrop-blur-xs border border-white/10 rounded-lg px-3 sm:px-4 py-2.5 text-center">
               <span className="text-[10px] text-blue-200 block font-bold uppercase tracking-wider">
@@ -2567,7 +2576,7 @@ export default function CashierAdminPortal({
                 <History className="w-4 h-4 text-blue-900" />
                 <div>
                   <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                    Jejak Audit Verifikasi Kasir (*Audit Trail*)
+                    Jejak Audit Verifikasi Kasir (Audit Trail)
                   </h3>
                   <p className="text-xs text-slate-500">
                     Catatan petugas yang mengesahkan transaksi tunai & walk-in pada perangkat ini.
