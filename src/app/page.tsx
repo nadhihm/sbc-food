@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import Header from '@/components/Header';
 import Banner from '@/components/Banner';
 import TenantFilter from '@/components/TenantFilter';
@@ -422,6 +423,23 @@ export default function Home() {
           )}
         </div>
       </main>
+
+      <footer className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 border-t border-slate-200 mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span>SBC Food • Sentra Kuliner Terpadu UIN Raden Fatah Palembang</span>
+        <div className="flex items-center gap-3 font-bold">
+          <Link href="/stan" className="text-slate-600 hover:text-blue-900 transition">
+            Portal Dapur Stan
+          </Link>
+          <span className="text-slate-300">•</span>
+          <Link href="/kasir" className="text-slate-600 hover:text-blue-900 transition">
+            Loket Kasir
+          </Link>
+          <span className="text-slate-300">•</span>
+          <Link href="/admin" className="text-blue-900 hover:underline transition">
+            Admin BLU
+          </Link>
+        </div>
+      </footer>
 
       <AnimatePresence>
         {totalItems > 0 && (
