@@ -116,7 +116,7 @@ VALUES
   ('t-3d', 'Kantin 3D', 'Pempek, Tekwan & Jajanan', 'Stan 01 - Sayap Kanan', 4.8, true, '🍲', 'A'),
   ('t-pempek', 'Ayam Geprek Mbak''e', 'Ayam Geprek, Nasi Goreng & Rice Bowl', 'Stan 03 - Tengah', 4.9, true, '🍗', 'B'),
   ('t-jus', 'Kedai Mama Focus B', 'Aneka Jus Buah, Minuman Segar & Hangat', 'Stan 05 - Sayap Kiri', 4.8, true, '🥤', 'C'),
-  ('t-kopi', 'SBC Coffee & Toast', 'Kopi & Roti Bakar', 'Stan 07 - Pintu Masuk', 4.8, true, '☕', 'D')
+  ('t-kopi', 'Martabak dan Takoyaki 73', 'Martabak, Takoyaki & Okonomiyaki', 'Stan 07 - Pintu Masuk', 4.8, true, '🥞', 'D')
 ON CONFLICT (id) DO NOTHING;
 
 -- Seed Akun Stan Resmi
@@ -199,9 +199,20 @@ VALUES
   ('m-jus-51', 't-jus', 'Cappucino (Hangat)', 'Cappuccino panas aromatik dan creamy.', 6000, 'minuman', '/images/focus/m-jus-51.svg', false, true, 0),
   ('m-jus-52', 't-jus', 'Milo (Hangat)', 'Coklat malt Milo hangat manis dan nikmat.', 6000, 'minuman', '/images/focus/m-jus-52.svg', false, true, 0),
   ('m-jus-53', 't-jus', 'Teh Tarik (Hangat)', 'Teh tarik hangat lembut manis gurih.', 6000, 'minuman', '/images/focus/m-jus-53.svg', false, true, 0),
-  ('m-kopi-1', 't-kopi', 'Kopi Susu Aren SBC', 'Double shot espresso blend robusta Semendo dengan susu segar creamy dan sirup gula aren organik.', 12000, 'minuman', 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=600&auto=format&fit=crop&q=80', true, true, 0),
-  ('m-kopi-2', 't-kopi', 'Roti Bakar Coklat Keju Melted', 'Roti gandum tebal dipanggang renyah dengan isian cokelat lumer dan parutan keju cheddar melimpah.', 13000, 'snack', 'https://images.unsplash.com/photo-1584776296944-ab6fb57b0bdd?w=600&auto=format&fit=crop&q=80', true, true, 0),
-  ('m-kopi-3', 't-kopi', 'Dimsum Ayam Kukus Mentai (4 Pcs)', 'Dimsum ayam padat berbalut saus mentai gurih agak pedas yang ditorch wangi.', 15000, 'snack', 'https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?w=600&auto=format&fit=crop&q=80', false, true, 0)
+  ('m-kopi-1', 't-kopi', 'Martabak Telur Ayam 1', 'Martabak telur ayam 1 butir digoreng renyah gurih lengkap dengan irisan daun bawang dan saus kuah cuko/acar.', 8000, 'makanan', '/images/martabak73/martabak.jpg', true, true, 0),
+  ('m-kopi-2', 't-kopi', 'Martabak Telur Ayam 2', 'Martabak telur ayam isi 2 butir lebih tebal dan mengenyangkan, kulit krispi berbumbu gurih.', 10000, 'makanan', '/images/martabak73/martabak.jpg', true, true, 0),
+  ('m-kopi-3', 't-kopi', 'Martabak Telur Bebek 1', 'Martabak telur bebek 1 butir dengan rasa lebih gurih legit dan isian daging berbumbu khas.', 9000, 'makanan', '/images/martabak73/martabak.jpg', false, true, 0),
+  ('m-kopi-4', 't-kopi', 'Martabak Telur Bebek 2', 'Martabak spesial telur bebek 2 butir porsi mantap, renyah di luar lembut berbumbu di dalam.', 13000, 'makanan', '/images/martabak73/martabak.jpg', true, true, 0),
+  ('m-kopi-5', 't-kopi', 'Martabak Sayur', 'Martabak telur gurih dengan isian sayuran segar melimpah (kol, wortel, daun bawang) digoreng keemasan.', 15000, 'makanan', '/images/martabak73/martabak.jpg', false, true, 0),
+  ('m-kopi-6', 't-kopi', 'Martabak Takoyaki', 'Kreasi spesial martabak gurih berpadu topping saus takoyaki, mayones, dan taburan katsuobushi.', 15000, 'makanan', '/images/martabak73/martabak.jpg', false, true, 0),
+  ('m-kopi-7', 't-kopi', 'Takoyaki Sosis (Isi 5)', '5 buah takoyaki lembut isi potongan sosis gurih dengan saus spesial, mayones, dan katsuobushi.', 8000, 'snack', '/images/martabak73/takoyaki.jpg', true, true, 0),
+  ('m-kopi-8', 't-kopi', 'Takoyaki Bakso (Isi 5)', '5 buah takoyaki hangat isi bakso sapi kenyal lengkap dengan saus takoyaki gurih manis & mayo.', 8000, 'snack', '/images/martabak73/takoyaki.jpg', false, true, 0),
+  ('m-kopi-9', 't-kopi', 'Takoyaki Crabstik (Isi 5)', '5 buah takoyaki hangat isi crabstick lembut berbalut saus manis gurih, mayones, dan bonito flakes.', 8000, 'snack', '/images/martabak73/takoyaki.jpg', false, true, 0),
+  ('m-kopi-10', 't-kopi', 'Takoyaki Keju (Isi 5)', '5 buah takoyaki lembut isi keju lumer gurih dengan saus takoyaki dan mayones creamy.', 8000, 'snack', '/images/martabak73/takoyaki.jpg', true, true, 0),
+  ('m-kopi-11', 't-kopi', 'Okonomiyaki Sosis', 'Pancake gurih ala Jepang berisi kol segar & sosis dengan siraman saus okonomiyaki, mayo, dan katsuobushi.', 10000, 'makanan', '/images/martabak73/okonomiyaki.jpg', true, true, 0),
+  ('m-kopi-12', 't-kopi', 'Okonomiyaki Bakso', 'Okonomiyaki lembut tebal dengan topping bakso sapi, saus gurih manis, mayones, dan katsuobushi melimpah.', 10000, 'makanan', '/images/martabak73/okonomiyaki.jpg', false, true, 0),
+  ('m-kopi-13', 't-kopi', 'Okonomiyaki Crabstik', 'Okonomiyaki hangat dengan potongan crabstick gurih, saus spesial, dan taburan katsuobushi wangi.', 10000, 'makanan', '/images/martabak73/okonomiyaki.jpg', false, true, 0),
+  ('m-kopi-14', 't-kopi', 'Okonomiyaki Keju', 'Okonomiyaki bertekstur lembut dengan keju gurih lumer, saus okonomiyaki, dan mayones.', 10000, 'makanan', '/images/martabak73/okonomiyaki.jpg', false, true, 0)
 ON CONFLICT (id) DO NOTHING;
 
 -- Aktifkan Realtime agar pesanan dan status stok langsung masuk lintas HP

@@ -63,9 +63,12 @@ export default function VirtualConcierge() {
       } else if (q.includes('ayam') || q.includes('nasi') || q.includes('telur') || q.includes('rice') || q.includes('mbak')) {
         matched = availableMenus.filter((m) => m.tenantId === 't-pempek');
         botReply = "Menu favorit Ayam Geprek Mbak'e:";
+      } else if (q.includes('martabak') || q.includes('takoyaki') || q.includes('okonomiyaki')) {
+        matched = availableMenus.filter((m) => m.tenantId === 't-kopi');
+        botReply = 'Menu hangat favorit dari Martabak dan Takoyaki 73:';
       } else if (q.includes('minum') || q.includes('haus') || q.includes('jus') || q.includes('segar') || q.includes('kopi')) {
         matched = availableMenus.filter((m) => m.category === 'minuman');
-        botReply = 'Pelepas dahaga segar dari Kedai Mama Focus B & Kopi SBC:';
+        botReply = 'Pelepas dahaga segar dari Kedai Mama Focus B:';
       } else if (q.includes('hemat') || q.includes('murah') || q.includes('15') || q.includes('budget')) {
         matched = availableMenus.filter((m) => m.price <= 14000);
         botReply = 'Menu ramah kantong mahasiswa di bawah Rp 15.000:';
