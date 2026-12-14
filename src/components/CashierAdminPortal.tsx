@@ -215,6 +215,7 @@ export default function CashierAdminPortal({
   const [newUserType, setNewUserType] = useState<'cashier' | 'tenant'>('cashier');
   const [newUserUsername, setNewUserUsername] = useState<string>('');
   const [newUserPassword, setNewUserPassword] = useState<string>('');
+  const [newUserConfirmPassword, setNewUserConfirmPassword] = useState<string>('');
   const [newUserFullName, setNewUserFullName] = useState<string>('');
   const [newUserCashierRole, setNewUserCashierRole] = useState<'kasir' | 'admin_blu'>('kasir');
   const [newUserCounter, setNewUserCounter] = useState<string>('Loket Sentral 02');
@@ -227,6 +228,7 @@ export default function CashierAdminPortal({
 
   const [resetPwdTarget, setResetPwdTarget] = useState<PortalUserRow | null>(null);
   const [resetPwdValue, setResetPwdValue] = useState<string>('');
+  const [resetPwdConfirmValue, setResetPwdConfirmValue] = useState<string>('');
   const [resetPwdError, setResetPwdError] = useState<string>('');
   const [isSavingResetPwd, setIsSavingResetPwd] = useState<boolean>(false);
   const [deleteUserTarget, setDeleteUserTarget] = useState<PortalUserRow | null>(null);
@@ -2344,6 +2346,7 @@ export default function CashierAdminPortal({
                     setNewUserType('cashier');
                     setNewUserUsername('');
                     setNewUserPassword('');
+                    setNewUserConfirmPassword('');
                     setNewUserFullName('');
                     setNewUserCashierRole('kasir');
                     setNewUserCounter('Loket Sentral 02');
@@ -2523,6 +2526,7 @@ export default function CashierAdminPortal({
                                         onClick={() => {
                                           setResetPwdTarget(u);
                                           setResetPwdValue('');
+                                          setResetPwdConfirmValue('');
                                           setResetPwdError('');
                                         }}
                                         className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-blue-50 text-blue-900 font-bold text-[11px] cursor-pointer"
@@ -3119,6 +3123,10 @@ export default function CashierAdminPortal({
                   );
                   return;
                 }
+                if (newUserPassword !== newUserConfirmPassword) {
+                  setNewUserError('Konfirmasi password tidak cocok dengan password.');
+                  return;
+                }
 
                 setIsSavingNewUser(true);
                 try {
@@ -3331,6 +3339,9 @@ export default function CashierAdminPortal({
                 label="Password (Min. 8 Karakter)"
                 value={newUserPassword}
                 onChange={setNewUserPassword}
+                confirmLabel="Konfirmasi Password"
+                confirmValue={newUserConfirmPassword}
+                onConfirmChange={setNewUserConfirmPassword}
                 disabled={isSavingNewUser}
               />
 
@@ -3357,8 +3368,8 @@ export default function CashierAdminPortal({
 
       {resetPwdTarget && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full border border-slate-300 shadow-2xl overflow-hidden">
-            <div className="p-4 bg-blue-950 text-white flex items-center justify-between">
+          <div className="bg-white rounded-xl max-w-sm w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-amber-300" />
                 <h3 className="text-sm font-black">Reset Password Akun</h3>
@@ -3385,6 +3396,10 @@ export default function CashierAdminPortal({
                   );
                   return;
                 }
+                if (resetPwdValue !== resetPwdConfirmValue) {
+                  setResetPwdError('Konfirmasi password baru belum cocok.');
+                  return;
+                }
                 setIsSavingResetPwd(true);
                 try {
                   const { data, error } = await supabase.rpc('admin_reset_user_password', {
@@ -3407,7 +3422,7 @@ export default function CashierAdminPortal({
                   setIsSavingResetPwd(false);
                 }
               }}
-              className="p-4 space-y-3 text-xs"
+              className="p-4 space-y-3 text-xs overflow-y-auto"
             >
               {resetPwdError && (
                 <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold">
@@ -3425,6 +3440,10 @@ export default function CashierAdminPortal({
                 value={resetPwdValue}
                 onChange={setResetPwdValue}
                 placeholder="Masukkan password baru yang kuat..."
+                confirmLabel="Konfirmasi Password Baru"
+                confirmValue={resetPwdConfirmValue}
+                onConfirmChange={setResetPwdConfirmValue}
+                confirmPlaceholder="Ulangi password baru..."
                 disabled={isSavingResetPwd}
               />
               <div className="flex gap-2 pt-1">
