@@ -514,5 +514,92 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.admin_reset_user_password(
+  p_account_type TEXT,
+  p_username TEXT,
+  p_new_password TEXT
+)
+RETURNS TABLE (
+  ok BOOLEAN,
+  message TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user TEXT := LOWER(TRIM(p_username));
+BEGIN
+  IF v_user = '' OR LENGTH(TRIM(p_new_password)) < 6 THEN
+    RETURN QUERY SELECT false, 'Password baru minimal 6 karakter wajib diisi.';
+    RETURN;
+  END IF;
+
+  IF p_account_type = 'cashier' THEN
+    UPDATE public.cashier_accounts
+    SET password_hash = crypt(p_new_password, gen_salt('bf'))
+    WHERE LOWER(username) = v_user;
+    IF NOT FOUND THEN
+      RETURN QUERY SELECT false, 'Akun kasir/admin tidak ditemukan.';
+      RETURN;
+    END IF;
+  ELSE
+    UPDATE public.tenant_accounts
+    SET password_hash = crypt(p_new_password, gen_salt('bf'))
+    WHERE LOWER(username) = v_user;
+    IF NOT FOUND THEN
+      RETURN QUERY SELECT false, 'Akun stan tidak ditemukan.';
+      RETURN;
+    END IF;
+  END IF;
+
+  RETURN QUERY SELECT true, 'Password berhasil diperbarui.';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_delete_cashier_user(
+  p_username TEXT,
+  p_actor_username TEXT
+)
+RETURNS TABLE (
+  ok BOOLEAN,
+  message TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user TEXT := LOWER(TRIM(p_username));
+  v_actor TEXT := LOWER(TRIM(p_actor_username));
+  v_target_role TEXT;
+  v_admin_count INTEGER;
+BEGIN
+  IF v_user = v_actor THEN
+    RETURN QUERY SELECT false, 'Tidak dapat menghapus akun yang sedang dipakai login.';
+    RETURN;
+  END IF;
+
+  SELECT role INTO v_target_role
+  FROM public.cashier_accounts
+  WHERE LOWER(username) = v_user;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, 'Akun petugas tidak ditemukan.';
+    RETURN;
+  END IF;
+
+  IF v_target_role = 'admin_blu' THEN
+    SELECT COUNT(*) INTO v_admin_count FROM public.cashier_accounts WHERE role = 'admin_blu';
+    IF v_admin_count <= 1 THEN
+      RETURN QUERY SELECT false, 'Minimal harus tersisa 1 akun Admin BLU.';
+      RETURN;
+    END IF;
+  END IF;
+
+  DELETE FROM public.cashier_accounts WHERE LOWER(username) = v_user;
+  RETURN QUERY SELECT true, 'Akun petugas berhasil dihapus.';
+END;
+$$;
+
+
 
 

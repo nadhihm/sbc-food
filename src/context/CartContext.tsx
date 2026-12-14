@@ -108,6 +108,7 @@ interface CartContextType {
       price: number;
       description: string;
       category: 'makanan' | 'minuman' | 'snack';
+      imageUrl?: string;
     }
   ) => Promise<boolean>;
   addMenuItem: (params: {
@@ -724,6 +725,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       price: number;
       description: string;
       category: 'makanan' | 'minuman' | 'snack';
+      imageUrl?: string;
     }
   ): Promise<boolean> => {
     setMenuItems((prev) =>
@@ -735,6 +737,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               price: updates.price,
               description: updates.description,
               category: updates.category,
+              imageUrl: updates.imageUrl || m.imageUrl,
             }
           : m
       )
@@ -751,6 +754,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 price: updates.price,
                 description: updates.description,
                 category: updates.category,
+                imageUrl: updates.imageUrl || ci.menuItem.imageUrl,
               },
             }
           : ci
@@ -759,14 +763,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     if (!supabase) return true;
 
+    const dbPayload: {
+      name: string;
+      price: number;
+      description: string;
+      category: 'makanan' | 'minuman' | 'snack';
+      image_url?: string;
+    } = {
+      name: updates.name,
+      price: updates.price,
+      description: updates.description,
+      category: updates.category,
+    };
+    if (updates.imageUrl) {
+      dbPayload.image_url = updates.imageUrl;
+    }
+
     const { error } = await supabase
       .from('menus')
-      .update({
-        name: updates.name,
-        price: updates.price,
-        description: updates.description,
-        category: updates.category,
-      })
+      .update(dbPayload)
       .eq('id', menuId);
 
     if (!error) {

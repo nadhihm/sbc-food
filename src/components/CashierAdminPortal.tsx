@@ -200,6 +200,7 @@ export default function CashierAdminPortal({
   const [adminEditMenuPrice, setAdminEditMenuPrice] = useState<string>('');
   const [adminEditMenuCategory, setAdminEditMenuCategory] = useState<'makanan' | 'minuman' | 'snack'>('makanan');
   const [adminEditMenuDesc, setAdminEditMenuDesc] = useState<string>('');
+  const [adminEditMenuImageUrl, setAdminEditMenuImageUrl] = useState<string>('');
   const [adminEditMenuError, setAdminEditMenuError] = useState<string>('');
   const [isSavingAdminEditMenu, setIsSavingAdminEditMenu] = useState<boolean>(false);
 
@@ -207,6 +208,8 @@ export default function CashierAdminPortal({
   const [portalUsers, setPortalUsers] = useState<PortalUserRow[]>([]);
   const [usersLoading, setUsersLoading] = useState<boolean>(false);
   const [usersRpcError, setUsersRpcError] = useState<string>('');
+  const [userSearchQuery, setUserSearchQuery] = useState<string>('');
+  const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'admin_blu' | 'kasir' | 'stan'>('all');
   const [adminAddUserOpen, setAdminAddUserOpen] = useState<boolean>(false);
   const [newUserType, setNewUserType] = useState<'cashier' | 'tenant'>('cashier');
   const [newUserUsername, setNewUserUsername] = useState<string>('');
@@ -220,6 +223,13 @@ export default function CashierAdminPortal({
   const [newUserQueuePrefix, setNewUserQueuePrefix] = useState<string>('E');
   const [newUserError, setNewUserError] = useState<string>('');
   const [isSavingNewUser, setIsSavingNewUser] = useState<boolean>(false);
+
+  const [resetPwdTarget, setResetPwdTarget] = useState<PortalUserRow | null>(null);
+  const [resetPwdValue, setResetPwdValue] = useState<string>('');
+  const [resetPwdError, setResetPwdError] = useState<string>('');
+  const [isSavingResetPwd, setIsSavingResetPwd] = useState<boolean>(false);
+  const [deleteUserTarget, setDeleteUserTarget] = useState<PortalUserRow | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState<boolean>(false);
 
   // Walk-In POS state
   const [walkInTenantFilter, setWalkInTenantFilter] = useState<string>('all');
@@ -269,6 +279,10 @@ export default function CashierAdminPortal({
       const savedAudit = localStorage.getItem(STORAGE_KEY_KASIR_AUDIT);
       if (savedAudit) {
         setAuditMap(JSON.parse(savedAudit));
+      }
+      const savedBluPct = localStorage.getItem('sbc_blu_fee_percent_v1');
+      if (savedBluPct && [5, 10, 15].includes(Number(savedBluPct))) {
+        setBluFeePercent(Number(savedBluPct));
       }
     } catch {
       // Fallback
@@ -1975,7 +1989,14 @@ export default function CashierAdminPortal({
                       <button
                         key={pct}
                         type="button"
-                        onClick={() => setBluFeePercent(pct)}
+                        onClick={() => {
+                          setBluFeePercent(pct);
+                          try {
+                            localStorage.setItem('sbc_blu_fee_percent_v1', String(pct));
+                          } catch {
+                            // Fallback
+                          }
+                        }}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
                           bluFeePercent === pct
                             ? 'bg-blue-900 text-white border-blue-900'
@@ -2256,6 +2277,7 @@ export default function CashierAdminPortal({
                             setAdminEditMenuPrice(formatThousandsInput(String(m.price)));
                             setAdminEditMenuCategory(m.category);
                             setAdminEditMenuDesc(m.description);
+                            setAdminEditMenuImageUrl(m.imageUrl);
                             setAdminEditMenuError('');
                           }}
                           className="p-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
@@ -2301,17 +2323,17 @@ export default function CashierAdminPortal({
           </div>
         )}
 
-        {/* TAB ADMIN: KELOLA USER & AKUN STAN */}
+        {/* TAB ADMIN: USER MANAGEMENT (STAN, KASIR & ADMIN BLU) */}
         {activeTab === 'users' && isAdminBlu && (
           <div className="space-y-4">
             <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
                 <div>
                   <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                    Manajemen Akun Pengguna (Stan, Kasir &amp; Admin BLU)
+                    User Management (Admin BLU, Kasir &amp; Pengelola Stan)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Tambahkan akun petugas kasir/admin baru atau daftarkan stan kantin baru beserta akun login dapurnya.
+                    Kelola seluruh akun pengguna portal: tambah akun petugas atau stan baru, reset password, dan kelola hak akses.
                   </p>
                 </div>
 
@@ -2342,13 +2364,49 @@ export default function CashierAdminPortal({
                 <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="block">Fungsi RPC Manajemen User Belum Dipasang di Database</strong>
-                    <span>
-                      Jalankan bagian nomor 9 (<code>admin_list_portal_users</code>, <code>admin_create_cashier_user</code>, <code>admin_create_tenant_with_account</code>) dari file <code>supabase/schema.sql</code> di SQL Editor Supabase agar penambahan user tersimpan otomatis.
-                    </span>
+                    <strong className="block">Sinkronisasi Database User Terbatas</strong>
+                    <span>{usersRpcError}</span>
                   </div>
                 </div>
               )}
+
+              {/* Search & Role Filter */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={userSearchQuery}
+                    onChange={(e) => setUserSearchQuery(e.target.value)}
+                    placeholder="Cari nama, username, atau lokasi..."
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'Semua' },
+                      { id: 'admin_blu', label: 'Admin BLU' },
+                      { id: 'kasir', label: 'Kasir Loket' },
+                      { id: 'stan', label: 'Dapur Stan' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setUserRoleFilter(f.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                        userRoleFilter === f.id
+                          ? 'bg-blue-900 text-white border-blue-900'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {usersLoading ? (
                 <div className="py-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
@@ -2356,159 +2414,142 @@ export default function CashierAdminPortal({
                   <span>Memuat daftar akun...</span>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {/* Cashier & Admin Users */}
-                  <div className="border border-slate-200 rounded-lg overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-                        Akun Kasir &amp; Admin BLU
-                      </span>
-                      <span className="text-[11px] font-bold text-blue-900">
-                        {
-                          (portalUsers.length > 0
-                            ? portalUsers.filter((u) => u.account_type === 'cashier')
-                            : [
-                                {
-                                  account_type: 'cashier' as const,
-                                  username: 'kasir01',
-                                  display_name: 'Petugas Kasir Loket 1',
-                                  role: 'kasir' as const,
-                                  location_label: 'Loket Sentral 01',
-                                  tenant_id: null,
-                                },
-                                {
-                                  account_type: 'cashier' as const,
-                                  username: 'adminblu',
-                                  display_name: 'Pengelola Sentra BLU',
-                                  role: 'admin_blu' as const,
-                                  location_label: 'Kantor Pengelola SBC',
-                                  tenant_id: null,
-                                },
-                              ]
-                          ).length
-                        }{' '}
-                        Akun
-                      </span>
-                    </div>
-                    <div className="divide-y divide-slate-200">
-                      {(portalUsers.length > 0
-                        ? portalUsers.filter((u) => u.account_type === 'cashier')
-                        : [
-                            {
-                              account_type: 'cashier' as const,
-                              username: 'kasir01',
-                              display_name: 'Petugas Kasir Loket 1',
-                              role: 'kasir' as const,
-                              location_label: 'Loket Sentral 01',
-                              tenant_id: null,
-                            },
-                            {
-                              account_type: 'cashier' as const,
-                              username: 'adminblu',
-                              display_name: 'Pengelola Sentra BLU',
-                              role: 'admin_blu' as const,
-                              location_label: 'Kantor Pengelola SBC',
-                              tenant_id: null,
-                            },
-                          ]
-                      ).map((u) => (
-                        <div
-                          key={`cashier-${u.username}`}
-                          className="p-3 flex items-center justify-between gap-2 text-xs bg-white"
-                        >
-                          <div className="min-w-0">
-                            <span className="font-bold text-slate-900 block truncate">
-                              {u.display_name}
-                            </span>
-                            <span className="text-[11px] text-slate-500">
-                              Username: <strong className="font-mono text-blue-950">{u.username}</strong> •{' '}
-                              {u.location_label}
-                            </span>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
-                              u.role === 'admin_blu'
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                                : 'bg-blue-50 text-blue-900 border border-blue-200'
-                            }`}
-                          >
-                            {u.role === 'admin_blu' ? 'ADMIN BLU' : 'KASIR'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                (() => {
+                  const fallbackUsers: PortalUserRow[] = [
+                    {
+                      account_type: 'cashier',
+                      username: 'kasir01',
+                      display_name: 'Petugas Kasir Loket 1',
+                      role: 'kasir',
+                      location_label: 'Loket Sentral 01',
+                      tenant_id: null,
+                    },
+                    {
+                      account_type: 'cashier',
+                      username: 'adminblu',
+                      display_name: 'Pengelola Sentra BLU',
+                      role: 'admin_blu',
+                      location_label: 'Kantor Pengelola SBC',
+                      tenant_id: null,
+                    },
+                    ...tenants.map((t) => ({
+                      account_type: 'tenant' as const,
+                      username:
+                        t.id === 't-3d'
+                          ? 'kantin3d'
+                          : t.id === 't-pempek'
+                            ? 'pempek'
+                            : t.id === 't-jus'
+                              ? 'jus'
+                              : t.id === 't-kopi'
+                                ? 'kopi'
+                                : t.id,
+                      display_name: t.name,
+                      role: 'stan' as const,
+                      location_label: t.location,
+                      tenant_id: t.id,
+                    })),
+                  ];
 
-                  {/* Tenant / Stan Users */}
-                  <div className="border border-slate-200 rounded-lg overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-                        Akun Mitra Dapur Stan (/stan)
-                      </span>
-                      <span className="text-[11px] font-bold text-blue-900">
-                        {
-                          (portalUsers.length > 0
-                            ? portalUsers.filter((u) => u.account_type === 'tenant')
-                            : tenants.map((t) => ({
-                                account_type: 'tenant' as const,
-                                username:
-                                  t.id === 't-3d'
-                                    ? 'kantin3d'
-                                    : t.id === 't-pempek'
-                                      ? 'pempek'
-                                      : t.id === 't-jus'
-                                        ? 'jus'
-                                        : 'kopi',
-                                display_name: t.name,
-                                role: 'stan' as const,
-                                location_label: t.location,
-                                tenant_id: t.id,
-                              }))
-                          ).length
-                        }{' '}
-                        Stan
-                      </span>
+                  const allUsers = portalUsers.length > 0 ? portalUsers : fallbackUsers;
+                  const q = userSearchQuery.trim().toLowerCase();
+                  const filteredUsers = allUsers.filter((u) => {
+                    const matchRole = userRoleFilter === 'all' || u.role === userRoleFilter;
+                    const matchQuery =
+                      !q ||
+                      u.username.toLowerCase().includes(q) ||
+                      u.display_name.toLowerCase().includes(q) ||
+                      u.location_label.toLowerCase().includes(q);
+                    return matchRole && matchQuery;
+                  });
+
+                  return (
+                    <div className="border border-slate-200 rounded-lg overflow-hidden">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase tracking-wider text-[11px]">
+                              <th className="py-2.5 px-4 font-bold">Nama / Stan</th>
+                              <th className="py-2.5 px-3 font-bold">Username</th>
+                              <th className="py-2.5 px-3 font-bold">Peran</th>
+                              <th className="py-2.5 px-3 font-bold">Lokasi / Pos</th>
+                              <th className="py-2.5 px-4 font-bold text-right">Aksi</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {filteredUsers.length === 0 ? (
+                              <tr>
+                                <td colSpan={5} className="py-8 text-center text-slate-500 font-semibold">
+                                  Tidak ada user yang cocok dengan filter saat ini.
+                                </td>
+                              </tr>
+                            ) : (
+                              filteredUsers.map((u) => (
+                                <tr key={`${u.account_type}-${u.username}`} className="hover:bg-slate-50/70">
+                                  <td className="py-3 px-4 font-bold text-slate-900">
+                                    {u.display_name}
+                                    {u.username === currentUser.username && (
+                                      <span className="ml-2 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                                        Anda
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-3 font-mono font-bold text-blue-950">
+                                    {u.username}
+                                  </td>
+                                  <td className="py-3 px-3">
+                                    <span
+                                      className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                                        u.role === 'admin_blu'
+                                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                          : u.role === 'kasir'
+                                            ? 'bg-blue-50 text-blue-900 border border-blue-200'
+                                            : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                      }`}
+                                    >
+                                      {u.role === 'admin_blu'
+                                        ? 'ADMIN BLU'
+                                        : u.role === 'kasir'
+                                          ? 'KASIR'
+                                          : 'DAPUR STAN'}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-3 text-slate-600">{u.location_label}</td>
+                                  <td className="py-3 px-4 text-right">
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setResetPwdTarget(u);
+                                          setResetPwdValue('');
+                                          setResetPwdError('');
+                                        }}
+                                        className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-blue-50 text-blue-900 font-bold text-[11px] cursor-pointer"
+                                      >
+                                        Reset Password
+                                      </button>
+                                      {u.account_type === 'cashier' &&
+                                        u.username !== currentUser.username && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setDeleteUserTarget(u)}
+                                            className="p-1.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                                            title="Hapus akun petugas"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                    <div className="divide-y divide-slate-200">
-                      {(portalUsers.length > 0
-                        ? portalUsers.filter((u) => u.account_type === 'tenant')
-                        : tenants.map((t) => ({
-                            account_type: 'tenant' as const,
-                            username:
-                              t.id === 't-3d'
-                                ? 'kantin3d'
-                                : t.id === 't-pempek'
-                                  ? 'pempek'
-                                  : t.id === 't-jus'
-                                    ? 'jus'
-                                    : 'kopi',
-                            display_name: t.name,
-                            role: 'stan' as const,
-                            location_label: t.location,
-                            tenant_id: t.id,
-                          }))
-                      ).map((u) => (
-                        <div
-                          key={`tenant-${u.username}`}
-                          className="p-3 flex items-center justify-between gap-2 text-xs bg-white"
-                        >
-                          <div className="min-w-0">
-                            <span className="font-bold text-slate-900 block truncate">
-                              {u.display_name}
-                            </span>
-                            <span className="text-[11px] text-slate-500">
-                              Username: <strong className="font-mono text-blue-950">{u.username}</strong> •{' '}
-                              {u.location_label}
-                            </span>
-                          </div>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
-                            DAPUR STAN
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                  );
+                })()
               )}
             </div>
           </div>
@@ -2576,17 +2617,17 @@ export default function CashierAdminPortal({
                 <History className="w-4 h-4 text-blue-900" />
                 <div>
                   <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                    Jejak Audit Verifikasi Kasir (Audit Trail)
+                    Riwayat Transaksi Lunas &amp; Audit BLU
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Catatan petugas yang mengesahkan transaksi tunai & walk-in pada perangkat ini.
+                    Seluruh transaksi yang telah berstatus LUNAS dari database Sentra SBC (lintas perangkat kasir &amp; QRIS).
                   </p>
                 </div>
               </div>
 
-              {auditHistoryList.length === 0 ? (
+              {paidOrders.length === 0 && auditHistoryList.length === 0 ? (
                 <p className="text-xs text-slate-500 py-6 text-center">
-                  Belum ada log verifikasi kasir yang tercatat.
+                  Belum ada transaksi lunas yang tercatat.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
@@ -2595,30 +2636,57 @@ export default function CashierAdminPortal({
                       <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] uppercase">
                         <th className="py-2.5 px-3 font-bold">Kode Order</th>
                         <th className="py-2.5 px-3 font-bold">Pemesan</th>
+                        <th className="py-2.5 px-3 font-bold">Metode</th>
                         <th className="py-2.5 px-3 font-bold">Petugas Verifikator</th>
-                        <th className="py-2.5 px-3 font-bold">Jam</th>
+                        <th className="py-2.5 px-3 font-bold">Waktu</th>
                         <th className="py-2.5 px-3 font-bold text-right">Nominal</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {auditHistoryList.map((entry) => (
-                        <tr key={entry.orderId}>
-                          <td className="py-2.5 px-3 font-mono font-bold text-blue-950">
-                            {entry.orderId}
-                          </td>
-                          <td className="py-2.5 px-3 font-semibold text-slate-800">
-                            {entry.customerName}
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-700">
-                            {entry.verifiedBy}{' '}
-                            <span className="text-[10px] text-slate-500">({entry.verifiedRole})</span>
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600">{entry.verifiedAt} WIB</td>
-                          <td className="py-2.5 px-3 text-right font-black text-emerald-700">
-                            {formatRupiah(entry.totalAmount)}
-                          </td>
-                        </tr>
-                      ))}
+                      {paidOrders.slice(0, 30).map((ord) => {
+                        const audit = auditMap[ord.id];
+                        return (
+                          <tr key={ord.id}>
+                            <td className="py-2.5 px-3 font-mono font-bold text-blue-950">
+                              {ord.id}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-800">
+                              {ord.customerName}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                  ord.paymentMethod === 'qris'
+                                    ? 'bg-blue-50 text-blue-900 border border-blue-200'
+                                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                }`}
+                              >
+                                {ord.paymentMethod === 'qris' ? 'QRIS' : 'TUNAI'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-700">
+                              {audit ? (
+                                <>
+                                  {audit.verifiedBy}{' '}
+                                  <span className="text-[10px] text-slate-500">
+                                    ({audit.verifiedRole})
+                                  </span>
+                                </>
+                              ) : ord.paymentMethod === 'qris' ? (
+                                <span className="text-slate-500">Otomatis Sistem QRIS</span>
+                              ) : (
+                                <span className="text-slate-500">Kasir Loket SBC</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600">
+                              {audit?.verifiedAt ? `${audit.verifiedAt} WIB` : ord.createdAt}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-black text-emerald-700">
+                              {formatRupiah(ord.totalAmount)}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -2891,6 +2959,7 @@ export default function CashierAdminPortal({
                   price: parsedPrice,
                   description: adminEditMenuDesc.trim() || adminEditMenuTarget.description,
                   category: adminEditMenuCategory,
+                  imageUrl: adminEditMenuImageUrl.trim() || adminEditMenuTarget.imageUrl,
                 });
                 setIsSavingAdminEditMenu(false);
                 if (ok) {
@@ -2907,6 +2976,41 @@ export default function CashierAdminPortal({
                   {adminEditMenuError}
                 </div>
               )}
+
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <img
+                  src={adminEditMenuImageUrl.trim() || adminEditMenuTarget.imageUrl}
+                  alt={adminEditMenuTarget.name}
+                  className="w-16 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0"
+                />
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                    Foto Menu
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-900 border border-blue-300 text-xs font-bold cursor-pointer transition">
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    <span>Ganti Foto</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const compressed = await resizeMenuImageToDataUrl(file);
+                          setAdminEditMenuImageUrl(compressed);
+                          setAdminEditMenuError('');
+                        } catch (err) {
+                          setAdminEditMenuError(
+                            err instanceof Error ? err.message : 'Gagal memproses foto.'
+                          );
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Nama Menu
@@ -3247,6 +3351,165 @@ export default function CashierAdminPortal({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {resetPwdTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-blue-950 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-amber-300" />
+                <h3 className="text-sm font-black">Reset Password Akun</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetPwdTarget(null)}
+                className="p-1 rounded-md hover:bg-white/10 text-blue-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setResetPwdError('');
+                if (!supabase) {
+                  setResetPwdError('Koneksi database belum tersedia.');
+                  return;
+                }
+                if (resetPwdValue.trim().length < 6) {
+                  setResetPwdError('Password baru minimal 6 karakter.');
+                  return;
+                }
+                setIsSavingResetPwd(true);
+                try {
+                  const { data, error } = await supabase.rpc('admin_reset_user_password', {
+                    p_account_type: resetPwdTarget.account_type,
+                    p_username: resetPwdTarget.username,
+                    p_new_password: resetPwdValue,
+                  });
+                  if (error) {
+                    setResetPwdError(error.message);
+                    return;
+                  }
+                  const row = Array.isArray(data) ? data[0] : data;
+                  if (!row?.ok) {
+                    setResetPwdError(row?.message || 'Gagal memperbarui password.');
+                    return;
+                  }
+                  showToast(`Password untuk "${resetPwdTarget.username}" berhasil direset.`);
+                  setResetPwdTarget(null);
+                } finally {
+                  setIsSavingResetPwd(false);
+                }
+              }}
+              className="p-4 space-y-3 text-xs"
+            >
+              {resetPwdError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold">
+                  {resetPwdError}
+                </div>
+              )}
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <span className="text-slate-500 block">Akun Target:</span>
+                <strong className="text-slate-900">
+                  {resetPwdTarget.display_name} ({resetPwdTarget.username})
+                </strong>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Password Baru (Min 6 Karakter)
+                </label>
+                <input
+                  type="text"
+                  value={resetPwdValue}
+                  onChange={(e) => setResetPwdValue(e.target.value)}
+                  placeholder="Masukkan password baru..."
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono"
+                />
+              </div>
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setResetPwdTarget(null)}
+                  className="flex-1 py-2 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingResetPwd}
+                  className="flex-1 py-2 bg-blue-900 hover:bg-blue-800 text-white font-extrabold rounded-lg cursor-pointer"
+                >
+                  {isSavingResetPwd ? 'Menyimpan...' : 'Simpan Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deleteUserTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-rose-50 border-b border-rose-200 text-rose-950 flex items-center justify-between">
+              <h3 className="text-sm font-black">Hapus Akun Petugas?</h3>
+              <button
+                type="button"
+                onClick={() => setDeleteUserTarget(null)}
+                className="p-1 rounded-md hover:bg-black/5 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs text-slate-700">
+              <p>
+                Akun <strong>{deleteUserTarget.display_name}</strong> (
+                <code className="font-mono">{deleteUserTarget.username}</code>) akan dihapus dari daftar login petugas kasir/admin.
+              </p>
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setDeleteUserTarget(null)}
+                  className="flex-1 py-2 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeletingUser}
+                  onClick={async () => {
+                    if (!supabase) return;
+                    setIsDeletingUser(true);
+                    try {
+                      const { data, error } = await supabase.rpc('admin_delete_cashier_user', {
+                        p_username: deleteUserTarget.username,
+                        p_actor_username: currentUser.username,
+                      });
+                      if (error) {
+                        showToast(`Gagal menghapus akun: ${error.message}`);
+                        return;
+                      }
+                      const row = Array.isArray(data) ? data[0] : data;
+                      if (!row?.ok) {
+                        showToast(row?.message || 'Gagal menghapus akun.');
+                        return;
+                      }
+                      showToast(`Akun "${deleteUserTarget.username}" berhasil dihapus.`);
+                      setDeleteUserTarget(null);
+                      fetchPortalUsers();
+                    } finally {
+                      setIsDeletingUser(false);
+                    }
+                  }}
+                  className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-lg cursor-pointer"
+                >
+                  {isDeletingUser ? 'Menghapus...' : 'Ya, Hapus Akun'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
