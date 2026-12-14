@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment } from '@/lib/sentiment';
 import { Store, Flame, Coffee, CupSoda, Clock } from 'lucide-react';
@@ -19,10 +18,10 @@ export default function TenantFilter({
   selectedCategory,
   setSelectedCategory,
 }: TenantFilterProps) {
-  const { isTenantOpen, reviews, getTenantOperatingHours } = useCart();
+  const { tenants, isTenantOpen, reviews, getTenantOperatingHours } = useCart();
 
   const sortedTenants = useMemo(() => {
-    return TENANTS.map((tenant) => {
+    return tenants.map((tenant) => {
       const tenantReviews = reviews.filter((r) => r.tenantId === tenant.id);
       const summary = analyzeSentiment(tenantReviews, tenant.rating);
       return { tenant, summary };
@@ -32,7 +31,7 @@ export default function TenantFilter({
       }
       return b.summary.averageRating - a.summary.averageRating;
     });
-  }, [reviews]);
+  }, [tenants, reviews]);
 
   const categories = [
     { id: 'all', label: 'Semua Menu', icon: Store },
@@ -49,7 +48,7 @@ export default function TenantFilter({
             Daftar Stan SBC Food
           </span>
           <span className="text-xs sm:text-sm text-blue-900 font-bold bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200">
-            {TENANTS.length} Stan Kampus
+            {tenants.length} Stan Kampus
           </span>
         </div>
 

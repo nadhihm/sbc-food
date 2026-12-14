@@ -13,7 +13,6 @@ import OrdersHistoryModal from '@/components/OrdersHistoryModal';
 import VirtualConcierge from '@/components/VirtualConcierge';
 import MenuReviewModal from '@/components/MenuReviewModal';
 import StarRating from '@/components/StarRating';
-import { TENANTS } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment } from '@/lib/sentiment';
 import { ShoppingBag, ArrowRight, UtensilsCrossed, MessageSquareHeart, Clock } from 'lucide-react';
@@ -38,6 +37,7 @@ export default function Home() {
     totalItems,
     totalPrice,
     setActiveOrder,
+    tenants,
     menuItems,
     reviews,
     getTenantOperatingHours,
@@ -46,12 +46,12 @@ export default function Home() {
 
   const tenantSentimentMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof analyzeSentiment>>();
-    TENANTS.forEach((t) => {
+    tenants.forEach((t) => {
       const tReviews = reviews.filter((r) => r.tenantId === t.id);
       map.set(t.id, analyzeSentiment(tReviews, t.rating));
     });
     return map;
-  }, [reviews]);
+  }, [tenants, reviews]);
 
   const menuSentimentMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof analyzeSentiment>>();
@@ -109,7 +109,7 @@ export default function Home() {
   ]);
 
   const sortedStoreCards = useMemo(() => {
-    return TENANTS.map((t) => {
+    return tenants.map((t) => {
       const summary = tenantSentimentMap.get(t.id)!;
       const storePositiveComments = (summary?.positiveComments || []).filter(
         (r) => r.menuId === '__store__'
@@ -129,12 +129,12 @@ export default function Home() {
       }
       return b.summary.averageRating - a.summary.averageRating;
     });
-  }, [tenantSentimentMap]);
+  }, [tenants, tenantSentimentMap]);
 
   const selectedTenant = useMemo(() => {
     if (selectedTenantId === 'all') return null;
-    return TENANTS.find((item) => item.id === selectedTenantId) || null;
-  }, [selectedTenantId]);
+    return tenants.find((item) => item.id === selectedTenantId) || null;
+  }, [tenants, selectedTenantId]);
 
   const selectedTenantSummary = useMemo(() => {
     if (!selectedTenant) return null;

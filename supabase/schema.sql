@@ -369,4 +369,139 @@ CREATE POLICY "Public read reviews" ON public.reviews FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Allow insert verified reviews" ON public.reviews;
 CREATE POLICY "Allow insert verified reviews" ON public.reviews FOR INSERT WITH CHECK (true);
 
+-- 9. Fungsi RPC Manajemen User & Stan oleh Admin BLU (Tanpa mengekspos password_hash)
+CREATE OR REPLACE FUNCTION public.admin_list_portal_users()
+RETURNS TABLE (
+  account_type TEXT,
+  username TEXT,
+  display_name TEXT,
+  role TEXT,
+  location_label TEXT,
+  tenant_id TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    'cashier'::TEXT AS account_type,
+    ca.username,
+    ca.full_name AS display_name,
+    ca.role,
+    ca.counter AS location_label,
+    NULL::TEXT AS tenant_id
+  FROM public.cashier_accounts ca
+  UNION ALL
+  SELECT
+    'tenant'::TEXT AS account_type,
+    ta.username,
+    t.name AS display_name,
+    'stan'::TEXT AS role,
+    t.location AS location_label,
+    t.id AS tenant_id
+  FROM public.tenant_accounts ta
+  JOIN public.tenants t ON t.id = ta.tenant_id
+  ORDER BY account_type, username;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_create_cashier_user(
+  p_username TEXT,
+  p_password TEXT,
+  p_full_name TEXT,
+  p_role TEXT,
+  p_counter TEXT
+)
+RETURNS TABLE (
+  ok BOOLEAN,
+  message TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user TEXT := LOWER(TRIM(p_username));
+  v_role TEXT := CASE WHEN p_role = 'admin_blu' THEN 'admin_blu' ELSE 'kasir' END;
+  v_role_label TEXT := CASE WHEN p_role = 'admin_blu' THEN 'Admin Keuangan BLU' ELSE 'Kasir Sentral BLU' END;
+BEGIN
+  IF v_user = '' OR LENGTH(TRIM(p_password)) < 6 OR TRIM(p_full_name) = '' THEN
+    RETURN QUERY SELECT false, 'Username, nama lengkap, dan password minimal 6 karakter wajib diisi.';
+    RETURN;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.cashier_accounts WHERE LOWER(username) = v_user) THEN
+    RETURN QUERY SELECT false, 'Username sudah terdaftar di akun kasir/admin.';
+    RETURN;
+  END IF;
+
+  INSERT INTO public.cashier_accounts (username, password_hash, full_name, role, role_label, counter)
+  VALUES (
+    v_user,
+    crypt(p_password, gen_salt('bf')),
+    TRIM(p_full_name),
+    v_role,
+    v_role_label,
+    COALESCE(NULLIF(TRIM(p_counter), ''), 'Kantor Pengelola SBC')
+  );
+
+  RETURN QUERY SELECT true, 'Akun petugas berhasil ditambahkan.';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_create_tenant_with_account(
+  p_tenant_id TEXT,
+  p_tenant_name TEXT,
+  p_category TEXT,
+  p_location TEXT,
+  p_avatar TEXT,
+  p_queue_prefix TEXT,
+  p_username TEXT,
+  p_password TEXT
+)
+RETURNS TABLE (
+  ok BOOLEAN,
+  message TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user TEXT := LOWER(TRIM(p_username));
+  v_tid TEXT := LOWER(TRIM(p_tenant_id));
+BEGIN
+  IF v_tid = '' OR v_user = '' OR LENGTH(TRIM(p_password)) < 6 OR TRIM(p_tenant_name) = '' THEN
+    RETURN QUERY SELECT false, 'Nama stan, username, dan password minimal 6 karakter wajib diisi.';
+    RETURN;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.tenant_accounts WHERE LOWER(username) = v_user) THEN
+    RETURN QUERY SELECT false, 'Username stan sudah dipakai akun lain.';
+    RETURN;
+  END IF;
+
+  INSERT INTO public.tenants (id, name, category, location, rating, is_open, avatar, queue_prefix)
+  VALUES (
+    v_tid,
+    TRIM(p_tenant_name),
+    COALESCE(NULLIF(TRIM(p_category), ''), 'Kuliner Kampus'),
+    COALESCE(NULLIF(TRIM(p_location), ''), 'Stan Baru SBC'),
+    4.8,
+    true,
+    COALESCE(NULLIF(TRIM(p_avatar), ''), '🍽️'),
+    COALESCE(NULLIF(UPPER(LEFT(TRIM(p_queue_prefix), 2)), ''), 'E')
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+  INSERT INTO public.tenant_accounts (tenant_id, username, password_hash)
+  VALUES (v_tid, v_user, crypt(p_password, gen_salt('bf')))
+  ON CONFLICT (tenant_id) DO UPDATE
+  SET username = EXCLUDED.username,
+      password_hash = EXCLUDED.password_hash;
+
+  RETURN QUERY SELECT true, 'Stan & akun dapur berhasil ditambahkan.';
+END;
+$$;
+
+
 

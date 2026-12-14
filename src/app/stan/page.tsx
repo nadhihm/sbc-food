@@ -2,9 +2,14 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useCart, DEFAULT_OPERATING_HOURS } from '@/context/CartContext';
-import { TENANTS } from '@/data/mockData';
 import { MenuItem } from '@/types';
 import { supabase } from '@/lib/supabase';
+import {
+  formatThousandsInput,
+  createNeutralMenuPlaceholder,
+  resizeMenuImageToDataUrl,
+} from '@/lib/menuHelpers';
+import RupiahPriceInput from '@/components/RupiahPriceInput';
 import {
   ChefHat,
   Clock,
@@ -64,79 +69,6 @@ interface StockActivityEntry {
     | 'UBAH JAM';
   targetName: string;
   note?: string;
-}
-
-const KNOWN_TENANT_IDS = new Set(['t-3d', 't-pempek', 't-jus', 't-kopi']);
-
-function formatThousandsInput(raw: string): string {
-  const digits = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-  if (!digits) return '';
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
-
-function RupiahPriceInput({
-  value,
-  onChange,
-  placeholder = '10.000',
-}: {
-  value: string;
-  onChange: (formatted: string) => void;
-  placeholder?: string;
-}) {
-  return (
-    <div className="relative flex items-center">
-      <span className="absolute left-3 text-xs sm:text-sm font-extrabold text-slate-500 pointer-events-none select-none">
-        Rp
-      </span>
-      <input
-        type="text"
-        inputMode="numeric"
-        value={value}
-        onChange={(e) => onChange(formatThousandsInput(e.target.value))}
-        placeholder={placeholder}
-        className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold text-slate-900"
-      />
-    </div>
-  );
-}
-
-function createNeutralMenuPlaceholder(category: 'makanan' | 'minuman' | 'snack'): string {
-  const label = category === 'minuman' ? 'Minuman' : category === 'snack' ? 'Camilan' : 'Makanan';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eef2f7"/><circle cx="200" cy="126" r="42" fill="#dbeafe"/><path d="M185 110v32m10-32v14a8 8 0 0 0 16 0v-14m0 14v18" stroke="#1e3a8a" stroke-width="4" stroke-linecap="round" fill="none"/><text x="200" y="205" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#475569">${label} SBC</text></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
-function resizeMenuImageToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Format gambar tidak valid.'));
-      img.onload = () => {
-        const maxWidth = 560;
-        const maxHeight = 420;
-        let width = img.width;
-        let height = img.height;
-        const scale = Math.min(maxWidth / width, maxHeight / height, 1);
-        width = Math.max(1, Math.round(width * scale));
-        height = Math.max(1, Math.round(height * scale));
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Browser tidak mendukung pemrosesan gambar.'));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  });
 }
 
 const OPERATING_TIME_SLOTS = [
@@ -833,6 +765,7 @@ export default function StanKitchenPage() {
     orders,
     updateTenantOrderStatus,
     soldOutMenuIds,
+    tenants,
     menuItems,
     toggleTenantOpen,
     setTenantOperatingHours,
@@ -851,7 +784,7 @@ export default function StanKitchenPage() {
       const savedAuth = localStorage.getItem(STORAGE_KEY_AUTH);
       if (savedAuth) {
         const parsed = JSON.parse(savedAuth) as AuthenticatedTenant;
-        if (parsed && KNOWN_TENANT_IDS.has(parsed.tenantId)) {
+        if (parsed && parsed.tenantId && parsed.username) {
           setCurrentUser(parsed);
         }
       }
@@ -908,7 +841,7 @@ export default function StanKitchenPage() {
       }
 
       const row = Array.isArray(data) ? data[0] : data;
-      if (row && row.tenant_id && KNOWN_TENANT_IDS.has(row.tenant_id)) {
+      if (row && row.tenant_id) {
         failedAttemptsRef.current = 0;
         lockUntilMsRef.current = 0;
         const safeSession: AuthenticatedTenant = {
@@ -1054,7 +987,7 @@ export default function StanKitchenPage() {
     ? getTenantOperatingHours(currentUser.tenantId)
     : DEFAULT_OPERATING_HOURS;
   const displayAvatar = currentUser
-    ? TENANTS.find((t) => t.id === currentUser.tenantId)?.avatar || currentUser.avatar
+    ? tenants.find((t) => t.id === currentUser.tenantId)?.avatar || currentUser.avatar
     : '';
 
   const openHoursEditor = () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { MenuItem, CartItem, Order, TenantSubOrder, MenuReview } from '@/types';
+import { MenuItem, CartItem, Order, TenantSubOrder, MenuReview, Tenant } from '@/types';
 import { MENU_ITEMS, TENANTS } from '@/data/mockData';
 import { classifyReviewSentiment } from '@/lib/sentiment';
 import { supabase } from '@/lib/supabase';
@@ -83,6 +83,7 @@ interface CartContextType {
   cancelOrder: (orderId: string, reason?: 'manual' | 'expired') => void;
   closedTenants: string[];
   soldOutMenuIds: string[];
+  tenants: Tenant[];
   menuItems: MenuItem[];
   reviews: MenuReview[];
   addMenuReview: (params: {
@@ -120,6 +121,7 @@ interface CartContextType {
   }) => Promise<{ ok: boolean; item?: MenuItem; error?: string }>;
   isTenantOpen: (tenantId: string) => boolean;
   isMenuAvailable: (menuId: string, tenantId?: string) => boolean;
+  refreshCloudData: () => Promise<void>;
   syncStatus: SyncStatus;
   isOrdersReady: boolean;
 }
@@ -173,6 +175,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [showTableModal, setShowTableModal] = useState<boolean>(false);
   const [closedTenants, setClosedTenants] = useState<string[]>([]);
   const [soldOutMenuIds, setSoldOutMenuIds] = useState<string[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>(TENANTS);
   const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
   const [reviews, setReviews] = useState<MenuReview[]>([]);
   const [tenantHoursMap, setTenantHoursMap] = useState<Record<string, TenantOperatingHours>>({});
@@ -221,12 +224,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       let tenantsRes = await supabase
         .from('tenants')
-        .select('id, name, is_open, open_time, close_time, schedule_mode');
+        .select('id, name, category, location, rating, is_open, avatar, open_time, close_time, schedule_mode');
 
       if (tenantsRes.error) {
         const fallbackTenantsRes = await supabase
           .from('tenants')
-          .select('id, name, is_open');
+          .select('id, name, category, location, rating, is_open, avatar');
         tenantsRes = fallbackTenantsRes as typeof tenantsRes;
       }
 
@@ -262,6 +265,30 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
 
       setSyncStatus('connected');
+
+      const mappedTenants: Tenant[] = (
+        tenantsRes.data as Array<{
+          id: string;
+          name?: string | null;
+          category?: string | null;
+          location?: string | null;
+          rating?: number | null;
+          is_open?: boolean;
+          avatar?: string | null;
+        }>
+      ).map((t) => {
+        const fallback = TENANTS.find((ft) => ft.id === t.id);
+        return {
+          id: t.id,
+          name: t.name || fallback?.name || t.id,
+          category: t.category || fallback?.category || 'Kuliner Kampus',
+          location: t.location || fallback?.location || 'Sentra SBC',
+          rating: typeof t.rating === 'number' ? Number(t.rating) : fallback?.rating ?? 4.8,
+          isOpen: typeof t.is_open === 'boolean' ? t.is_open : true,
+          avatar: t.avatar || fallback?.avatar || '🍽️',
+        };
+      });
+      setTenants(mappedTenants);
 
       const nextClosed = tenantsRes.data
         .filter((t: { id: string; is_open: boolean }) => !t.is_open)
@@ -1398,6 +1425,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         cancelOrder,
         closedTenants,
         soldOutMenuIds,
+        tenants,
         menuItems,
         reviews,
         addMenuReview,
@@ -1410,6 +1438,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         addMenuItem,
         isTenantOpen,
         isMenuAvailable,
+        refreshCloudData: fetchCloudData,
         syncStatus,
         isOrdersReady,
       }}

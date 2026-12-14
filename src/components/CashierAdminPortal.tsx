@@ -2,13 +2,19 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { TENANTS } from '@/data/mockData';
 import { CartItem, MenuItem, Order } from '@/types';
 import {
   useCart,
   getOrderDeadlineMs,
   formatCountdownMs,
 } from '@/context/CartContext';
+import { supabase } from '@/lib/supabase';
+import {
+  formatThousandsInput,
+  createNeutralMenuPlaceholder,
+  resizeMenuImageToDataUrl,
+} from '@/lib/menuHelpers';
+import RupiahPriceInput from '@/components/RupiahPriceInput';
 import {
   Banknote,
   QrCode,
@@ -44,6 +50,12 @@ import {
   SlidersHorizontal,
   X,
   History,
+  Utensils,
+  Users,
+  ImagePlus,
+  Pencil,
+  PackageCheck,
+  PackageX,
 } from 'lucide-react';
 
 interface CashierSession {
@@ -65,6 +77,17 @@ interface AuditEntry {
   cashReceived?: number;
   changeAmount?: number;
 }
+
+interface PortalUserRow {
+  account_type: 'cashier' | 'tenant';
+  username: string;
+  display_name: string;
+  role: 'kasir' | 'admin_blu' | 'stan';
+  location_label: string;
+  tenant_id: string | null;
+}
+
+const TENANT_AVATAR_PRESETS = ['🍗', '🍲', '🥤', '☕', '🍜', '🥟', '🍱', '🍰'];
 
 const STORAGE_KEY_KASIR_AUTH = 'sbc_kasir_auth_v1';
 const STORAGE_KEY_KASIR_ANNOUNCED = 'sbc_kasir_announced_orders_v1';
@@ -143,9 +166,9 @@ export default function CashierAdminPortal({
   const [fieldsUnlocked, setFieldsUnlocked] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'loket' | 'walkin' | 'laporan' | 'kontrol'>(
-    defaultTab
-  );
+  const [activeTab, setActiveTab] = useState<
+    'loket' | 'walkin' | 'laporan' | 'menu' | 'users' | 'kontrol'
+  >(defaultTab);
   const [paymentFilter, setPaymentFilter] = useState<'pending' | 'lunas' | 'dibatalkan' | 'all'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [cashTenderedMap, setCashTenderedMap] = useState<Record<string, string>>({});
@@ -158,6 +181,45 @@ export default function CashierAdminPortal({
   // Audit & Thermal Receipt state
   const [auditMap, setAuditMap] = useState<Record<string, AuditEntry>>({});
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+
+  // Admin Menu Management state
+  const [adminMenuTenantFilter, setAdminMenuTenantFilter] = useState<string>('all');
+  const [adminMenuSearch, setAdminMenuSearch] = useState<string>('');
+  const [adminAddMenuOpen, setAdminAddMenuOpen] = useState<boolean>(false);
+  const [adminNewMenuTenantId, setAdminNewMenuTenantId] = useState<string>('t-3d');
+  const [adminNewMenuName, setAdminNewMenuName] = useState<string>('');
+  const [adminNewMenuPrice, setAdminNewMenuPrice] = useState<string>('');
+  const [adminNewMenuCategory, setAdminNewMenuCategory] = useState<'makanan' | 'minuman' | 'snack'>('makanan');
+  const [adminNewMenuDesc, setAdminNewMenuDesc] = useState<string>('');
+  const [adminNewMenuImageUrl, setAdminNewMenuImageUrl] = useState<string>('');
+  const [adminNewMenuError, setAdminNewMenuError] = useState<string>('');
+  const [isSavingAdminNewMenu, setIsSavingAdminNewMenu] = useState<boolean>(false);
+
+  const [adminEditMenuTarget, setAdminEditMenuTarget] = useState<MenuItem | null>(null);
+  const [adminEditMenuName, setAdminEditMenuName] = useState<string>('');
+  const [adminEditMenuPrice, setAdminEditMenuPrice] = useState<string>('');
+  const [adminEditMenuCategory, setAdminEditMenuCategory] = useState<'makanan' | 'minuman' | 'snack'>('makanan');
+  const [adminEditMenuDesc, setAdminEditMenuDesc] = useState<string>('');
+  const [adminEditMenuError, setAdminEditMenuError] = useState<string>('');
+  const [isSavingAdminEditMenu, setIsSavingAdminEditMenu] = useState<boolean>(false);
+
+  // Admin User Management state
+  const [portalUsers, setPortalUsers] = useState<PortalUserRow[]>([]);
+  const [usersLoading, setUsersLoading] = useState<boolean>(false);
+  const [usersRpcError, setUsersRpcError] = useState<string>('');
+  const [adminAddUserOpen, setAdminAddUserOpen] = useState<boolean>(false);
+  const [newUserType, setNewUserType] = useState<'cashier' | 'tenant'>('cashier');
+  const [newUserUsername, setNewUserUsername] = useState<string>('');
+  const [newUserPassword, setNewUserPassword] = useState<string>('');
+  const [newUserFullName, setNewUserFullName] = useState<string>('');
+  const [newUserCashierRole, setNewUserCashierRole] = useState<'kasir' | 'admin_blu'>('kasir');
+  const [newUserCounter, setNewUserCounter] = useState<string>('Loket Sentral 02');
+  const [newUserTenantCategory, setNewUserTenantCategory] = useState<string>('Kuliner Kampus');
+  const [newUserTenantLocation, setNewUserTenantLocation] = useState<string>('Stan 08 - Sayap Kanan');
+  const [newUserTenantAvatar, setNewUserTenantAvatar] = useState<string>('🍽️');
+  const [newUserQueuePrefix, setNewUserQueuePrefix] = useState<string>('E');
+  const [newUserError, setNewUserError] = useState<string>('');
+  const [isSavingNewUser, setIsSavingNewUser] = useState<boolean>(false);
 
   // Walk-In POS state
   const [walkInTenantFilter, setWalkInTenantFilter] = useState<string>('all');
@@ -180,7 +242,13 @@ export default function CashierAdminPortal({
     toggleTenantOpen,
     isTenantOpen,
     isMenuAvailable,
+    soldOutMenuIds,
+    toggleMenuAvailability,
+    addMenuItem,
+    updateMenuDetails,
+    tenants,
     menuItems,
+    refreshCloudData,
     syncStatus,
     isOrdersReady,
   } = useCart();
@@ -223,6 +291,31 @@ export default function CashierAdminPortal({
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
   }, []);
+
+  const fetchPortalUsers = useCallback(async () => {
+    if (!supabase) return;
+    setUsersLoading(true);
+    setUsersRpcError('');
+    try {
+      const { data, error } = await supabase.rpc('admin_list_portal_users');
+      if (error) {
+        setUsersRpcError(error.message);
+        setPortalUsers([]);
+      } else if (Array.isArray(data)) {
+        setPortalUsers(data as PortalUserRow[]);
+      }
+    } catch (err) {
+      setUsersRpcError(err instanceof Error ? err.message : 'Gagal memuat daftar akun.');
+    } finally {
+      setUsersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAdminPortal && currentUser && activeTab === 'users') {
+      fetchPortalUsers();
+    }
+  }, [isAdminPortal, currentUser, activeTab, fetchPortalUsers]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -383,7 +476,7 @@ export default function CashierAdminPortal({
     );
 
     if (newlyArrived.length > 0) {
-      if (soundEnabled) playKasirChime('new_cash');
+      if (!isAdminPortal && soundEnabled) playKasirChime('new_cash');
       showToast(
         `Tagihan baru masuk: ${newlyArrived[0].customerName} (${newlyArrived[0].id})`
       );
@@ -444,7 +537,7 @@ export default function CashierAdminPortal({
   const totalTenantNet = totalPaidAmount - totalBluShare;
 
   const tenantBreakdown = useMemo(() => {
-    return TENANTS.map((tenant) => {
+    return tenants.map((tenant) => {
       let txCount = 0;
       let qrisTotal = 0;
       let cashPaidTotal = 0;
@@ -481,7 +574,21 @@ export default function CashierAdminPortal({
         netForTenant,
       };
     });
-  }, [orders, bluFeePercent]);
+  }, [tenants, orders, bluFeePercent]);
+
+  const adminFilteredMenus = useMemo(() => {
+    const q = adminMenuSearch.trim().toLowerCase();
+    return menuItems.filter((m) => {
+      const matchTenant =
+        adminMenuTenantFilter === 'all' || m.tenantId === adminMenuTenantFilter;
+      const matchQuery =
+        !q ||
+        m.name.toLowerCase().includes(q) ||
+        m.description.toLowerCase().includes(q) ||
+        m.tenantName.toLowerCase().includes(q);
+      return matchTenant && matchQuery;
+    });
+  }, [menuItems, adminMenuTenantFilter, adminMenuSearch]);
 
   const walkInMenus = useMemo(() => {
     return menuItems.filter((m) => {
@@ -519,7 +626,7 @@ export default function CashierAdminPortal({
   const handleConfirmCashPayment = (ord: Order, cashReceived?: number) => {
     confirmOrderPayment(ord.id);
     recordAuditEntry(ord, cashReceived);
-    if (soundEnabled) playKasirChime('verified');
+    if (!isAdminPortal && soundEnabled) playKasirChime('verified');
     showToast(`Pembayaran ${ord.id} (${ord.customerName}) LUNAS. Tiket dapur otomatis terbuka!`);
   };
 
@@ -878,29 +985,42 @@ export default function CashierAdminPortal({
           </div>
 
           <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 border-t border-blue-900/80 sm:pt-0 sm:border-t-0 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const next = !soundEnabled;
-                setSoundEnabled(next);
-                if (next) {
-                  playKasirChime('verified');
-                  showToast('Notifikasi suara kasir diaktifkan.');
-                }
-              }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                soundEnabled
-                  ? 'bg-blue-900 border-blue-700 text-blue-100 hover:bg-blue-800'
-                  : 'bg-slate-800 border-slate-600 text-slate-400 hover:text-white'
-              }`}
-            >
-              {soundEnabled ? (
-                <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              )}
-              <span>{soundEnabled ? 'Suara On' : 'Bisu'}</span>
-            </button>
+            {!isAdminPortal && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) {
+                    playKasirChime('verified');
+                    showToast('Notifikasi suara kasir diaktifkan.');
+                  }
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                  soundEnabled
+                    ? 'bg-blue-900 border-blue-700 text-blue-100 hover:bg-blue-800'
+                    : 'bg-slate-800 border-slate-600 text-slate-400 hover:text-white'
+                }`}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                )}
+                <span>{soundEnabled ? 'Suara On' : 'Bisu'}</span>
+              </button>
+            )}
+
+            {isAdminPortal && (
+              <Link
+                href="/kasir"
+                className="px-2.5 py-1.5 rounded-lg bg-blue-900/80 hover:bg-blue-800 text-blue-100 border border-blue-700 text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Wallet className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="hidden sm:inline">Loket Kasir</span>
+                <span className="sm:hidden">Kasir</span>
+              </Link>
+            )}
 
             <button
               type="button"
@@ -974,62 +1094,54 @@ export default function CashierAdminPortal({
         </div>
 
         {/* Role-Aware Navigation Tabs */}
-        <div
-          className={`grid gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs ${
-            isAdminBlu ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setActiveTab('loket')}
-            className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-              activeTab === 'loket'
-                ? 'bg-blue-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Banknote className="w-4 h-4 shrink-0" />
-            <span className="truncate">Loket Bayar</span>
-            {pendingCashOrders.length > 0 && (
+        {isAdminPortal ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab('laporan')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'laporan'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <TrendingUp className="w-4 h-4 shrink-0" />
+              <span className="truncate">Omzet &amp; BLU</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('menu')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'menu'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Utensils className="w-4 h-4 shrink-0" />
+              <span className="truncate">Kelola Menu</span>
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                  activeTab === 'loket' ? 'bg-amber-400 text-blue-950' : 'bg-red-100 text-red-700'
+                  activeTab === 'menu' ? 'bg-amber-400 text-blue-950' : 'bg-blue-100 text-blue-900'
                 }`}
               >
-                {pendingCashOrders.length}
+                {menuItems.length}
               </span>
-            )}
-          </button>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('walkin')}
-            className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-              activeTab === 'walkin'
-                ? 'bg-blue-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <ShoppingBag className="w-4 h-4 shrink-0" />
-            <span className="truncate">Input Walk-In</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('users')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'users'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Users className="w-4 h-4 shrink-0" />
+              <span className="truncate">Kelola User</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('laporan')}
-            className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-              activeTab === 'laporan'
-                ? 'bg-blue-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4 shrink-0" />
-            <span className="truncate">
-              {isAdminBlu ? 'Omzet & BLU' : 'Setoran Shift'}
-            </span>
-          </button>
-
-          {isAdminBlu && (
             <button
               type="button"
               onClick={() => setActiveTab('kontrol')}
@@ -1040,10 +1152,81 @@ export default function CashierAdminPortal({
               }`}
             >
               <SlidersHorizontal className="w-4 h-4 shrink-0" />
-              <span className="truncate">Stan & Audit</span>
+              <span className="truncate">Stan &amp; Audit</span>
             </button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div
+            className={`grid gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs ${
+              isAdminBlu ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveTab('loket')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'loket'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Banknote className="w-4 h-4 shrink-0" />
+              <span className="truncate">Loket Bayar</span>
+              {pendingCashOrders.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                    activeTab === 'loket' ? 'bg-amber-400 text-blue-950' : 'bg-red-100 text-red-700'
+                  }`}
+                >
+                  {pendingCashOrders.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('walkin')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'walkin'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4 shrink-0" />
+              <span className="truncate">Input Walk-In</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('laporan')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'laporan'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <TrendingUp className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {isAdminBlu ? 'Omzet & BLU' : 'Setoran Shift'}
+              </span>
+            </button>
+
+            {isAdminBlu && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('kontrol')}
+                className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeTab === 'kontrol'
+                    ? 'bg-blue-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4 shrink-0" />
+                <span className="truncate">Stan & Audit</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* TAB 1: LOKET PEMBAYARAN TUNAI */}
         {activeTab === 'loket' && (
@@ -1442,7 +1625,7 @@ export default function CashierAdminPortal({
                   >
                     Semua Stan
                   </button>
-                  {TENANTS.map((t) => (
+                  {tenants.map((t) => (
                     <button
                       key={t.id}
                       type="button"
@@ -1935,6 +2118,393 @@ export default function CashierAdminPortal({
           </div>
         )}
 
+        {/* TAB ADMIN: KELOLA MENU SEMUA STAN */}
+        {activeTab === 'menu' && isAdminBlu && (
+          <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                  Manajemen Katalog &amp; Harga Menu Sentra SBC
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Admin BLU dapat menambah menu baru untuk stan mana saja, mengubah harga, atau menandai stok habis secara real-time.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const defaultTid =
+                    adminMenuTenantFilter !== 'all'
+                      ? adminMenuTenantFilter
+                      : tenants[0]?.id || 't-3d';
+                  setAdminNewMenuTenantId(defaultTid);
+                  setAdminNewMenuName('');
+                  setAdminNewMenuPrice('');
+                  setAdminNewMenuCategory('makanan');
+                  setAdminNewMenuDesc('');
+                  setAdminNewMenuImageUrl('');
+                  setAdminNewMenuError('');
+                  setAdminAddMenuOpen(true);
+                }}
+                className="px-3.5 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 self-start sm:self-auto"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tambah Menu Baru</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={adminMenuSearch}
+                  onChange={(e) => setAdminMenuSearch(e.target.value)}
+                  placeholder="Cari nama menu atau nama stan..."
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAdminMenuTenantFilter('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                    adminMenuTenantFilter === 'all'
+                      ? 'bg-blue-900 text-white border-blue-900'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  Semua Stan ({menuItems.length})
+                </button>
+                {tenants.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setAdminMenuTenantFilter(t.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      adminMenuTenantFilter === t.id
+                        ? 'bg-blue-900 text-white border-blue-900'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {t.avatar} {t.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {adminFilteredMenus.length === 0 ? (
+              <div className="py-10 text-center border border-dashed border-slate-300 rounded-lg bg-slate-50">
+                <p className="text-xs font-bold text-slate-600">
+                  Belum ada menu yang cocok dengan pencarian.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {adminFilteredMenus.map((m) => {
+                  const isSoldOut = soldOutMenuIds.includes(m.id);
+                  return (
+                    <div
+                      key={m.id}
+                      className={`border p-3 rounded-lg flex items-center justify-between gap-3 ${
+                        isSoldOut
+                          ? 'border-rose-200 bg-rose-50/60'
+                          : 'border-slate-200 bg-slate-50/70'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <img
+                          src={m.imageUrl}
+                          alt={m.name}
+                          className={`w-14 h-14 rounded-lg object-cover border border-slate-300 bg-white shrink-0 ${
+                            isSoldOut ? 'grayscale opacity-70' : ''
+                          }`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-800 block truncate">
+                            {m.tenantName} • {m.category}
+                          </span>
+                          <h5
+                            className={`text-xs sm:text-sm font-bold truncate ${
+                              isSoldOut ? 'text-slate-500 line-through' : 'text-slate-900'
+                            }`}
+                          >
+                            {m.name}
+                          </h5>
+                          <span className="text-xs font-extrabold text-blue-950">
+                            {formatRupiah(m.price)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdminEditMenuTarget(m);
+                            setAdminEditMenuName(m.name);
+                            setAdminEditMenuPrice(formatThousandsInput(String(m.price)));
+                            setAdminEditMenuCategory(m.category);
+                            setAdminEditMenuDesc(m.description);
+                            setAdminEditMenuError('');
+                          }}
+                          className="p-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                          title="Edit menu & harga"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            toggleMenuAvailability(m.id);
+                            showToast(
+                              isSoldOut
+                                ? `Menu "${m.name}" diaktifkan kembali.`
+                                : `Menu "${m.name}" ditandai stok habis.`
+                            );
+                          }}
+                          className={`px-2.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
+                            isSoldOut
+                              ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
+                              : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
+                          }`}
+                        >
+                          {isSoldOut ? (
+                            <>
+                              <PackageX className="w-3.5 h-3.5" />
+                              <span>Habis</span>
+                            </>
+                          ) : (
+                            <>
+                              <PackageCheck className="w-3.5 h-3.5" />
+                              <span>Tersedia</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB ADMIN: KELOLA USER & AKUN STAN */}
+        {activeTab === 'users' && isAdminBlu && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    Manajemen Akun Pengguna (Stan, Kasir &amp; Admin BLU)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Tambahkan akun petugas kasir/admin baru atau daftarkan stan kantin baru beserta akun login dapurnya.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewUserType('cashier');
+                    setNewUserUsername('');
+                    setNewUserPassword('');
+                    setNewUserFullName('');
+                    setNewUserCashierRole('kasir');
+                    setNewUserCounter('Loket Sentral 02');
+                    setNewUserTenantCategory('Kuliner Kampus');
+                    setNewUserTenantLocation('Stan 08 - Tengah');
+                    setNewUserTenantAvatar('🍽️');
+                    setNewUserQueuePrefix('E');
+                    setNewUserError('');
+                    setAdminAddUserOpen(true);
+                  }}
+                  className="px-3.5 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah User / Stan</span>
+                </button>
+              </div>
+
+              {usersRpcError && (
+                <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block">Fungsi RPC Manajemen User Belum Dipasang di Database</strong>
+                    <span>
+                      Jalankan bagian nomor 9 (<code>admin_list_portal_users</code>, <code>admin_create_cashier_user</code>, <code>admin_create_tenant_with_account</code>) dari file <code>supabase/schema.sql</code> di SQL Editor Supabase agar penambahan user tersimpan otomatis.
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {usersLoading ? (
+                <div className="py-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-900" />
+                  <span>Memuat daftar akun...</span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Cashier & Admin Users */}
+                  <div className="border border-slate-200 rounded-lg overflow-hidden">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+                        Akun Kasir &amp; Admin BLU
+                      </span>
+                      <span className="text-[11px] font-bold text-blue-900">
+                        {
+                          (portalUsers.length > 0
+                            ? portalUsers.filter((u) => u.account_type === 'cashier')
+                            : [
+                                {
+                                  account_type: 'cashier' as const,
+                                  username: 'kasir01',
+                                  display_name: 'Petugas Kasir Loket 1',
+                                  role: 'kasir' as const,
+                                  location_label: 'Loket Sentral 01',
+                                  tenant_id: null,
+                                },
+                                {
+                                  account_type: 'cashier' as const,
+                                  username: 'adminblu',
+                                  display_name: 'Pengelola Sentra BLU',
+                                  role: 'admin_blu' as const,
+                                  location_label: 'Kantor Pengelola SBC',
+                                  tenant_id: null,
+                                },
+                              ]
+                          ).length
+                        }{' '}
+                        Akun
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-200">
+                      {(portalUsers.length > 0
+                        ? portalUsers.filter((u) => u.account_type === 'cashier')
+                        : [
+                            {
+                              account_type: 'cashier' as const,
+                              username: 'kasir01',
+                              display_name: 'Petugas Kasir Loket 1',
+                              role: 'kasir' as const,
+                              location_label: 'Loket Sentral 01',
+                              tenant_id: null,
+                            },
+                            {
+                              account_type: 'cashier' as const,
+                              username: 'adminblu',
+                              display_name: 'Pengelola Sentra BLU',
+                              role: 'admin_blu' as const,
+                              location_label: 'Kantor Pengelola SBC',
+                              tenant_id: null,
+                            },
+                          ]
+                      ).map((u) => (
+                        <div
+                          key={`cashier-${u.username}`}
+                          className="p-3 flex items-center justify-between gap-2 text-xs bg-white"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-900 block truncate">
+                              {u.display_name}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              Username: <strong className="font-mono text-blue-950">{u.username}</strong> •{' '}
+                              {u.location_label}
+                            </span>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
+                              u.role === 'admin_blu'
+                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                : 'bg-blue-50 text-blue-900 border border-blue-200'
+                            }`}
+                          >
+                            {u.role === 'admin_blu' ? 'ADMIN BLU' : 'KASIR'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Tenant / Stan Users */}
+                  <div className="border border-slate-200 rounded-lg overflow-hidden">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+                        Akun Mitra Dapur Stan (/stan)
+                      </span>
+                      <span className="text-[11px] font-bold text-blue-900">
+                        {
+                          (portalUsers.length > 0
+                            ? portalUsers.filter((u) => u.account_type === 'tenant')
+                            : tenants.map((t) => ({
+                                account_type: 'tenant' as const,
+                                username:
+                                  t.id === 't-3d'
+                                    ? 'kantin3d'
+                                    : t.id === 't-pempek'
+                                      ? 'pempek'
+                                      : t.id === 't-jus'
+                                        ? 'jus'
+                                        : 'kopi',
+                                display_name: t.name,
+                                role: 'stan' as const,
+                                location_label: t.location,
+                                tenant_id: t.id,
+                              }))
+                          ).length
+                        }{' '}
+                        Stan
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-200">
+                      {(portalUsers.length > 0
+                        ? portalUsers.filter((u) => u.account_type === 'tenant')
+                        : tenants.map((t) => ({
+                            account_type: 'tenant' as const,
+                            username:
+                              t.id === 't-3d'
+                                ? 'kantin3d'
+                                : t.id === 't-pempek'
+                                  ? 'pempek'
+                                  : t.id === 't-jus'
+                                    ? 'jus'
+                                    : 'kopi',
+                            display_name: t.name,
+                            role: 'stan' as const,
+                            location_label: t.location,
+                            tenant_id: t.id,
+                          }))
+                      ).map((u) => (
+                        <div
+                          key={`tenant-${u.username}`}
+                          className="p-3 flex items-center justify-between gap-2 text-xs bg-white"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-900 block truncate">
+                              {u.display_name}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              Username: <strong className="font-mono text-blue-950">{u.username}</strong> •{' '}
+                              {u.location_label}
+                            </span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+                            DAPUR STAN
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* TAB 4 (ADMIN BLU ONLY): KONTROL STAN & JEJAK AUDIT */}
         {activeTab === 'kontrol' && isAdminBlu && (
           <div className="space-y-4">
@@ -1949,7 +2519,7 @@ export default function CashierAdminPortal({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {TENANTS.map((t) => {
+                {tenants.map((t) => {
                   const open = isTenantOpen(t.id);
                   return (
                     <div
@@ -2048,6 +2618,629 @@ export default function CashierAdminPortal({
           </div>
         )}
       </main>
+
+      {/* Admin Modals: Tambah Menu, Edit Menu, Tambah User */}
+      {adminAddMenuOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <Plus className="w-4 h-4 text-amber-300" />
+                <h3 className="text-sm font-black">Tambah Menu Baru (Admin BLU)</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminAddMenuOpen(false)}
+                className="p-1 rounded-md hover:bg-white/10 text-blue-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAdminNewMenuError('');
+                const targetTenant = tenants.find((t) => t.id === adminNewMenuTenantId);
+                if (!targetTenant) {
+                  setAdminNewMenuError('Pilih stan tujuan terlebih dahulu.');
+                  return;
+                }
+                const cleanName = adminNewMenuName.trim();
+                const parsedPrice = Number(adminNewMenuPrice.replace(/\D/g, ''));
+                if (!cleanName) {
+                  setAdminNewMenuError('Nama menu wajib diisi.');
+                  return;
+                }
+                if (!parsedPrice || parsedPrice < 500) {
+                  setAdminNewMenuError('Masukkan harga valid minimal Rp 500.');
+                  return;
+                }
+                const finalImageUrl =
+                  adminNewMenuImageUrl.trim() ||
+                  createNeutralMenuPlaceholder(adminNewMenuCategory);
+
+                setIsSavingAdminNewMenu(true);
+                const res = await addMenuItem({
+                  tenantId: targetTenant.id,
+                  tenantName: targetTenant.name,
+                  name: cleanName,
+                  price: parsedPrice,
+                  category: adminNewMenuCategory,
+                  description: adminNewMenuDesc,
+                  imageUrl: finalImageUrl,
+                });
+                setIsSavingAdminNewMenu(false);
+
+                if (res.ok) {
+                  showToast(
+                    `Menu "${cleanName}" berhasil ditambahkan ke ${targetTenant.name}.`
+                  );
+                  setAdminAddMenuOpen(false);
+                } else {
+                  setAdminNewMenuError(
+                    res.error || 'Gagal menyimpan menu baru ke server. Coba lagi.'
+                  );
+                }
+              }}
+              className="p-4 sm:p-5 space-y-3 overflow-y-auto"
+            >
+              {adminNewMenuError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {adminNewMenuError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Stan / Kantin Tujuan
+                </label>
+                <select
+                  value={adminNewMenuTenantId}
+                  onChange={(e) => setAdminNewMenuTenantId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold"
+                >
+                  {tenants.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.avatar} {t.name} ({t.location})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                {adminNewMenuImageUrl.trim() ? (
+                  <img
+                    src={adminNewMenuImageUrl.trim()}
+                    alt="Preview foto menu"
+                    className="w-16 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-lg border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-slate-400 shrink-0">
+                    <ImagePlus className="w-5 h-5" />
+                    <span className="text-[9px] font-bold mt-0.5">Kosong</span>
+                  </div>
+                )}
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                    Foto Menu (Opsional)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-900 border border-blue-300 text-xs font-bold cursor-pointer transition">
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      <span>{adminNewMenuImageUrl ? 'Ganti Foto' : 'Pilih Foto'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const compressed = await resizeMenuImageToDataUrl(file);
+                            setAdminNewMenuImageUrl(compressed);
+                            setAdminNewMenuError('');
+                          } catch (err) {
+                            setAdminNewMenuError(
+                              err instanceof Error ? err.message : 'Gagal memproses foto.'
+                            );
+                          }
+                        }}
+                      />
+                    </label>
+                    {adminNewMenuImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setAdminNewMenuImageUrl('')}
+                        className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-200 cursor-pointer"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Nama Menu
+                </label>
+                <input
+                  type="text"
+                  value={adminNewMenuName}
+                  onChange={(e) => setAdminNewMenuName(e.target.value)}
+                  placeholder="Contoh: Es Teh Manis / Ayam Geprek"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Harga (Rp)
+                  </label>
+                  <RupiahPriceInput
+                    value={adminNewMenuPrice}
+                    onChange={setAdminNewMenuPrice}
+                    placeholder="10.000"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Kategori
+                  </label>
+                  <select
+                    value={adminNewMenuCategory}
+                    onChange={(e) =>
+                      setAdminNewMenuCategory(e.target.value as 'makanan' | 'minuman' | 'snack')
+                    }
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                  >
+                    <option value="makanan">Makanan</option>
+                    <option value="minuman">Minuman</option>
+                    <option value="snack">Camilan / Snack</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Deskripsi Singkat (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={adminNewMenuDesc}
+                  onChange={(e) => setAdminNewMenuDesc(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                />
+              </div>
+
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAdminAddMenuOpen(false)}
+                  className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingAdminNewMenu}
+                  className="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  {isSavingAdminNewMenu ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Simpan Menu</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {adminEditMenuTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-blue-950 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-amber-300" />
+                <h3 className="text-sm font-black">Edit Menu ({adminEditMenuTarget.tenantName})</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminEditMenuTarget(null)}
+                className="p-1 rounded-md hover:bg-white/10 text-blue-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAdminEditMenuError('');
+                const cleanName = adminEditMenuName.trim();
+                const parsedPrice = Number(adminEditMenuPrice.replace(/\D/g, ''));
+                if (!cleanName) {
+                  setAdminEditMenuError('Nama menu wajib diisi.');
+                  return;
+                }
+                if (!parsedPrice || parsedPrice < 500) {
+                  setAdminEditMenuError('Masukkan harga valid minimal Rp 500.');
+                  return;
+                }
+                setIsSavingAdminEditMenu(true);
+                const ok = await updateMenuDetails(adminEditMenuTarget.id, {
+                  name: cleanName,
+                  price: parsedPrice,
+                  description: adminEditMenuDesc.trim() || adminEditMenuTarget.description,
+                  category: adminEditMenuCategory,
+                });
+                setIsSavingAdminEditMenu(false);
+                if (ok) {
+                  showToast(`Menu "${cleanName}" berhasil diperbarui.`);
+                  setAdminEditMenuTarget(null);
+                } else {
+                  setAdminEditMenuError('Gagal menyimpan perubahan menu.');
+                }
+              }}
+              className="p-4 sm:p-5 space-y-3"
+            >
+              {adminEditMenuError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {adminEditMenuError}
+                </div>
+              )}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Nama Menu
+                </label>
+                <input
+                  type="text"
+                  value={adminEditMenuName}
+                  onChange={(e) => setAdminEditMenuName(e.target.value)}
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Harga (Rp)
+                  </label>
+                  <RupiahPriceInput
+                    value={adminEditMenuPrice}
+                    onChange={setAdminEditMenuPrice}
+                    placeholder="10.000"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Kategori
+                  </label>
+                  <select
+                    value={adminEditMenuCategory}
+                    onChange={(e) =>
+                      setAdminEditMenuCategory(e.target.value as 'makanan' | 'minuman' | 'snack')
+                    }
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                  >
+                    <option value="makanan">Makanan</option>
+                    <option value="minuman">Minuman</option>
+                    <option value="snack">Camilan / Snack</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Deskripsi Singkat
+                </label>
+                <textarea
+                  rows={2}
+                  value={adminEditMenuDesc}
+                  onChange={(e) => setAdminEditMenuDesc(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAdminEditMenuTarget(null)}
+                  className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingAdminEditMenu}
+                  className="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg cursor-pointer"
+                >
+                  {isSavingAdminEditMenu ? 'Menyimpan...' : 'Simpan Perubahan'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {adminAddUserOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-amber-300" />
+                <h3 className="text-sm font-black">Tambah User / Akun Portal</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminAddUserOpen(false)}
+                className="p-1 rounded-md hover:bg-white/10 text-blue-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setNewUserError('');
+                if (!supabase) {
+                  setNewUserError('Koneksi database belum tersedia.');
+                  return;
+                }
+                const cleanUser = newUserUsername.trim().toLowerCase();
+                if (!cleanUser || newUserPassword.trim().length < 6 || !newUserFullName.trim()) {
+                  setNewUserError('Nama, username, dan password minimal 6 karakter wajib diisi.');
+                  return;
+                }
+
+                setIsSavingNewUser(true);
+                try {
+                  if (newUserType === 'cashier') {
+                    const { data, error } = await supabase.rpc('admin_create_cashier_user', {
+                      p_username: cleanUser,
+                      p_password: newUserPassword,
+                      p_full_name: newUserFullName.trim(),
+                      p_role: newUserCashierRole,
+                      p_counter: newUserCounter.trim() || 'Kantor Pengelola SBC',
+                    });
+                    if (error) {
+                      setNewUserError(error.message);
+                      return;
+                    }
+                    const row = Array.isArray(data) ? data[0] : data;
+                    if (!row?.ok) {
+                      setNewUserError(row?.message || 'Gagal menambah user petugas.');
+                      return;
+                    }
+                    showToast(`Akun "${cleanUser}" berhasil ditambahkan.`);
+                    setAdminAddUserOpen(false);
+                    fetchPortalUsers();
+                  } else {
+                    const slug = newUserFullName
+                      .trim()
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-|-$/g, '')
+                      .slice(0, 14);
+                    const generatedTenantId = `t-${slug || Date.now().toString(36)}`;
+                    const { data, error } = await supabase.rpc('admin_create_tenant_with_account', {
+                      p_tenant_id: generatedTenantId,
+                      p_tenant_name: newUserFullName.trim(),
+                      p_category: newUserTenantCategory.trim() || 'Kuliner Kampus',
+                      p_location: newUserTenantLocation.trim() || 'Stan Baru SBC',
+                      p_avatar: newUserTenantAvatar,
+                      p_queue_prefix: newUserQueuePrefix.trim() || 'E',
+                      p_username: cleanUser,
+                      p_password: newUserPassword,
+                    });
+                    if (error) {
+                      setNewUserError(error.message);
+                      return;
+                    }
+                    const row = Array.isArray(data) ? data[0] : data;
+                    if (!row?.ok) {
+                      setNewUserError(row?.message || 'Gagal menambah stan dan akun.');
+                      return;
+                    }
+                    await refreshCloudData();
+                    showToast(`Stan "${newUserFullName.trim()}" dan akun "${cleanUser}" berhasil dibuat!`);
+                    setAdminAddUserOpen(false);
+                    fetchPortalUsers();
+                  }
+                } finally {
+                  setIsSavingNewUser(false);
+                }
+              }}
+              className="p-4 sm:p-5 space-y-3 overflow-y-auto"
+            >
+              {newUserError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {newUserError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Jenis Akun yang Ditambahkan
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNewUserType('cashier')}
+                    className={`py-2 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
+                      newUserType === 'cashier'
+                        ? 'bg-blue-900 text-white border-blue-900'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Kasir / Admin BLU
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewUserType('tenant')}
+                    className={`py-2 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
+                      newUserType === 'tenant'
+                        ? 'bg-blue-900 text-white border-blue-900'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Stan Baru + Akun Dapur
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  {newUserType === 'cashier' ? 'Nama Lengkap Petugas' : 'Nama Stan Kantin'}
+                </label>
+                <input
+                  type="text"
+                  value={newUserFullName}
+                  onChange={(e) => setNewUserFullName(e.target.value)}
+                  placeholder={
+                    newUserType === 'cashier' ? 'Contoh: Siti Rahma' : 'Contoh: Warung Seblak 99'
+                  }
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                />
+              </div>
+
+              {newUserType === 'cashier' ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Hak Akses
+                    </label>
+                    <select
+                      value={newUserCashierRole}
+                      onChange={(e) =>
+                        setNewUserCashierRole(e.target.value as 'kasir' | 'admin_blu')
+                      }
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                    >
+                      <option value="kasir">Kasir Loket</option>
+                      <option value="admin_blu">Admin Keuangan BLU</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Pos / Loket
+                    </label>
+                    <input
+                      type="text"
+                      value={newUserCounter}
+                      onChange={(e) => setNewUserCounter(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Lokasi Stan
+                      </label>
+                      <input
+                        type="text"
+                        value={newUserTenantLocation}
+                        onChange={(e) => setNewUserTenantLocation(e.target.value)}
+                        className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Kode Antrean
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={2}
+                        value={newUserQueuePrefix}
+                        onChange={(e) => setNewUserQueuePrefix(e.target.value.toUpperCase())}
+                        className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-bold uppercase"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Kategori &amp; Ikon Stan
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newUserTenantCategory}
+                        onChange={(e) => setNewUserTenantCategory(e.target.value)}
+                        className="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                      />
+                      <select
+                        value={newUserTenantAvatar}
+                        onChange={(e) => setNewUserTenantAvatar(e.target.value)}
+                        className="px-2 py-2 text-base bg-slate-50 border border-slate-300 rounded-lg cursor-pointer"
+                      >
+                        {TENANT_AVATAR_PRESETS.map((em) => (
+                          <option key={em} value={em}>
+                            {em}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Username Login
+                  </label>
+                  <input
+                    type="text"
+                    value={newUserUsername}
+                    onChange={(e) => setNewUserUsername(e.target.value)}
+                    placeholder="tanpa spasi"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Password (Min 6)
+                  </label>
+                  <input
+                    type="text"
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAdminAddUserOpen(false)}
+                  className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingNewUser}
+                  className="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer"
+                >
+                  {isSavingNewUser ? 'Menyimpan...' : 'Simpan User Baru'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Thermal Receipt Print Modal */}
       {receiptOrder && (
