@@ -417,6 +417,20 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_strong_password(p_password TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT p_password IS NOT NULL
+    AND LENGTH(p_password) >= 8
+    AND p_password !~ '[[:space:]]'
+    AND p_password ~ '[A-Z]'
+    AND p_password ~ '[a-z]'
+    AND p_password ~ '[0-9]'
+    AND p_password ~ '[^A-Za-z0-9[:space:]]';
+$$;
+
 CREATE OR REPLACE FUNCTION public.admin_create_cashier_user(
   p_username TEXT,
   p_password TEXT,
@@ -436,8 +450,13 @@ DECLARE
   v_role TEXT := CASE WHEN p_role = 'admin_blu' THEN 'admin_blu' ELSE 'kasir' END;
   v_role_label TEXT := CASE WHEN p_role = 'admin_blu' THEN 'Admin Keuangan BLU' ELSE 'Kasir Sentral BLU' END;
 BEGIN
-  IF v_user = '' OR LENGTH(TRIM(p_password)) < 6 OR TRIM(p_full_name) = '' THEN
-    RETURN QUERY SELECT false, 'Username, nama lengkap, dan password minimal 6 karakter wajib diisi.';
+  IF v_user = '' OR TRIM(p_full_name) = '' THEN
+    RETURN QUERY SELECT false, 'Username dan nama lengkap wajib diisi.';
+    RETURN;
+  END IF;
+
+  IF NOT public.is_strong_password(p_password) THEN
+    RETURN QUERY SELECT false, 'Password minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol (tanpa spasi).';
     RETURN;
   END IF;
 
@@ -481,8 +500,13 @@ DECLARE
   v_user TEXT := LOWER(TRIM(p_username));
   v_tid TEXT := LOWER(TRIM(p_tenant_id));
 BEGIN
-  IF v_tid = '' OR v_user = '' OR LENGTH(TRIM(p_password)) < 6 OR TRIM(p_tenant_name) = '' THEN
-    RETURN QUERY SELECT false, 'Nama stan, username, dan password minimal 6 karakter wajib diisi.';
+  IF v_tid = '' OR v_user = '' OR TRIM(p_tenant_name) = '' THEN
+    RETURN QUERY SELECT false, 'Nama stan dan username wajib diisi.';
+    RETURN;
+  END IF;
+
+  IF NOT public.is_strong_password(p_password) THEN
+    RETURN QUERY SELECT false, 'Password minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol (tanpa spasi).';
     RETURN;
   END IF;
 
@@ -529,8 +553,13 @@ AS $$
 DECLARE
   v_user TEXT := LOWER(TRIM(p_username));
 BEGIN
-  IF v_user = '' OR LENGTH(TRIM(p_new_password)) < 6 THEN
-    RETURN QUERY SELECT false, 'Password baru minimal 6 karakter wajib diisi.';
+  IF v_user = '' THEN
+    RETURN QUERY SELECT false, 'Username akun wajib diisi.';
+    RETURN;
+  END IF;
+
+  IF NOT public.is_strong_password(p_new_password) THEN
+    RETURN QUERY SELECT false, 'Password baru minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol (tanpa spasi).';
     RETURN;
   END IF;
 

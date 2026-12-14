@@ -15,6 +15,7 @@ import {
   resizeMenuImageToDataUrl,
 } from '@/lib/menuHelpers';
 import RupiahPriceInput from '@/components/RupiahPriceInput';
+import StrongPasswordField, { evaluateStrongPassword } from '@/components/StrongPasswordField';
 import {
   Banknote,
   QrCode,
@@ -3108,8 +3109,14 @@ export default function CashierAdminPortal({
                   return;
                 }
                 const cleanUser = newUserUsername.trim().toLowerCase();
-                if (!cleanUser || newUserPassword.trim().length < 6 || !newUserFullName.trim()) {
-                  setNewUserError('Nama, username, dan password minimal 6 karakter wajib diisi.');
+                if (!cleanUser || !newUserFullName.trim()) {
+                  setNewUserError('Nama lengkap dan username wajib diisi.');
+                  return;
+                }
+                if (!evaluateStrongPassword(newUserPassword).isValid) {
+                  setNewUserError(
+                    'Password wajib minimal 8 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol (tanpa spasi).'
+                  );
                   return;
                 }
 
@@ -3307,32 +3314,25 @@ export default function CashierAdminPortal({
                 </>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Username Login
-                  </label>
-                  <input
-                    type="text"
-                    value={newUserUsername}
-                    onChange={(e) => setNewUserUsername(e.target.value)}
-                    placeholder="tanpa spasi"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Password (Min 6)
-                  </label>
-                  <input
-                    type="text"
-                    value={newUserPassword}
-                    onChange={(e) => setNewUserPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Username Login
+                </label>
+                <input
+                  type="text"
+                  value={newUserUsername}
+                  onChange={(e) => setNewUserUsername(e.target.value)}
+                  placeholder="tanpa spasi"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold"
+                />
               </div>
+
+              <StrongPasswordField
+                label="Password (Min. 8 Karakter)"
+                value={newUserPassword}
+                onChange={setNewUserPassword}
+                disabled={isSavingNewUser}
+              />
 
               <div className="pt-2 flex gap-2">
                 <button
@@ -3379,8 +3379,10 @@ export default function CashierAdminPortal({
                   setResetPwdError('Koneksi database belum tersedia.');
                   return;
                 }
-                if (resetPwdValue.trim().length < 6) {
-                  setResetPwdError('Password baru minimal 6 karakter.');
+                if (!evaluateStrongPassword(resetPwdValue).isValid) {
+                  setResetPwdError(
+                    'Password baru wajib minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol (tanpa spasi).'
+                  );
                   return;
                 }
                 setIsSavingResetPwd(true);
@@ -3418,18 +3420,13 @@ export default function CashierAdminPortal({
                   {resetPwdTarget.display_name} ({resetPwdTarget.username})
                 </strong>
               </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Password Baru (Min 6 Karakter)
-                </label>
-                <input
-                  type="text"
-                  value={resetPwdValue}
-                  onChange={(e) => setResetPwdValue(e.target.value)}
-                  placeholder="Masukkan password baru..."
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono"
-                />
-              </div>
+              <StrongPasswordField
+                label="Password Baru (Min. 8 Karakter)"
+                value={resetPwdValue}
+                onChange={setResetPwdValue}
+                placeholder="Masukkan password baru yang kuat..."
+                disabled={isSavingResetPwd}
+              />
               <div className="flex gap-2 pt-1">
                 <button
                   type="button"
