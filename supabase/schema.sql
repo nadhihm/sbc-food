@@ -57,8 +57,15 @@ CREATE TABLE IF NOT EXISTS public.orders (
   payment_status TEXT NOT NULL CHECK (payment_status IN ('menunggu_pembayaran', 'lunas', 'dibatalkan')),
   overall_status TEXT NOT NULL CHECK (overall_status IN ('diproses', 'siap_ambil', 'selesai', 'dibatalkan')),
   total_amount INTEGER NOT NULL,
+  verified_by TEXT,
+  verified_role TEXT,
+  verified_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS verified_by TEXT;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS verified_role TEXT;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;
 
 -- 5. Tabel Sub-Order Terisolasi Per Stan (Tiket Dapur & Antrean)
 CREATE TABLE IF NOT EXISTS public.tenant_orders (
@@ -628,6 +635,32 @@ BEGIN
   RETURN QUERY SELECT true, 'Akun petugas berhasil dihapus.';
 END;
 $$;
+
+-- 10. Pengaturan Sentral BLU (Bagi hasil & konfigurasi lintas perangkat)
+CREATE TABLE IF NOT EXISTS public.app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.app_settings (key, value)
+VALUES ('blu_fee_percent', '10')
+ON CONFLICT (key) DO NOTHING;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read app_settings" ON public.app_settings;
+CREATE POLICY "Public read app_settings" ON public.app_settings FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow insert app_settings" ON public.app_settings;
+CREATE POLICY "Allow insert app_settings" ON public.app_settings FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow update app_settings" ON public.app_settings;
+CREATE POLICY "Allow update app_settings" ON public.app_settings FOR UPDATE USING (true) WITH CHECK (true);
 
 
 

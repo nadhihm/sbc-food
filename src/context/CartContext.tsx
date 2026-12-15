@@ -69,6 +69,8 @@ interface CartContextType {
     orderType: 'dine-in' | 'takeaway';
     paymentMethod: 'qris' | 'tunai_kasir';
     items: CartItem[];
+    verifiedBy?: string;
+    verifiedRole?: string;
   }) => Order;
   activeOrder: Order | null;
   setActiveOrder: (order: Order | null) => void;
@@ -79,8 +81,13 @@ interface CartContextType {
     tenantId: string,
     status: 'antri' | 'dimasak' | 'siap' | 'selesai'
   ) => void;
-  confirmOrderPayment: (orderId: string) => void;
+  confirmOrderPayment: (
+    orderId: string,
+    verifier?: { verifiedBy?: string; verifiedRole?: string }
+  ) => void;
   cancelOrder: (orderId: string, reason?: 'manual' | 'expired') => void;
+  bluFeePercent: number;
+  setBluFeePercent: (pct: number) => void;
   closedTenants: string[];
   soldOutMenuIds: string[];
   tenants: Tenant[];
@@ -136,6 +143,9 @@ interface DbOrderRow {
   payment_status: 'menunggu_pembayaran' | 'lunas' | 'dibatalkan';
   overall_status: 'diproses' | 'siap_ambil' | 'selesai' | 'dibatalkan';
   total_amount: number;
+  verified_by?: string | null;
+  verified_role?: string | null;
+  verified_at?: string | null;
   created_at: string;
   tenant_orders?: Array<{
     id: string;
@@ -165,6 +175,7 @@ const STORAGE_KEY_CLOSED_TENANTS = 'sbc_food_closed_tenants_v1';
 const STORAGE_KEY_SOLD_OUT_MENUS = 'sbc_food_sold_out_menus_v1';
 const STORAGE_KEY_REVIEWS = 'sbc_food_reviews_v2';
 const STORAGE_KEY_TENANT_HOURS = 'sbc_food_tenant_hours_v1';
+const STORAGE_KEY_BLU_FEE = 'sbc_blu_fee_percent_v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -180,6 +191,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
   const [reviews, setReviews] = useState<MenuReview[]>([]);
   const [tenantHoursMap, setTenantHoursMap] = useState<Record<string, TenantOperatingHours>>({});
+  const [bluFeePercent, setBluFeePercentState] = useState<number>(10);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabase ? 'connecting' : 'offline');
   const [isOrdersReady, setIsOrdersReady] = useState<boolean>(!supabase);
 
@@ -210,6 +222,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       const savedHours = localStorage.getItem(STORAGE_KEY_TENANT_HOURS);
       if (savedHours) setTenantHoursMap(JSON.parse(savedHours));
+
+      const savedBluFee = localStorage.getItem(STORAGE_KEY_BLU_FEE);
+      if (savedBluFee && ['5', '10', '15'].includes(savedBluFee)) {
+        setBluFeePercentState(Number(savedBluFee));
+      }
     } catch {
       // LocalStorage fallback
     }
@@ -234,7 +251,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         tenantsRes = fallbackTenantsRes as typeof tenantsRes;
       }
 
-      const [menusRes, ordersRes, reviewsRes] = await Promise.all([
+      const [menusRes, ordersRes, reviewsRes, settingsRes] = await Promise.all([
         supabase
           .from('menus')
           .select('id, tenant_id, name, description, price, category, image_url, is_popular, is_available, spicy_level')
@@ -242,10 +259,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         supabase
           .from('orders')
           .select(
-            'id, customer_name, table_number, order_type, payment_method, payment_status, overall_status, total_amount, created_at, tenant_orders(id, tenant_id, tenant_name, queue_number, status, subtotal, order_items(menu_id, menu_name, price, quantity, notes))'
+            '*, tenant_orders(id, tenant_id, tenant_name, queue_number, status, subtotal, order_items(menu_id, menu_name, price, quantity, notes))'
           )
           .order('created_at', { ascending: false })
-          .limit(100),
+          .limit(500),
         supabase
           .from('reviews')
           .select(
@@ -253,7 +270,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           )
           .order('created_at', { ascending: false })
           .limit(200),
+        supabase
+          .from('app_settings')
+          .select('key, value')
+          .eq('key', 'blu_fee_percent')
+          .maybeSingle(),
       ]);
+
+      if (!settingsRes.error && settingsRes.data?.value) {
+        const parsedFee = Number(settingsRes.data.value);
+        if ([5, 10, 15].includes(parsedFee)) {
+          setBluFeePercentState(parsedFee);
+          try {
+            localStorage.setItem(STORAGE_KEY_BLU_FEE, String(parsedFee));
+          } catch {
+            // Fallback
+          }
+        }
+      }
 
       if (tenantsRes.error || menusRes.error || ordersRes.error) {
         setSyncStatus('offline');
@@ -421,6 +455,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               createdAtTimestamp: createdTs,
             });
 
+          const verifiedTsRaw = row.verified_at ? new Date(row.verified_at).getTime() : NaN;
+          const verifiedTs = Number.isNaN(verifiedTsRaw) ? undefined : verifiedTsRaw;
+
           return {
             id: row.id,
             customerName: row.customer_name,
@@ -430,6 +467,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             paymentStatus: isExpired ? 'dibatalkan' : row.payment_status,
             overallStatus: isExpired ? 'dibatalkan' : row.overall_status,
             cancelReason: isExpired ? 'expired' : undefined,
+            verifiedBy: row.verified_by || undefined,
+            verifiedRole: row.verified_role || undefined,
+            verifiedAt: row.verified_at
+              ? new Date(row.verified_at).toLocaleTimeString('id-ID', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : undefined,
+            verifiedAtTimestamp: verifiedTs,
             createdAt: new Date(row.created_at).toLocaleTimeString('id-ID', {
               hour: '2-digit',
               minute: '2-digit',
@@ -515,7 +561,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         e.key === STORAGE_KEY_CLOSED_TENANTS ||
         e.key === STORAGE_KEY_SOLD_OUT_MENUS ||
         e.key === STORAGE_KEY_REVIEWS ||
-        e.key === STORAGE_KEY_TENANT_HOURS
+        e.key === STORAGE_KEY_TENANT_HOURS ||
+        e.key === STORAGE_KEY_BLU_FEE
       ) {
         loadFromStorage();
       }
@@ -540,6 +587,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tenant_orders' }, scheduleCloudSync)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, scheduleCloudSync)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'reviews' }, scheduleCloudSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, scheduleCloudSync)
         .subscribe();
     }
 
@@ -1028,10 +1076,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return Array.from(map.values());
   }, [cart]);
 
+  const setBluFeePercent = useCallback((pct: number) => {
+    if (![5, 10, 15].includes(pct)) return;
+    setBluFeePercentState(pct);
+    try {
+      localStorage.setItem(STORAGE_KEY_BLU_FEE, String(pct));
+    } catch {
+      // Fallback
+    }
+
+    if (supabase) {
+      supabase
+        .from('app_settings')
+        .upsert(
+          {
+            key: 'blu_fee_percent',
+            value: String(pct),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'key' }
+        )
+        .then(({ error }) => {
+          if (!error) scheduleCloudSync();
+        });
+    }
+  }, [scheduleCloudSync]);
+
   const persistOrderToSupabase = async (orderToSave: Order) => {
     if (!supabase) return;
     try {
-      const { error: orderErr } = await supabase.from('orders').insert({
+      const basePayload = {
         id: orderToSave.id,
         customer_name: orderToSave.customerName,
         table_number: orderToSave.tableNumber,
@@ -1040,7 +1114,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         payment_status: orderToSave.paymentStatus,
         overall_status: orderToSave.overallStatus,
         total_amount: orderToSave.totalAmount,
-      });
+      };
+      const extendedPayload =
+        orderToSave.verifiedBy || orderToSave.verifiedAtTimestamp
+          ? {
+              ...basePayload,
+              verified_by: orderToSave.verifiedBy || null,
+              verified_role: orderToSave.verifiedRole || null,
+              verified_at: orderToSave.verifiedAtTimestamp
+                ? new Date(orderToSave.verifiedAtTimestamp).toISOString()
+                : null,
+            }
+          : basePayload;
+
+      let { error: orderErr } = await supabase.from('orders').insert(extendedPayload);
+      if (orderErr && extendedPayload !== basePayload) {
+        const retryRes = await supabase.from('orders').insert(basePayload);
+        orderErr = retryRes.error;
+      }
       if (orderErr) return;
 
       for (const sub of orderToSave.tenantOrders) {
@@ -1143,6 +1234,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     orderType: 'dine-in' | 'takeaway';
     paymentMethod: 'qris' | 'tunai_kasir';
     items: CartItem[];
+    verifiedBy?: string;
+    verifiedRole?: string;
   }): Order => {
     const now = new Date();
     const orderNumber = Math.floor(1000 + Math.random() * 9000);
@@ -1196,6 +1289,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       paymentMethod: params.paymentMethod,
       paymentStatus: 'lunas',
       overallStatus: 'diproses',
+      verifiedBy: params.verifiedBy || 'Kasir Loket SBC',
+      verifiedRole: params.verifiedRole || 'Kasir Sentral BLU',
+      verifiedAt: now.toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      verifiedAtTimestamp: now.getTime(),
       createdAt: now.toLocaleTimeString('id-ID', {
         hour: '2-digit',
         minute: '2-digit',
@@ -1276,10 +1376,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const confirmOrderPayment = (orderId: string) => {
+  const confirmOrderPayment = (
+    orderId: string,
+    verifier?: { verifiedBy?: string; verifiedRole?: string }
+  ) => {
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const formattedTime = now.toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const matchedOrder = orders.find((o) => o.id === orderId);
+    const resolvedVerifiedBy =
+      verifier?.verifiedBy?.trim() ||
+      (matchedOrder?.paymentMethod === 'qris' ? 'Otomatis Sistem QRIS' : 'Kasir Loket SBC');
+    const resolvedVerifiedRole =
+      verifier?.verifiedRole?.trim() ||
+      (matchedOrder?.paymentMethod === 'qris' ? 'QRIS Sentral' : 'Kasir Sentral BLU');
+
     setOrders((prev) => {
       const updated = prev.map((ord) =>
-        ord.id === orderId ? { ...ord, paymentStatus: 'lunas' as const } : ord
+        ord.id === orderId
+          ? {
+              ...ord,
+              paymentStatus: 'lunas' as const,
+              verifiedBy: verifier?.verifiedBy?.trim() || (ord.paymentMethod === 'qris' ? 'Otomatis Sistem QRIS' : 'Kasir Loket SBC'),
+              verifiedRole: verifier?.verifiedRole?.trim() || (ord.paymentMethod === 'qris' ? 'QRIS Sentral' : 'Kasir Sentral BLU'),
+              verifiedAt: formattedTime,
+              verifiedAtTimestamp: now.getTime(),
+            }
+          : ord
       );
       try {
         localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(updated));
@@ -1291,16 +1417,37 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     setActiveOrder((prevActive) =>
       prevActive && prevActive.id === orderId
-        ? { ...prevActive, paymentStatus: 'lunas' }
+        ? {
+            ...prevActive,
+            paymentStatus: 'lunas',
+            verifiedBy: resolvedVerifiedBy,
+            verifiedRole: resolvedVerifiedRole,
+            verifiedAt: formattedTime,
+            verifiedAtTimestamp: now.getTime(),
+          }
         : prevActive
     );
 
-    if (supabase) {
-      supabase
+    const sb = supabase;
+    if (sb) {
+      sb
         .from('orders')
-        .update({ payment_status: 'lunas' })
+        .update({
+          payment_status: 'lunas',
+          verified_by: resolvedVerifiedBy,
+          verified_role: resolvedVerifiedRole,
+          verified_at: nowIso,
+        })
         .eq('id', orderId)
-        .then(() => scheduleCloudSync());
+        .then(async ({ error }) => {
+          if (error) {
+            await sb
+              .from('orders')
+              .update({ payment_status: 'lunas' })
+              .eq('id', orderId);
+          }
+          scheduleCloudSync();
+        });
     }
   };
 
@@ -1438,6 +1585,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         updateTenantOrderStatus,
         confirmOrderPayment,
         cancelOrder,
+        bluFeePercent,
+        setBluFeePercent,
         closedTenants,
         soldOutMenuIds,
         tenants,

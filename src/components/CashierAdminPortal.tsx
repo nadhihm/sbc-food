@@ -51,6 +51,7 @@ import {
   SlidersHorizontal,
   X,
   History,
+  Calendar,
   Utensils,
   Users,
   ImagePlus,
@@ -86,6 +87,78 @@ interface PortalUserRow {
   role: 'kasir' | 'admin_blu' | 'stan';
   location_label: string;
   tenant_id: string | null;
+}
+
+type DatePeriodFilter = 'today' | 'week' | 'month' | 'all';
+
+const PERIOD_OPTIONS: Array<{ id: DatePeriodFilter; label: string }> = [
+  { id: 'today', label: 'Hari Ini' },
+  { id: 'week', label: 'Minggu Ini' },
+  { id: 'month', label: 'Bulan Ini' },
+  { id: 'all', label: 'Semua' },
+];
+
+function getPeriodLabel(period: DatePeriodFilter): string {
+  return PERIOD_OPTIONS.find((p) => p.id === period)?.label || 'Semua';
+}
+
+function matchesPeriodFilter(timestampMs: number | undefined, period: DatePeriodFilter): boolean {
+  if (period === 'all') return true;
+  if (!timestampMs) return false;
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (period === 'today') return timestampMs >= startOfToday;
+  if (period === 'week') {
+    const day = now.getDay();
+    const diffToMonday = day === 0 ? 6 : day - 1;
+    const startOfWeek = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - diffToMonday
+    ).getTime();
+    return timestampMs >= startOfWeek;
+  }
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  return timestampMs >= startOfMonth;
+}
+
+function formatAuditDateTime(timestampMs: number | undefined, fallbackTime: string): string {
+  if (!timestampMs) return fallbackTime;
+  return (
+    new Date(timestampMs).toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }) + ' WIB'
+  );
+}
+
+function PeriodFilterBar({
+  value,
+  onChange,
+}: {
+  value: DatePeriodFilter;
+  onChange: (next: DatePeriodFilter) => void;
+}) {
+  return (
+    <div className="inline-flex items-center gap-1.5 flex-wrap">
+      {PERIOD_OPTIONS.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => onChange(opt.id)}
+          className={`px-2.5 py-1 rounded-md text-xs font-bold border transition cursor-pointer ${
+            value === opt.id
+              ? 'bg-blue-900 text-white border-blue-900'
+              : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 const TENANT_AVATAR_PRESETS = ['🍗', '🍲', '🥤', '☕', '🍜', '🥟', '🍱', '🍰'];
@@ -173,7 +246,8 @@ export default function CashierAdminPortal({
   const [paymentFilter, setPaymentFilter] = useState<'pending' | 'lunas' | 'dibatalkan' | 'all'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [cashTenderedMap, setCashTenderedMap] = useState<Record<string, string>>({});
-  const [bluFeePercent, setBluFeePercent] = useState<number>(10);
+  const [revenuePeriod, setRevenuePeriod] = useState<DatePeriodFilter>('all');
+  const [auditPeriod, setAuditPeriod] = useState<DatePeriodFilter>('all');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [toastMessage, setToastMessage] = useState<string>('');
   const [copiedRecap, setCopiedRecap] = useState<boolean>(false);
@@ -252,6 +326,8 @@ export default function CashierAdminPortal({
     confirmOrderPayment,
     cancelOrder,
     createWalkInOrder,
+    bluFeePercent,
+    setBluFeePercent,
     toggleTenantOpen,
     isTenantOpen,
     isMenuAvailable,
@@ -282,10 +358,6 @@ export default function CashierAdminPortal({
       const savedAudit = localStorage.getItem(STORAGE_KEY_KASIR_AUDIT);
       if (savedAudit) {
         setAuditMap(JSON.parse(savedAudit));
-      }
-      const savedBluPct = localStorage.getItem('sbc_blu_fee_percent_v1');
-      if (savedBluPct && [5, 10, 15].includes(Number(savedBluPct))) {
-        setBluFeePercent(Number(savedBluPct));
       }
     } catch {
       // Fallback
@@ -542,20 +614,38 @@ export default function CashierAdminPortal({
     [pendingCashOrders]
   );
 
+  const revenueOrders = useMemo(
+    () => orders.filter((o) => matchesPeriodFilter(o.createdAtTimestamp, revenuePeriod)),
+    [orders, revenuePeriod]
+  );
+
+  const revenuePaidOrders = useMemo(
+    () => paidOrders.filter((o) => matchesPeriodFilter(o.createdAtTimestamp, revenuePeriod)),
+    [paidOrders, revenuePeriod]
+  );
+
+  const auditFilteredPaidOrders = useMemo(
+    () =>
+      paidOrders.filter((o) =>
+        matchesPeriodFilter(o.verifiedAtTimestamp ?? o.createdAtTimestamp, auditPeriod)
+      ),
+    [paidOrders, auditPeriod]
+  );
+
   const qrisPaidAmount = useMemo(
     () =>
-      paidOrders
+      revenuePaidOrders
         .filter((o) => o.paymentMethod === 'qris')
         .reduce((acc, o) => acc + o.totalAmount, 0),
-    [paidOrders]
+    [revenuePaidOrders]
   );
 
   const cashPaidAmount = useMemo(
     () =>
-      paidOrders
+      revenuePaidOrders
         .filter((o) => o.paymentMethod === 'tunai_kasir')
         .reduce((acc, o) => acc + o.totalAmount, 0),
-    [paidOrders]
+    [revenuePaidOrders]
   );
 
   const totalPaidAmount = qrisPaidAmount + cashPaidAmount;
@@ -569,7 +659,7 @@ export default function CashierAdminPortal({
       let cashPaidTotal = 0;
       let cashPendingTotal = 0;
 
-      orders.forEach((ord) => {
+      revenueOrders.forEach((ord) => {
         if (ord.paymentStatus === 'dibatalkan') return;
         const sub = ord.tenantOrders.find((to) => to.tenantId === tenant.id);
         if (!sub) return;
@@ -600,7 +690,7 @@ export default function CashierAdminPortal({
         netForTenant,
       };
     });
-  }, [tenants, orders, bluFeePercent]);
+  }, [tenants, revenueOrders, bluFeePercent]);
 
   const adminFilteredMenus = useMemo(() => {
     const q = adminMenuSearch.trim().toLowerCase();
@@ -650,7 +740,10 @@ export default function CashierAdminPortal({
   };
 
   const handleConfirmCashPayment = (ord: Order, cashReceived?: number) => {
-    confirmOrderPayment(ord.id);
+    confirmOrderPayment(ord.id, {
+      verifiedBy: currentUser?.fullName,
+      verifiedRole: currentUser?.roleLabel,
+    });
     recordAuditEntry(ord, cashReceived);
     if (!isAdminPortal && soundEnabled) playKasirChime('verified');
     showToast(`Pembayaran ${ord.id} (${ord.customerName}) LUNAS. Tiket dapur otomatis terbuka!`);
@@ -702,6 +795,8 @@ export default function CashierAdminPortal({
       orderType: walkInOrderType,
       paymentMethod: walkInMethod,
       items: walkInCart,
+      verifiedBy: currentUser?.fullName,
+      verifiedRole: currentUser?.roleLabel,
     });
 
     recordAuditEntry(
@@ -722,10 +817,12 @@ export default function CashierAdminPortal({
   };
 
   const handleCopyBluSummary = () => {
+    const periodLabel = getPeriodLabel(revenuePeriod);
     const lines = [
       `LAPORAN KEUANGAN SENTRAL BLU - SBC FOOD UIN RADEN FATAH`,
+      `Periode: ${periodLabel}`,
       `Petugas: ${currentUser?.fullName || 'Admin BLU'}`,
-      `Total Transaksi Lunas: ${paidOrders.length} transaksi`,
+      `Total Transaksi Lunas: ${revenuePaidOrders.length} transaksi`,
       `Omzet QRIS Sentral: ${formatRupiah(qrisPaidAmount)}`,
       `Omzet Tunai Loket: ${formatRupiah(cashPaidAmount)}`,
       `Total Omzet Kotor Lunas: ${formatRupiah(totalPaidAmount)}`,
@@ -777,7 +874,7 @@ export default function CashierAdminPortal({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `laporan-blu-sbc-food-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `laporan-blu-sbc-food-${revenuePeriod}-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -1917,6 +2014,19 @@ export default function CashierAdminPortal({
         {/* TAB 3: REKAP OMZET (Role-Aware: Shift Kasir vs Full BLU Admin) */}
         {activeTab === 'laporan' && (
           <div className="space-y-4">
+            <div className="bg-white rounded-lg p-3.5 border border-slate-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                <Calendar className="w-4 h-4 text-blue-900 shrink-0" />
+                <span>Filter Periode Omzet &amp; Bagi Hasil:</span>
+              </div>
+              <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap">
+                <PeriodFilterBar value={revenuePeriod} onChange={setRevenuePeriod} />
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {revenuePaidOrders.length} transaksi lunas
+                </span>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="bg-white rounded-lg p-4 border border-slate-300 shadow-xs">
                 <div className="flex items-center justify-between mb-1">
@@ -1929,7 +2039,7 @@ export default function CashierAdminPortal({
                   {formatRupiah(totalPaidAmount)}
                 </p>
                 <span className="text-[11px] text-slate-500">
-                  Dari {paidOrders.length} transaksi lunas
+                  Dari {revenuePaidOrders.length} transaksi ({getPeriodLabel(revenuePeriod)})
                 </span>
               </div>
 
@@ -1992,14 +2102,7 @@ export default function CashierAdminPortal({
                       <button
                         key={pct}
                         type="button"
-                        onClick={() => {
-                          setBluFeePercent(pct);
-                          try {
-                            localStorage.setItem('sbc_blu_fee_percent_v1', String(pct));
-                          } catch {
-                            // Fallback
-                          }
-                        }}
+                        onClick={() => setBluFeePercent(pct)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
                           bluFeePercent === pct
                             ? 'bg-blue-900 text-white border-blue-900'
@@ -2618,82 +2721,97 @@ export default function CashierAdminPortal({
             </div>
 
             <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-300 shadow-xs space-y-3">
-              <div className="flex items-center gap-2 border-b border-slate-200 pb-2.5">
-                <History className="w-4 h-4 text-blue-900" />
-                <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                    Riwayat Transaksi Lunas &amp; Audit BLU
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Seluruh transaksi yang telah berstatus LUNAS dari database Sentra SBC (lintas perangkat kasir &amp; QRIS).
-                  </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                <div className="flex items-start gap-2">
+                  <History className="w-4 h-4 text-blue-900 mt-0.5 shrink-0" />
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                      Riwayat Transaksi Lunas &amp; Audit BLU
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Seluruh transaksi berstatus LUNAS langsung dari database Supabase (lintas perangkat kasir &amp; QRIS).
+                    </p>
+                  </div>
                 </div>
+                <PeriodFilterBar value={auditPeriod} onChange={setAuditPeriod} />
               </div>
 
-              {paidOrders.length === 0 && auditHistoryList.length === 0 ? (
+              {auditFilteredPaidOrders.length === 0 ? (
                 <p className="text-xs text-slate-500 py-6 text-center">
-                  Belum ada transaksi lunas yang tercatat.
+                  Belum ada transaksi lunas pada periode {getPeriodLabel(auditPeriod)}.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] uppercase">
-                        <th className="py-2.5 px-3 font-bold">Kode Order</th>
-                        <th className="py-2.5 px-3 font-bold">Pemesan</th>
-                        <th className="py-2.5 px-3 font-bold">Metode</th>
-                        <th className="py-2.5 px-3 font-bold">Petugas Verifikator</th>
-                        <th className="py-2.5 px-3 font-bold">Waktu</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Nominal</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {paidOrders.slice(0, 30).map((ord) => {
-                        const audit = auditMap[ord.id];
-                        return (
-                          <tr key={ord.id}>
-                            <td className="py-2.5 px-3 font-mono font-bold text-blue-950">
-                              {ord.id}
-                            </td>
-                            <td className="py-2.5 px-3 font-semibold text-slate-800">
-                              {ord.customerName}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  ord.paymentMethod === 'qris'
-                                    ? 'bg-blue-50 text-blue-900 border border-blue-200'
-                                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                }`}
-                              >
-                                {ord.paymentMethod === 'qris' ? 'QRIS' : 'TUNAI'}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-700">
-                              {audit ? (
-                                <>
-                                  {audit.verifiedBy}{' '}
+                <div className="space-y-2">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] uppercase">
+                          <th className="py-2.5 px-3 font-bold">Kode Order</th>
+                          <th className="py-2.5 px-3 font-bold">Pemesan</th>
+                          <th className="py-2.5 px-3 font-bold">Metode</th>
+                          <th className="py-2.5 px-3 font-bold">Petugas Verifikator</th>
+                          <th className="py-2.5 px-3 font-bold">Waktu</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Nominal</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {auditFilteredPaidOrders.slice(0, 100).map((ord) => {
+                          const audit = auditMap[ord.id];
+                          const verifierName =
+                            ord.verifiedBy ||
+                            audit?.verifiedBy ||
+                            (ord.paymentMethod === 'qris' ? 'Otomatis Sistem QRIS' : 'Kasir Loket SBC');
+                          const verifierRole =
+                            ord.verifiedRole ||
+                            audit?.verifiedRole ||
+                            (ord.paymentMethod === 'qris' ? 'QRIS Sentral' : '');
+
+                          return (
+                            <tr key={ord.id}>
+                              <td className="py-2.5 px-3 font-mono font-bold text-blue-950">
+                                {ord.id}
+                              </td>
+                              <td className="py-2.5 px-3 font-semibold text-slate-800">
+                                {ord.customerName}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    ord.paymentMethod === 'qris'
+                                      ? 'bg-blue-50 text-blue-900 border border-blue-200'
+                                      : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                  }`}
+                                >
+                                  {ord.paymentMethod === 'qris' ? 'QRIS' : 'TUNAI'}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-700">
+                                {verifierName}{' '}
+                                {verifierRole && (
                                   <span className="text-[10px] text-slate-500">
-                                    ({audit.verifiedRole})
+                                    ({verifierRole})
                                   </span>
-                                </>
-                              ) : ord.paymentMethod === 'qris' ? (
-                                <span className="text-slate-500">Otomatis Sistem QRIS</span>
-                              ) : (
-                                <span className="text-slate-500">Kasir Loket SBC</span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600">
-                              {audit?.verifiedAt ? `${audit.verifiedAt} WIB` : ord.createdAt}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-black text-emerald-700">
-                              {formatRupiah(ord.totalAmount)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-600">
+                                {formatAuditDateTime(
+                                  ord.verifiedAtTimestamp ?? ord.createdAtTimestamp,
+                                  audit?.verifiedAt ? `${audit.verifiedAt} WIB` : ord.createdAt
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-black text-emerald-700">
+                                {formatRupiah(ord.totalAmount)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-[11px] text-slate-500 text-right">
+                    Menampilkan {Math.min(auditFilteredPaidOrders.length, 100)} dari{' '}
+                    {auditFilteredPaidOrders.length} transaksi lunas ({getPeriodLabel(auditPeriod)}).
+                  </p>
                 </div>
               )}
             </div>

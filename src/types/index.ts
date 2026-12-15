@@ -58,6 +58,10 @@ export interface Order {
   createdAt: string;
   createdAtTimestamp?: number;
   cancelReason?: 'manual' | 'expired';
+  verifiedBy?: string;
+  verifiedRole?: string;
+  verifiedAt?: string;
+  verifiedAtTimestamp?: number;
   totalAmount: number;
   tenantOrders: TenantSubOrder[];
 }
