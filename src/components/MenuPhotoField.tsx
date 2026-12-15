@@ -56,6 +56,8 @@ interface MenuPhotoFieldProps {
   label?: string;
   chooseLabel?: string;
   allowRemove?: boolean;
+  required?: boolean;
+  errorMessage?: string;
   helperText?: string;
 }
 
@@ -64,9 +66,11 @@ export default function MenuPhotoField({
   fallbackPreviewUrl,
   onChange,
   onError,
-  label = 'Foto Menu (Opsional)',
+  label = 'Foto Menu',
   chooseLabel = 'Pilih Foto',
   allowRemove = true,
+  required = false,
+  errorMessage,
   helperText,
 }: MenuPhotoFieldProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -240,24 +244,37 @@ export default function MenuPhotoField({
 
   return (
     <>
-      <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-        {previewSrc ? (
-          <img
-            src={previewSrc}
-            alt="Preview foto menu"
-            className="w-20 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0"
-          />
-        ) : (
-          <div className="w-20 h-16 rounded-lg border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-slate-400 shrink-0">
-            <ImagePlus className="w-5 h-5" />
-            <span className="text-[9px] font-bold mt-0.5">Kosong</span>
-          </div>
-        )}
+      <div>
+        <div
+          className={`flex items-center gap-3 p-3 rounded-xl border ${
+            errorMessage
+              ? 'bg-rose-50/40 border-rose-500'
+              : 'bg-slate-50 border-slate-200'
+          }`}
+        >
+          {previewSrc ? (
+            <img
+              src={previewSrc}
+              alt="Preview foto menu"
+              className="w-20 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0"
+            />
+          ) : (
+            <div
+              className={`w-20 h-16 rounded-lg border-2 border-dashed bg-white flex flex-col items-center justify-center shrink-0 ${
+                errorMessage
+                  ? 'border-rose-400 text-rose-500'
+                  : 'border-slate-300 text-slate-400'
+              }`}
+            >
+              <ImagePlus className="w-5 h-5" />
+              <span className="text-[9px] font-bold mt-0.5">Kosong</span>
+            </div>
+          )}
 
-        <div className="flex-1 min-w-0 space-y-1.5">
-          <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-            {label}
-          </span>
+          <div className="flex-1 min-w-0 space-y-1.5">
+            <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+              {label} {required && <span className="text-rose-600">*</span>}
+            </span>
 
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -302,6 +319,10 @@ export default function MenuPhotoField({
 
           {helperText && <p className="text-[10px] text-slate-500">{helperText}</p>}
         </div>
+      </div>
+      {errorMessage && (
+        <p className="mt-1 text-[11px] font-bold text-rose-600">{errorMessage}</p>
+      )}
       </div>
 
       {/* Modal Konfirmasi & Pangkas Foto Menu */}

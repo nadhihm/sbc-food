@@ -4,10 +4,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useCart, DEFAULT_OPERATING_HOURS } from '@/context/CartContext';
 import { MenuItem } from '@/types';
 import { supabase } from '@/lib/supabase';
-import {
-  formatThousandsInput,
-  createNeutralMenuPlaceholder,
-} from '@/lib/menuHelpers';
+import { formatThousandsInput } from '@/lib/menuHelpers';
 import RupiahPriceInput from '@/components/RupiahPriceInput';
 import MenuPhotoField from '@/components/MenuPhotoField';
 import {
@@ -747,6 +744,7 @@ export default function StanKitchenPage() {
   const [addMenuImageUrl, setAddMenuImageUrl] = useState<string>('');
   const [addMenuError, setAddMenuError] = useState<string>('');
   const [addMenuFieldErrors, setAddMenuFieldErrors] = useState<{
+    image?: string;
     name?: string;
     price?: string;
     category?: string;
@@ -3380,7 +3378,13 @@ export default function StanKitchenPage() {
                 setAddMenuError('');
                 const cleanName = addMenuName.trim();
                 const parsedPrice = Number(addMenuPrice.replace(/\D/g, ''));
-                const fieldErrs: { name?: string; price?: string; category?: string } = {};
+                const fieldErrs: {
+                  image?: string;
+                  name?: string;
+                  price?: string;
+                  category?: string;
+                } = {};
+                if (!addMenuImageUrl.trim()) fieldErrs.image = 'Foto menu wajib diunggah.';
                 if (!cleanName) fieldErrs.name = 'Nama menu wajib diisi.';
                 if (!parsedPrice || parsedPrice < 500) fieldErrs.price = 'Harga wajib diisi (min. Rp 500).';
                 if (!addMenuCategory) fieldErrs.category = 'Pilih kategori menu.';
@@ -3391,8 +3395,7 @@ export default function StanKitchenPage() {
                   return;
                 }
                 setAddMenuFieldErrors({});
-                const finalImageUrl =
-                  addMenuImageUrl.trim() || createNeutralMenuPlaceholder(addMenuCategory);
+                const finalImageUrl = addMenuImageUrl.trim();
 
                 setIsSavingNewMenu(true);
                 const res = await addMenuItem({
@@ -3428,9 +3431,14 @@ export default function StanKitchenPage() {
 
               <MenuPhotoField
                 value={addMenuImageUrl}
-                onChange={setAddMenuImageUrl}
+                onChange={(url) => {
+                  setAddMenuImageUrl(url);
+                  setAddMenuFieldErrors((prev) => ({ ...prev, image: undefined }));
+                }}
                 onError={setAddMenuError}
-                label="Foto Menu (Opsional)"
+                label="Foto Menu"
+                required
+                errorMessage={addMenuFieldErrors.image}
                 chooseLabel="Pilih Foto dari HP"
                 helperText={
                   addMenuImageUrl

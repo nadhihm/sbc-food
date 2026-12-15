@@ -2,17 +2,14 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { CartItem, MenuItem, Order } from '@/types';
+import { CartItem, MenuItem, Order, Tenant } from '@/types';
 import {
   useCart,
   getOrderDeadlineMs,
   formatCountdownMs,
 } from '@/context/CartContext';
 import { supabase } from '@/lib/supabase';
-import {
-  formatThousandsInput,
-  createNeutralMenuPlaceholder,
-} from '@/lib/menuHelpers';
+import { formatThousandsInput } from '@/lib/menuHelpers';
 import RupiahPriceInput from '@/components/RupiahPriceInput';
 import MenuPhotoField from '@/components/MenuPhotoField';
 import StrongPasswordField, { evaluateStrongPassword } from '@/components/StrongPasswordField';
@@ -330,10 +327,16 @@ export default function CashierAdminPortal({
   const [adminNewMenuError, setAdminNewMenuError] = useState<string>('');
   const [adminNewMenuFieldErrors, setAdminNewMenuFieldErrors] = useState<{
     tenantId?: string;
+    image?: string;
     name?: string;
     price?: string;
     category?: string;
   }>({});
+  const [confirmToggleAction, setConfirmToggleAction] = useState<
+    | { kind: 'menu'; menu: MenuItem; nextSoldOut: boolean }
+    | { kind: 'tenant'; tenant: Tenant; nextOpen: boolean }
+    | null
+  >(null);
   const [isSavingAdminNewMenu, setIsSavingAdminNewMenu] = useState<boolean>(false);
 
   const [adminEditMenuTarget, setAdminEditMenuTarget] = useState<MenuItem | null>(null);
@@ -2636,14 +2639,13 @@ export default function CashierAdminPortal({
 
                         <button
                           type="button"
-                          onClick={() => {
-                            toggleMenuAvailability(m.id);
-                            showToast(
-                              isSoldOut
-                                ? `Menu "${m.name}" diaktifkan kembali.`
-                                : `Menu "${m.name}" ditandai stok habis.`
-                            );
-                          }}
+                          onClick={() =>
+                            setConfirmToggleAction({
+                              kind: 'menu',
+                              menu: m,
+                              nextSoldOut: !isSoldOut,
+                            })
+                          }
                           className={`px-2.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
                             isSoldOut
                               ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
@@ -2942,14 +2944,13 @@ export default function CashierAdminPortal({
 
                       <button
                         type="button"
-                        onClick={() => {
-                          toggleTenantOpen(t.id);
-                          showToast(
-                            open
-                              ? `${t.name} ditutup oleh Admin BLU.`
-                              : `${t.name} dibuka kembali oleh Admin BLU.`
-                          );
-                        }}
+                        onClick={() =>
+                          setConfirmToggleAction({
+                            kind: 'tenant',
+                            tenant: t,
+                            nextOpen: !open,
+                          })
+                        }
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${
                           open
                             ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
@@ -3104,11 +3105,13 @@ export default function CashierAdminPortal({
                 const parsedPrice = Number(adminNewMenuPrice.replace(/\D/g, ''));
                 const fieldErrs: {
                   tenantId?: string;
+                  image?: string;
                   name?: string;
                   price?: string;
                   category?: string;
                 } = {};
                 if (!targetTenant) fieldErrs.tenantId = 'Pilih stan / kantin tujuan.';
+                if (!adminNewMenuImageUrl.trim()) fieldErrs.image = 'Foto menu wajib diunggah.';
                 if (!cleanName) fieldErrs.name = 'Nama menu wajib diisi.';
                 if (!parsedPrice || parsedPrice < 500) fieldErrs.price = 'Harga wajib diisi (min. Rp 500).';
                 if (!adminNewMenuCategory) fieldErrs.category = 'Pilih kategori menu.';
@@ -3119,9 +3122,7 @@ export default function CashierAdminPortal({
                   return;
                 }
                 setAdminNewMenuFieldErrors({});
-                const finalImageUrl =
-                  adminNewMenuImageUrl.trim() ||
-                  createNeutralMenuPlaceholder(adminNewMenuCategory);
+                const finalImageUrl = adminNewMenuImageUrl.trim();
 
                 setIsSavingAdminNewMenu(true);
                 const res = await addMenuItem({
@@ -3186,9 +3187,14 @@ export default function CashierAdminPortal({
 
               <MenuPhotoField
                 value={adminNewMenuImageUrl}
-                onChange={setAdminNewMenuImageUrl}
+                onChange={(url) => {
+                  setAdminNewMenuImageUrl(url);
+                  setAdminNewMenuFieldErrors((prev) => ({ ...prev, image: undefined }));
+                }}
                 onError={setAdminNewMenuError}
-                label="Foto Menu (Opsional)"
+                label="Foto Menu"
+                required
+                errorMessage={adminNewMenuFieldErrors.image}
                 chooseLabel="Pilih Foto"
                 helperText="Setelah memilih foto, Anda bisa pangkas / geser / atur ukurannya sebelum diterapkan."
               />
@@ -4147,6 +4153,136 @@ export default function CashierAdminPortal({
                 <Printer className="w-4 h-4" />
                 <span>Print Struk</span>
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Perubahan Status Menu / Operasional Stan */}
+      {confirmToggleAction && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-amber-700 shrink-0" />
+                <h3 className="text-sm font-black text-amber-950">
+                  {confirmToggleAction.kind === 'menu'
+                    ? confirmToggleAction.nextSoldOut
+                      ? 'Konfirmasi Tandai Stok Habis'
+                      : 'Konfirmasi Aktifkan Menu'
+                    : confirmToggleAction.nextOpen
+                      ? 'Konfirmasi Buka Operasional Stan'
+                      : 'Konfirmasi Tutup Operasional Stan'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmToggleAction(null)}
+                className="p-1 rounded-md hover:bg-amber-100 text-amber-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 text-xs">
+              {confirmToggleAction.kind === 'menu' ? (
+                <>
+                  <div className="flex items-center gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <img
+                      src={confirmToggleAction.menu.imageUrl}
+                      alt={confirmToggleAction.menu.name}
+                      className="w-12 h-12 rounded-md object-cover border border-slate-300 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase text-blue-800 block">
+                        {confirmToggleAction.menu.tenantName}
+                      </span>
+                      <strong className="text-slate-900 text-xs block truncate">
+                        {confirmToggleAction.menu.name}
+                      </strong>
+                      <span className="text-slate-600 font-semibold">
+                        Status saat ini:{' '}
+                        <strong>{confirmToggleAction.nextSoldOut ? 'Tersedia' : 'Habis'}</strong>
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    {confirmToggleAction.nextSoldOut
+                      ? 'Menu ini akan langsung ditandai HABIS dan tidak dapat dipesan mahasiswa hingga diaktifkan kembali.'
+                      : 'Menu ini akan diaktifkan kembali sebagai TERSEDIA dan bisa langsung dipesan di katalog mahasiswa.'}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-2xl shrink-0">{confirmToggleAction.tenant.avatar}</span>
+                    <div className="min-w-0">
+                      <strong className="text-slate-900 text-sm block truncate">
+                        {confirmToggleAction.tenant.name}
+                      </strong>
+                      <span className="text-[11px] text-slate-500 block">
+                        {confirmToggleAction.tenant.location}
+                      </span>
+                      <span className="text-slate-600 font-semibold">
+                        Status saat ini:{' '}
+                        <strong>{confirmToggleAction.nextOpen ? 'Tutup' : 'Buka'}</strong>
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    {confirmToggleAction.nextOpen
+                      ? 'Stan ini akan DIBUKA kembali sehingga seluruh menunya dapat dipesan oleh mahasiswa dan masuk ke layar dapur.'
+                      : 'Perhatian Admin BLU: jika stan ini DITUTUP, seluruh pemesanan mahasiswa ke stan ini akan langsung dihentikan sementara hingga dibuka kembali.'}
+                  </p>
+                </>
+              )}
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setConfirmToggleAction(null)}
+                  className="flex-1 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold rounded-lg cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirmToggleAction.kind === 'menu') {
+                      const { menu, nextSoldOut } = confirmToggleAction;
+                      toggleMenuAvailability(menu.id);
+                      showToast(
+                        nextSoldOut
+                          ? `Menu "${menu.name}" ditandai stok habis.`
+                          : `Menu "${menu.name}" diaktifkan kembali.`
+                      );
+                    } else {
+                      const { tenant, nextOpen } = confirmToggleAction;
+                      toggleTenantOpen(tenant.id);
+                      showToast(
+                        nextOpen
+                          ? `${tenant.name} dibuka kembali oleh Admin BLU.`
+                          : `${tenant.name} ditutup oleh Admin BLU.`
+                      );
+                    }
+                    setConfirmToggleAction(null);
+                  }}
+                  className={`flex-1 py-2.5 text-white font-extrabold rounded-lg cursor-pointer ${
+                    (confirmToggleAction.kind === 'menu' && confirmToggleAction.nextSoldOut) ||
+                    (confirmToggleAction.kind === 'tenant' && !confirmToggleAction.nextOpen)
+                      ? 'bg-rose-700 hover:bg-rose-800'
+                      : 'bg-emerald-700 hover:bg-emerald-800'
+                  }`}
+                >
+                  {confirmToggleAction.kind === 'menu'
+                    ? confirmToggleAction.nextSoldOut
+                      ? 'Ya, Tandai Habis'
+                      : 'Ya, Aktifkan'
+                    : confirmToggleAction.nextOpen
+                      ? 'Ya, Buka Stan'
+                      : 'Ya, Tutup Stan'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
