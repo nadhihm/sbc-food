@@ -76,6 +76,9 @@ interface StrongPasswordFieldProps {
   confirmValue?: string;
   onConfirmChange?: (nextValue: string) => void;
   confirmPlaceholder?: string;
+  passwordError?: string;
+  confirmError?: string;
+  required?: boolean;
   disabled?: boolean;
 }
 
@@ -88,6 +91,9 @@ export default function StrongPasswordField({
   confirmValue,
   onConfirmChange,
   confirmPlaceholder = 'Ulangi password di atas...',
+  passwordError,
+  confirmError,
+  required = false,
   disabled = false,
 }: StrongPasswordFieldProps) {
   const [showPassword, setShowPassword] = useState(false);
@@ -110,7 +116,7 @@ export default function StrongPasswordField({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-          {label}
+          {label} {required && <span className="text-rose-600">*</span>}
         </label>
         <button
           type="button"
@@ -139,12 +145,14 @@ export default function StrongPasswordField({
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="new-password"
-          className={`w-full pl-3 pr-9 py-2 text-xs bg-slate-50 border rounded-lg font-mono ${
-            value.length === 0
-              ? 'border-slate-300'
-              : strength.isValid
-                ? 'border-emerald-500 bg-emerald-50/40'
-                : 'border-amber-400'
+          className={`w-full pl-3 pr-9 py-2 text-xs border rounded-lg font-mono ${
+            passwordError
+              ? 'border-rose-500 bg-rose-50/40'
+              : value.length === 0
+                ? 'border-slate-300 bg-slate-50'
+                : strength.isValid
+                  ? 'border-emerald-500 bg-emerald-50/40'
+                  : 'border-amber-400 bg-slate-50'
           }`}
         />
         <button
@@ -180,11 +188,14 @@ export default function StrongPasswordField({
           Password tidak boleh mengandung spasi.
         </p>
       )}
+      {passwordError && (
+        <p className="text-[11px] font-bold text-rose-600">{passwordError}</p>
+      )}
 
       {showConfirmField && (
         <div className="pt-1.5 space-y-1">
           <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-            {confirmLabel}
+            {confirmLabel} {required && <span className="text-rose-600">*</span>}
           </label>
           <div className="relative">
             <input
@@ -194,12 +205,14 @@ export default function StrongPasswordField({
               placeholder={confirmPlaceholder}
               disabled={disabled}
               autoComplete="new-password"
-              className={`w-full pl-3 pr-9 py-2 text-xs bg-slate-50 border rounded-lg font-mono ${
-                !confirmEntered
-                  ? 'border-slate-300'
-                  : isConfirmMatch
-                    ? 'border-emerald-500 bg-emerald-50/40'
-                    : 'border-rose-400 bg-rose-50/30'
+              className={`w-full pl-3 pr-9 py-2 text-xs border rounded-lg font-mono ${
+                confirmError
+                  ? 'border-rose-500 bg-rose-50/40'
+                  : !confirmEntered
+                    ? 'border-slate-300 bg-slate-50'
+                    : isConfirmMatch
+                      ? 'border-emerald-500 bg-emerald-50/40'
+                      : 'border-rose-400 bg-rose-50/30'
               }`}
             />
             <button
@@ -211,6 +224,9 @@ export default function StrongPasswordField({
               {showConfirm ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
           </div>
+          {confirmError && !confirmEntered && (
+            <p className="text-[11px] font-bold text-rose-600">{confirmError}</p>
+          )}
           {confirmEntered && (
             <p
               className={`flex items-center gap-1 text-[10px] font-bold ${

@@ -6,11 +6,13 @@ import { formatThousandsInput } from '@/lib/menuHelpers';
 export default function RupiahPriceInput({
   value,
   onChange,
-  placeholder = '10.000',
+  placeholder = 'Contoh: 10.000',
+  hasError = false,
 }: {
   value: string;
   onChange: (formatted: string) => void;
   placeholder?: string;
+  hasError?: boolean;
 }) {
   return (
     <div className="relative flex items-center">
@@ -23,7 +25,11 @@ export default function RupiahPriceInput({
         value={value}
         onChange={(e) => onChange(formatThousandsInput(e.target.value))}
         placeholder={placeholder}
-        className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold text-slate-900"
+        className={`w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold text-slate-900 border ${
+          hasError
+            ? 'border-rose-500 bg-rose-50/40'
+            : 'bg-slate-50 border-slate-300'
+        }`}
       />
     </div>
   );

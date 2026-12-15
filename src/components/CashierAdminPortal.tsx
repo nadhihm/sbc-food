@@ -324,10 +324,16 @@ export default function CashierAdminPortal({
   const [adminNewMenuTenantId, setAdminNewMenuTenantId] = useState<string>('');
   const [adminNewMenuName, setAdminNewMenuName] = useState<string>('');
   const [adminNewMenuPrice, setAdminNewMenuPrice] = useState<string>('');
-  const [adminNewMenuCategory, setAdminNewMenuCategory] = useState<'makanan' | 'minuman' | 'snack'>('makanan');
+  const [adminNewMenuCategory, setAdminNewMenuCategory] = useState<'' | 'makanan' | 'minuman' | 'snack'>('');
   const [adminNewMenuDesc, setAdminNewMenuDesc] = useState<string>('');
   const [adminNewMenuImageUrl, setAdminNewMenuImageUrl] = useState<string>('');
   const [adminNewMenuError, setAdminNewMenuError] = useState<string>('');
+  const [adminNewMenuFieldErrors, setAdminNewMenuFieldErrors] = useState<{
+    tenantId?: string;
+    name?: string;
+    price?: string;
+    category?: string;
+  }>({});
   const [isSavingAdminNewMenu, setIsSavingAdminNewMenu] = useState<boolean>(false);
 
   const [adminEditMenuTarget, setAdminEditMenuTarget] = useState<MenuItem | null>(null);
@@ -337,6 +343,10 @@ export default function CashierAdminPortal({
   const [adminEditMenuDesc, setAdminEditMenuDesc] = useState<string>('');
   const [adminEditMenuImageUrl, setAdminEditMenuImageUrl] = useState<string>('');
   const [adminEditMenuError, setAdminEditMenuError] = useState<string>('');
+  const [adminEditMenuFieldErrors, setAdminEditMenuFieldErrors] = useState<{
+    name?: string;
+    price?: string;
+  }>({});
   const [isSavingAdminEditMenu, setIsSavingAdminEditMenu] = useState<boolean>(false);
 
   // Admin User Management state
@@ -351,19 +361,30 @@ export default function CashierAdminPortal({
   const [newUserPassword, setNewUserPassword] = useState<string>('');
   const [newUserConfirmPassword, setNewUserConfirmPassword] = useState<string>('');
   const [newUserFullName, setNewUserFullName] = useState<string>('');
-  const [newUserCashierRole, setNewUserCashierRole] = useState<'kasir' | 'admin_blu'>('kasir');
-  const [newUserCounter, setNewUserCounter] = useState<string>('Loket Sentral 02');
-  const [newUserTenantCategory, setNewUserTenantCategory] = useState<string>('Kuliner Kampus');
-  const [newUserTenantLocation, setNewUserTenantLocation] = useState<string>('Stan 08 - Sayap Kanan');
+  const [newUserCashierRole, setNewUserCashierRole] = useState<'' | 'kasir' | 'admin_blu'>('');
+  const [newUserCounter, setNewUserCounter] = useState<string>('');
+  const [newUserTenantCategory, setNewUserTenantCategory] = useState<string>('');
+  const [newUserTenantLocation, setNewUserTenantLocation] = useState<string>('');
   const [newUserTenantAvatar, setNewUserTenantAvatar] = useState<string>('🍽️');
-  const [newUserQueuePrefix, setNewUserQueuePrefix] = useState<string>('E');
+  const [newUserQueuePrefix, setNewUserQueuePrefix] = useState<string>('');
   const [newUserError, setNewUserError] = useState<string>('');
+  const [newUserFieldErrors, setNewUserFieldErrors] = useState<{
+    fullName?: string;
+    role?: string;
+    username?: string;
+    password?: string;
+    confirmPassword?: string;
+  }>({});
   const [isSavingNewUser, setIsSavingNewUser] = useState<boolean>(false);
 
   const [resetPwdTarget, setResetPwdTarget] = useState<PortalUserRow | null>(null);
   const [resetPwdValue, setResetPwdValue] = useState<string>('');
   const [resetPwdConfirmValue, setResetPwdConfirmValue] = useState<string>('');
   const [resetPwdError, setResetPwdError] = useState<string>('');
+  const [resetPwdFieldErrors, setResetPwdFieldErrors] = useState<{
+    password?: string;
+    confirmPassword?: string;
+  }>({});
   const [isSavingResetPwd, setIsSavingResetPwd] = useState<boolean>(false);
   const [deleteUserTarget, setDeleteUserTarget] = useState<PortalUserRow | null>(null);
   const [isDeletingUser, setIsDeletingUser] = useState<boolean>(false);
@@ -2496,10 +2517,11 @@ export default function CashierAdminPortal({
                   setAdminNewMenuTenantId('');
                   setAdminNewMenuName('');
                   setAdminNewMenuPrice('');
-                  setAdminNewMenuCategory('makanan');
+                  setAdminNewMenuCategory('');
                   setAdminNewMenuDesc('');
                   setAdminNewMenuImageUrl('');
                   setAdminNewMenuError('');
+                  setAdminNewMenuFieldErrors({});
                   setAdminAddMenuOpen(true);
                 }}
                 className="px-3.5 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 self-start sm:self-auto"
@@ -2671,13 +2693,14 @@ export default function CashierAdminPortal({
                     setNewUserPassword('');
                     setNewUserConfirmPassword('');
                     setNewUserFullName('');
-                    setNewUserCashierRole('kasir');
-                    setNewUserCounter('Loket Sentral 02');
-                    setNewUserTenantCategory('Kuliner Kampus');
-                    setNewUserTenantLocation('Stan 08 - Tengah');
+                    setNewUserCashierRole('');
+                    setNewUserCounter('');
+                    setNewUserTenantCategory('');
+                    setNewUserTenantLocation('');
                     setNewUserTenantAvatar('🍽️');
-                    setNewUserQueuePrefix('E');
+                    setNewUserQueuePrefix('');
                     setNewUserError('');
+                    setNewUserFieldErrors({});
                     setAdminAddUserOpen(true);
                   }}
                   className="px-3.5 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 self-start sm:self-auto"
@@ -2851,6 +2874,7 @@ export default function CashierAdminPortal({
                                           setResetPwdValue('');
                                           setResetPwdConfirmValue('');
                                           setResetPwdError('');
+                                          setResetPwdFieldErrors({});
                                         }}
                                         className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-blue-50 text-blue-900 font-bold text-[11px] cursor-pointer"
                                       >
@@ -3078,14 +3102,23 @@ export default function CashierAdminPortal({
                 const targetTenant = tenants.find((t) => t.id === adminNewMenuTenantId);
                 const cleanName = adminNewMenuName.trim();
                 const parsedPrice = Number(adminNewMenuPrice.replace(/\D/g, ''));
-                const missingFields: string[] = [];
-                if (!targetTenant) missingFields.push('Stan / Kantin Tujuan');
-                if (!cleanName) missingFields.push('Nama Menu');
-                if (!parsedPrice || parsedPrice < 500) missingFields.push('Harga (min. Rp 500)');
-                if (missingFields.length > 0 || !targetTenant) {
-                  setAdminNewMenuError(`Wajib diisi: ${missingFields.join(', ')}.`);
+                const fieldErrs: {
+                  tenantId?: string;
+                  name?: string;
+                  price?: string;
+                  category?: string;
+                } = {};
+                if (!targetTenant) fieldErrs.tenantId = 'Pilih stan / kantin tujuan.';
+                if (!cleanName) fieldErrs.name = 'Nama menu wajib diisi.';
+                if (!parsedPrice || parsedPrice < 500) fieldErrs.price = 'Harga wajib diisi (min. Rp 500).';
+                if (!adminNewMenuCategory) fieldErrs.category = 'Pilih kategori menu.';
+
+                if (Object.keys(fieldErrs).length > 0 || !targetTenant || !adminNewMenuCategory) {
+                  setAdminNewMenuFieldErrors(fieldErrs);
+                  setAdminNewMenuError('Mohon lengkapi seluruh kolom wajib yang ditandai merah.');
                   return;
                 }
+                setAdminNewMenuFieldErrors({});
                 const finalImageUrl =
                   adminNewMenuImageUrl.trim() ||
                   createNeutralMenuPlaceholder(adminNewMenuCategory);
@@ -3127,10 +3160,15 @@ export default function CashierAdminPortal({
                 </label>
                 <select
                   value={adminNewMenuTenantId}
-                  onChange={(e) => setAdminNewMenuTenantId(e.target.value)}
-                  className={`w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold ${
-                    !adminNewMenuTenantId ? 'text-slate-500 border-slate-300' : 'text-slate-900 border-slate-300'
-                  }`}
+                  onChange={(e) => {
+                    setAdminNewMenuTenantId(e.target.value);
+                    setAdminNewMenuFieldErrors((prev) => ({ ...prev, tenantId: undefined }));
+                  }}
+                  className={`w-full px-3 py-2 text-xs sm:text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-bold ${
+                    adminNewMenuFieldErrors.tenantId
+                      ? 'border-rose-500 bg-rose-50/40'
+                      : 'bg-slate-50 border-slate-300'
+                  } ${!adminNewMenuTenantId ? 'text-slate-500' : 'text-slate-900'}`}
                 >
                   <option value="">-- Pilih Stan / Kantin Tujuan --</option>
                   {tenants.map((t) => (
@@ -3139,6 +3177,11 @@ export default function CashierAdminPortal({
                     </option>
                   ))}
                 </select>
+                {adminNewMenuFieldErrors.tenantId && (
+                  <p className="mt-1 text-[11px] font-bold text-rose-600">
+                    {adminNewMenuFieldErrors.tenantId}
+                  </p>
+                )}
               </div>
 
               <MenuPhotoField
@@ -3157,10 +3200,22 @@ export default function CashierAdminPortal({
                 <input
                   type="text"
                   value={adminNewMenuName}
-                  onChange={(e) => setAdminNewMenuName(e.target.value)}
+                  onChange={(e) => {
+                    setAdminNewMenuName(e.target.value);
+                    setAdminNewMenuFieldErrors((prev) => ({ ...prev, name: undefined }));
+                  }}
                   placeholder="Contoh: Es Teh Manis / Ayam Geprek"
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                  className={`w-full px-3 py-2 text-xs sm:text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold ${
+                    adminNewMenuFieldErrors.name
+                      ? 'border-rose-500 bg-rose-50/40'
+                      : 'bg-slate-50 border-slate-300'
+                  }`}
                 />
+                {adminNewMenuFieldErrors.name && (
+                  <p className="mt-1 text-[11px] font-bold text-rose-600">
+                    {adminNewMenuFieldErrors.name}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -3170,9 +3225,18 @@ export default function CashierAdminPortal({
                   </label>
                   <RupiahPriceInput
                     value={adminNewMenuPrice}
-                    onChange={setAdminNewMenuPrice}
+                    onChange={(val) => {
+                      setAdminNewMenuPrice(val);
+                      setAdminNewMenuFieldErrors((prev) => ({ ...prev, price: undefined }));
+                    }}
                     placeholder="Contoh: 10.000"
+                    hasError={Boolean(adminNewMenuFieldErrors.price)}
                   />
+                  {adminNewMenuFieldErrors.price && (
+                    <p className="mt-1 text-[11px] font-bold text-rose-600">
+                      {adminNewMenuFieldErrors.price}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -3180,15 +3244,28 @@ export default function CashierAdminPortal({
                   </label>
                   <select
                     value={adminNewMenuCategory}
-                    onChange={(e) =>
-                      setAdminNewMenuCategory(e.target.value as 'makanan' | 'minuman' | 'snack')
-                    }
-                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                    onChange={(e) => {
+                      setAdminNewMenuCategory(
+                        e.target.value as '' | 'makanan' | 'minuman' | 'snack'
+                      );
+                      setAdminNewMenuFieldErrors((prev) => ({ ...prev, category: undefined }));
+                    }}
+                    className={`w-full px-3 py-2 text-xs sm:text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold ${
+                      adminNewMenuFieldErrors.category
+                        ? 'border-rose-500 bg-rose-50/40'
+                        : 'bg-slate-50 border-slate-300'
+                    } ${!adminNewMenuCategory ? 'text-slate-500' : 'text-slate-900'}`}
                   >
+                    <option value="">-- Pilih Kategori --</option>
                     <option value="makanan">Makanan</option>
                     <option value="minuman">Minuman</option>
                     <option value="snack">Camilan / Snack</option>
                   </select>
+                  {adminNewMenuFieldErrors.category && (
+                    <p className="mt-1 text-[11px] font-bold text-rose-600">
+                      {adminNewMenuFieldErrors.category}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -3257,13 +3334,15 @@ export default function CashierAdminPortal({
                 setAdminEditMenuError('');
                 const cleanName = adminEditMenuName.trim();
                 const parsedPrice = Number(adminEditMenuPrice.replace(/\D/g, ''));
-                const missingFields: string[] = [];
-                if (!cleanName) missingFields.push('Nama Menu');
-                if (!parsedPrice || parsedPrice < 500) missingFields.push('Harga (min. Rp 500)');
-                if (missingFields.length > 0) {
-                  setAdminEditMenuError(`Wajib diisi: ${missingFields.join(', ')}.`);
+                const editErrs: { name?: string; price?: string } = {};
+                if (!cleanName) editErrs.name = 'Nama menu wajib diisi.';
+                if (!parsedPrice || parsedPrice < 500) editErrs.price = 'Harga wajib diisi (min. Rp 500).';
+                if (Object.keys(editErrs).length > 0) {
+                  setAdminEditMenuFieldErrors(editErrs);
+                  setAdminEditMenuError('Mohon perbaiki kolom wajib yang ditandai merah.');
                   return;
                 }
+                setAdminEditMenuFieldErrors({});
                 setIsSavingAdminEditMenu(true);
                 const ok = await updateMenuDetails(adminEditMenuTarget.id, {
                   name: cleanName,
@@ -3305,9 +3384,21 @@ export default function CashierAdminPortal({
                 <input
                   type="text"
                   value={adminEditMenuName}
-                  onChange={(e) => setAdminEditMenuName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                  onChange={(e) => {
+                    setAdminEditMenuName(e.target.value);
+                    setAdminEditMenuFieldErrors((prev) => ({ ...prev, name: undefined }));
+                  }}
+                  className={`w-full px-3 py-2 text-xs sm:text-sm border rounded-lg font-semibold ${
+                    adminEditMenuFieldErrors.name
+                      ? 'border-rose-500 bg-rose-50/40'
+                      : 'bg-slate-50 border-slate-300'
+                  }`}
                 />
+                {adminEditMenuFieldErrors.name && (
+                  <p className="mt-1 text-[11px] font-bold text-rose-600">
+                    {adminEditMenuFieldErrors.name}
+                  </p>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -3316,9 +3407,18 @@ export default function CashierAdminPortal({
                   </label>
                   <RupiahPriceInput
                     value={adminEditMenuPrice}
-                    onChange={setAdminEditMenuPrice}
+                    onChange={(val) => {
+                      setAdminEditMenuPrice(val);
+                      setAdminEditMenuFieldErrors((prev) => ({ ...prev, price: undefined }));
+                    }}
                     placeholder="Contoh: 10.000"
+                    hasError={Boolean(adminEditMenuFieldErrors.price)}
                   />
+                  {adminEditMenuFieldErrors.price && (
+                    <p className="mt-1 text-[11px] font-bold text-rose-600">
+                      {adminEditMenuFieldErrors.price}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -3395,30 +3495,58 @@ export default function CashierAdminPortal({
                   return;
                 }
                 const cleanUser = newUserUsername.trim().toLowerCase();
-                if (!cleanUser || !newUserFullName.trim()) {
-                  setNewUserError('Nama lengkap dan username wajib diisi.');
-                  return;
+                const userFieldErrs: {
+                  fullName?: string;
+                  role?: string;
+                  username?: string;
+                  password?: string;
+                  confirmPassword?: string;
+                } = {};
+
+                if (!newUserFullName.trim()) {
+                  userFieldErrs.fullName =
+                    newUserType === 'cashier'
+                      ? 'Nama lengkap petugas wajib diisi.'
+                      : 'Nama stan kantin wajib diisi.';
+                }
+                if (newUserType === 'cashier' && !newUserCashierRole) {
+                  userFieldErrs.role = 'Pilih hak akses terlebih dahulu.';
+                }
+                if (!cleanUser) {
+                  userFieldErrs.username = 'Username login wajib diisi.';
+                } else if (/\s/.test(cleanUser)) {
+                  userFieldErrs.username = 'Username tidak boleh mengandung spasi.';
                 }
                 if (!evaluateStrongPassword(newUserPassword).isValid) {
-                  setNewUserError(
-                    'Password wajib minimal 8 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol (tanpa spasi).'
-                  );
+                  userFieldErrs.password =
+                    'Password wajib min. 8 karakter (huruf besar, huruf kecil, angka, dan simbol, tanpa spasi).';
+                }
+                if (!newUserConfirmPassword) {
+                  userFieldErrs.confirmPassword = 'Konfirmasi password wajib diisi.';
+                } else if (newUserPassword !== newUserConfirmPassword) {
+                  userFieldErrs.confirmPassword = 'Konfirmasi password belum cocok.';
+                }
+
+                if (Object.keys(userFieldErrs).length > 0) {
+                  setNewUserFieldErrors(userFieldErrs);
+                  setNewUserError('Mohon lengkapi seluruh kolom wajib yang ditandai merah.');
                   return;
                 }
-                if (newUserPassword !== newUserConfirmPassword) {
-                  setNewUserError('Konfirmasi password tidak cocok dengan password.');
-                  return;
-                }
+                setNewUserFieldErrors({});
 
                 setIsSavingNewUser(true);
                 try {
                   if (newUserType === 'cashier') {
+                    const resolvedRole =
+                      newUserCashierRole === 'admin_blu' ? 'admin_blu' : 'kasir';
+                    const defaultCounter =
+                      resolvedRole === 'admin_blu' ? 'Kantor Pengelola SBC' : 'Loket Sentral';
                     const { data, error } = await supabase.rpc('admin_create_cashier_user', {
                       p_username: cleanUser,
                       p_password: newUserPassword,
                       p_full_name: newUserFullName.trim(),
-                      p_role: newUserCashierRole,
-                      p_counter: newUserCounter.trim() || 'Kantor Pengelola SBC',
+                      p_role: resolvedRole,
+                      p_counter: newUserCounter.trim() || defaultCounter,
                     });
                     if (error) {
                       setNewUserError(error.message);
@@ -3483,7 +3611,11 @@ export default function CashierAdminPortal({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setNewUserType('cashier')}
+                    onClick={() => {
+                      setNewUserType('cashier');
+                      setNewUserFieldErrors({});
+                      setNewUserError('');
+                    }}
                     className={`py-2 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
                       newUserType === 'cashier'
                         ? 'bg-blue-900 text-white border-blue-900'
@@ -3494,7 +3626,11 @@ export default function CashierAdminPortal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setNewUserType('tenant')}
+                    onClick={() => {
+                      setNewUserType('tenant');
+                      setNewUserFieldErrors({});
+                      setNewUserError('');
+                    }}
                     className={`py-2 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
                       newUserType === 'tenant'
                         ? 'bg-blue-900 text-white border-blue-900'
@@ -3508,44 +3644,73 @@ export default function CashierAdminPortal({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  {newUserType === 'cashier' ? 'Nama Lengkap Petugas' : 'Nama Stan Kantin'}
+                  {newUserType === 'cashier' ? 'Nama Lengkap Petugas' : 'Nama Stan Kantin'}{' '}
+                  <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
                   value={newUserFullName}
-                  onChange={(e) => setNewUserFullName(e.target.value)}
+                  onChange={(e) => {
+                    setNewUserFullName(e.target.value);
+                    setNewUserFieldErrors((prev) => ({ ...prev, fullName: undefined }));
+                  }}
                   placeholder={
                     newUserType === 'cashier' ? 'Contoh: Siti Rahma' : 'Contoh: Warung Seblak 99'
                   }
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                  className={`w-full px-3 py-2 text-xs sm:text-sm border rounded-lg font-semibold ${
+                    newUserFieldErrors.fullName
+                      ? 'border-rose-500 bg-rose-50/40'
+                      : 'bg-slate-50 border-slate-300'
+                  }`}
                 />
+                {newUserFieldErrors.fullName && (
+                  <p className="mt-1 text-[11px] font-bold text-rose-600">
+                    {newUserFieldErrors.fullName}
+                  </p>
+                )}
               </div>
 
               {newUserType === 'cashier' ? (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Hak Akses
+                      Hak Akses <span className="text-rose-600">*</span>
                     </label>
                     <select
                       value={newUserCashierRole}
-                      onChange={(e) =>
-                        setNewUserCashierRole(e.target.value as 'kasir' | 'admin_blu')
-                      }
-                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold"
+                      onChange={(e) => {
+                        setNewUserCashierRole(e.target.value as '' | 'kasir' | 'admin_blu');
+                        setNewUserFieldErrors((prev) => ({ ...prev, role: undefined }));
+                      }}
+                      className={`w-full px-3 py-2 text-xs border rounded-lg font-semibold ${
+                        newUserFieldErrors.role
+                          ? 'border-rose-500 bg-rose-50/40'
+                          : 'bg-slate-50 border-slate-300'
+                      } ${!newUserCashierRole ? 'text-slate-500' : 'text-slate-900'}`}
                     >
+                      <option value="">-- Pilih Hak Akses --</option>
                       <option value="kasir">Kasir Loket</option>
                       <option value="admin_blu">Admin Keuangan BLU</option>
                     </select>
+                    {newUserFieldErrors.role && (
+                      <p className="mt-1 text-[11px] font-bold text-rose-600">
+                        {newUserFieldErrors.role}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Pos / Loket
+                      Lokasi Tugas (Opsional)
                     </label>
                     <input
                       type="text"
                       value={newUserCounter}
                       onChange={(e) => setNewUserCounter(e.target.value)}
+                      placeholder={
+                        newUserCashierRole === 'admin_blu'
+                          ? 'Contoh: Kantor BLU SBC'
+                          : 'Contoh: Meja Kasir 2'
+                      }
                       className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold"
                     />
                   </div>
@@ -3555,37 +3720,40 @@ export default function CashierAdminPortal({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Lokasi Stan
+                        Lokasi Stan (Opsional)
                       </label>
                       <input
                         type="text"
                         value={newUserTenantLocation}
                         onChange={(e) => setNewUserTenantLocation(e.target.value)}
+                        placeholder="Contoh: Stan 08 - Tengah"
                         className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold"
                       />
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Kode Antrean
+                        Kode Antrean (Opsional)
                       </label>
                       <input
                         type="text"
                         maxLength={2}
                         value={newUserQueuePrefix}
                         onChange={(e) => setNewUserQueuePrefix(e.target.value.toUpperCase())}
+                        placeholder="Contoh: E"
                         className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-bold uppercase"
                       />
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Kategori &amp; Ikon Stan
+                      Kategori &amp; Ikon Stan (Opsional)
                     </label>
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
                         value={newUserTenantCategory}
                         onChange={(e) => setNewUserTenantCategory(e.target.value)}
+                        placeholder="Contoh: Kuliner Kampus"
                         className="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold"
                       />
                       <select
@@ -3606,24 +3774,45 @@ export default function CashierAdminPortal({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Username Login
+                  Username Login <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
                   value={newUserUsername}
-                  onChange={(e) => setNewUserUsername(e.target.value)}
+                  onChange={(e) => {
+                    setNewUserUsername(e.target.value);
+                    setNewUserFieldErrors((prev) => ({ ...prev, username: undefined }));
+                  }}
                   placeholder="tanpa spasi"
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold"
+                  className={`w-full px-3 py-2 text-xs border rounded-lg font-mono font-bold ${
+                    newUserFieldErrors.username
+                      ? 'border-rose-500 bg-rose-50/40'
+                      : 'bg-slate-50 border-slate-300'
+                  }`}
                 />
+                {newUserFieldErrors.username && (
+                  <p className="mt-1 text-[11px] font-bold text-rose-600">
+                    {newUserFieldErrors.username}
+                  </p>
+                )}
               </div>
 
               <StrongPasswordField
                 label="Password (Min. 8 Karakter)"
+                required
                 value={newUserPassword}
-                onChange={setNewUserPassword}
+                onChange={(val) => {
+                  setNewUserPassword(val);
+                  setNewUserFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
                 confirmLabel="Konfirmasi Password"
                 confirmValue={newUserConfirmPassword}
-                onConfirmChange={setNewUserConfirmPassword}
+                onConfirmChange={(val) => {
+                  setNewUserConfirmPassword(val);
+                  setNewUserFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                }}
+                passwordError={newUserFieldErrors.password}
+                confirmError={newUserFieldErrors.confirmPassword}
                 disabled={isSavingNewUser}
               />
 
@@ -3672,16 +3861,22 @@ export default function CashierAdminPortal({
                   setResetPwdError('Koneksi database belum tersedia.');
                   return;
                 }
+                const resetErrs: { password?: string; confirmPassword?: string } = {};
                 if (!evaluateStrongPassword(resetPwdValue).isValid) {
-                  setResetPwdError(
-                    'Password baru wajib minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol (tanpa spasi).'
-                  );
+                  resetErrs.password =
+                    'Password baru wajib min. 8 karakter (huruf besar, huruf kecil, angka, simbol, tanpa spasi).';
+                }
+                if (!resetPwdConfirmValue) {
+                  resetErrs.confirmPassword = 'Konfirmasi password baru wajib diisi.';
+                } else if (resetPwdValue !== resetPwdConfirmValue) {
+                  resetErrs.confirmPassword = 'Konfirmasi password baru belum cocok.';
+                }
+                if (Object.keys(resetErrs).length > 0) {
+                  setResetPwdFieldErrors(resetErrs);
+                  setResetPwdError('Mohon perbaiki kolom yang ditandai merah.');
                   return;
                 }
-                if (resetPwdValue !== resetPwdConfirmValue) {
-                  setResetPwdError('Konfirmasi password baru belum cocok.');
-                  return;
-                }
+                setResetPwdFieldErrors({});
                 setIsSavingResetPwd(true);
                 try {
                   const { data, error } = await supabase.rpc('admin_reset_user_password', {
@@ -3719,13 +3914,22 @@ export default function CashierAdminPortal({
               </div>
               <StrongPasswordField
                 label="Password Baru (Min. 8 Karakter)"
+                required
                 value={resetPwdValue}
-                onChange={setResetPwdValue}
+                onChange={(val) => {
+                  setResetPwdValue(val);
+                  setResetPwdFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
                 placeholder="Masukkan password baru yang kuat..."
                 confirmLabel="Konfirmasi Password Baru"
                 confirmValue={resetPwdConfirmValue}
-                onConfirmChange={setResetPwdConfirmValue}
+                onConfirmChange={(val) => {
+                  setResetPwdConfirmValue(val);
+                  setResetPwdFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                }}
                 confirmPlaceholder="Ulangi password baru..."
+                passwordError={resetPwdFieldErrors.password}
+                confirmError={resetPwdFieldErrors.confirmPassword}
                 disabled={isSavingResetPwd}
               />
               <div className="flex gap-2 pt-1">

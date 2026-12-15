@@ -742,10 +742,15 @@ export default function StanKitchenPage() {
   const [addMenuModalOpen, setAddMenuModalOpen] = useState<boolean>(false);
   const [addMenuName, setAddMenuName] = useState<string>('');
   const [addMenuPrice, setAddMenuPrice] = useState<string>('');
-  const [addMenuCategory, setAddMenuCategory] = useState<'makanan' | 'minuman' | 'snack'>('makanan');
+  const [addMenuCategory, setAddMenuCategory] = useState<'' | 'makanan' | 'minuman' | 'snack'>('');
   const [addMenuDesc, setAddMenuDesc] = useState<string>('');
   const [addMenuImageUrl, setAddMenuImageUrl] = useState<string>('');
   const [addMenuError, setAddMenuError] = useState<string>('');
+  const [addMenuFieldErrors, setAddMenuFieldErrors] = useState<{
+    name?: string;
+    price?: string;
+    category?: string;
+  }>({});
   const [isSavingNewMenu, setIsSavingNewMenu] = useState<boolean>(false);
   const [stockActivityLog, setStockActivityLog] = useState<StockActivityEntry[]>([]);
 
@@ -2354,10 +2359,11 @@ export default function StanKitchenPage() {
                     onClick={() => {
                       setAddMenuName('');
                       setAddMenuPrice('');
-                      setAddMenuCategory('makanan');
+                      setAddMenuCategory('');
                       setAddMenuDesc('');
                       setAddMenuImageUrl('');
                       setAddMenuError('');
+                      setAddMenuFieldErrors({});
                       setAddMenuModalOpen(true);
                     }}
                     className="px-3.5 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-xs cursor-pointer"
@@ -3374,13 +3380,17 @@ export default function StanKitchenPage() {
                 setAddMenuError('');
                 const cleanName = addMenuName.trim();
                 const parsedPrice = Number(addMenuPrice.replace(/\D/g, ''));
-                const missingFields: string[] = [];
-                if (!cleanName) missingFields.push('Nama Menu');
-                if (!parsedPrice || parsedPrice < 500) missingFields.push('Harga (min. Rp 500)');
-                if (missingFields.length > 0) {
-                  setAddMenuError(`Wajib diisi: ${missingFields.join(', ')}.`);
+                const fieldErrs: { name?: string; price?: string; category?: string } = {};
+                if (!cleanName) fieldErrs.name = 'Nama menu wajib diisi.';
+                if (!parsedPrice || parsedPrice < 500) fieldErrs.price = 'Harga wajib diisi (min. Rp 500).';
+                if (!addMenuCategory) fieldErrs.category = 'Pilih kategori menu.';
+
+                if (Object.keys(fieldErrs).length > 0 || !addMenuCategory) {
+                  setAddMenuFieldErrors(fieldErrs);
+                  setAddMenuError('Mohon lengkapi seluruh kolom wajib yang ditandai merah.');
                   return;
                 }
+                setAddMenuFieldErrors({});
                 const finalImageUrl =
                   addMenuImageUrl.trim() || createNeutralMenuPlaceholder(addMenuCategory);
 
@@ -3436,10 +3446,22 @@ export default function StanKitchenPage() {
                 <input
                   type="text"
                   value={addMenuName}
-                  onChange={(e) => setAddMenuName(e.target.value)}
+                  onChange={(e) => {
+                    setAddMenuName(e.target.value);
+                    setAddMenuFieldErrors((prev) => ({ ...prev, name: undefined }));
+                  }}
                   placeholder="Contoh: Es Teh Jumbo / Pempek Lenjer"
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                  className={`w-full px-3 py-2 text-xs sm:text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold ${
+                    addMenuFieldErrors.name
+                      ? 'border-rose-500 bg-rose-50/40'
+                      : 'bg-slate-50 border-slate-300'
+                  }`}
                 />
+                {addMenuFieldErrors.name && (
+                  <p className="mt-1 text-[11px] font-bold text-rose-600">
+                    {addMenuFieldErrors.name}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -3449,9 +3471,18 @@ export default function StanKitchenPage() {
                   </label>
                   <RupiahPriceInput
                     value={addMenuPrice}
-                    onChange={setAddMenuPrice}
+                    onChange={(val) => {
+                      setAddMenuPrice(val);
+                      setAddMenuFieldErrors((prev) => ({ ...prev, price: undefined }));
+                    }}
                     placeholder="Contoh: 15.000"
+                    hasError={Boolean(addMenuFieldErrors.price)}
                   />
+                  {addMenuFieldErrors.price && (
+                    <p className="mt-1 text-[11px] font-bold text-rose-600">
+                      {addMenuFieldErrors.price}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -3460,15 +3491,26 @@ export default function StanKitchenPage() {
                   </label>
                   <select
                     value={addMenuCategory}
-                    onChange={(e) =>
-                      setAddMenuCategory(e.target.value as 'makanan' | 'minuman' | 'snack')
-                    }
-                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold"
+                    onChange={(e) => {
+                      setAddMenuCategory(e.target.value as '' | 'makanan' | 'minuman' | 'snack');
+                      setAddMenuFieldErrors((prev) => ({ ...prev, category: undefined }));
+                    }}
+                    className={`w-full px-3 py-2 text-xs sm:text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 font-semibold ${
+                      addMenuFieldErrors.category
+                        ? 'border-rose-500 bg-rose-50/40'
+                        : 'bg-slate-50 border-slate-300'
+                    } ${!addMenuCategory ? 'text-slate-500' : 'text-slate-900'}`}
                   >
+                    <option value="">-- Pilih Kategori --</option>
                     <option value="makanan">Makanan</option>
                     <option value="minuman">Minuman</option>
                     <option value="snack">Camilan / Snack</option>
                   </select>
+                  {addMenuFieldErrors.category && (
+                    <p className="mt-1 text-[11px] font-bold text-rose-600">
+                      {addMenuFieldErrors.category}
+                    </p>
+                  )}
                 </div>
               </div>
 
