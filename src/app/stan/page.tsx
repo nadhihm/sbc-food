@@ -7,9 +7,9 @@ import { supabase } from '@/lib/supabase';
 import {
   formatThousandsInput,
   createNeutralMenuPlaceholder,
-  resizeMenuImageToDataUrl,
 } from '@/lib/menuHelpers';
 import RupiahPriceInput from '@/components/RupiahPriceInput';
+import MenuPhotoField from '@/components/MenuPhotoField';
 import {
   ChefHat,
   Clock,
@@ -42,7 +42,6 @@ import {
   Pencil,
   History,
   Plus,
-  ImagePlus,
   X,
   ShieldAlert,
 } from 'lucide-react';
@@ -3375,12 +3374,11 @@ export default function StanKitchenPage() {
                 setAddMenuError('');
                 const cleanName = addMenuName.trim();
                 const parsedPrice = Number(addMenuPrice.replace(/\D/g, ''));
-                if (!cleanName) {
-                  setAddMenuError('Nama menu wajib diisi.');
-                  return;
-                }
-                if (!parsedPrice || parsedPrice < 500) {
-                  setAddMenuError('Masukkan harga valid minimal Rp 500.');
+                const missingFields: string[] = [];
+                if (!cleanName) missingFields.push('Nama Menu');
+                if (!parsedPrice || parsedPrice < 500) missingFields.push('Harga (min. Rp 500)');
+                if (missingFields.length > 0) {
+                  setAddMenuError(`Wajib diisi: ${missingFields.join(', ')}.`);
                   return;
                 }
                 const finalImageUrl =
@@ -3418,68 +3416,22 @@ export default function StanKitchenPage() {
                 </div>
               )}
 
-              {/* Photo preview & easy phone gallery upload */}
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                {addMenuImageUrl.trim() ? (
-                  <img
-                    src={addMenuImageUrl.trim()}
-                    alt="Preview foto menu"
-                    className="w-16 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-lg border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-slate-400 shrink-0">
-                    <ImagePlus className="w-5 h-5" />
-                    <span className="text-[9px] font-bold mt-0.5">Kosong</span>
-                  </div>
-                )}
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                    Foto Menu (Opsional)
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-900 border border-blue-300 text-xs font-bold cursor-pointer transition">
-                      <ImagePlus className="w-3.5 h-3.5" />
-                      <span>{addMenuImageUrl ? 'Ganti Foto' : 'Pilih Foto dari HP'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          try {
-                            const compressed = await resizeMenuImageToDataUrl(file);
-                            setAddMenuImageUrl(compressed);
-                            setAddMenuError('');
-                          } catch (err) {
-                            setAddMenuError(
-                              err instanceof Error ? err.message : 'Gagal memproses foto menu.'
-                            );
-                          }
-                        }}
-                      />
-                    </label>
-                    {addMenuImageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setAddMenuImageUrl('')}
-                        className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-200 cursor-pointer"
-                      >
-                        Hapus
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-[10px] text-slate-500">
-                    {addMenuImageUrl
-                      ? 'Foto menu siap disimpan ke database bersama data menu.'
-                      : 'Belum ada foto dipilih. Unggah dari galeri/kamera atau simpan tanpa foto.'}
-                  </p>
-                </div>
-              </div>
+              <MenuPhotoField
+                value={addMenuImageUrl}
+                onChange={setAddMenuImageUrl}
+                onError={setAddMenuError}
+                label="Foto Menu (Opsional)"
+                chooseLabel="Pilih Foto dari HP"
+                helperText={
+                  addMenuImageUrl
+                    ? 'Foto menu siap disimpan ke database bersama data menu.'
+                    : 'Setelah memilih foto, atur/pangkas posisi gambar sebelum diterapkan.'
+                }
+              />
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Nama Menu
+                  Nama Menu <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -3493,18 +3445,18 @@ export default function StanKitchenPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Harga (Rp)
+                    Harga (Rp) <span className="text-rose-600">*</span>
                   </label>
                   <RupiahPriceInput
                     value={addMenuPrice}
                     onChange={setAddMenuPrice}
-                    placeholder="15.000"
+                    placeholder="Contoh: 15.000"
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Kategori
+                    Kategori <span className="text-rose-600">*</span>
                   </label>
                   <select
                     value={addMenuCategory}
