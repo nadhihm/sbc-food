@@ -36,4 +36,16 @@ input[type="password"]::-ms-clear {
     box-shadow: none !important;
     border: none !important;
   }
+  #qr-meja-print-sheet,
+  #qr-meja-print-sheet * {
+    visibility: visible;
+  }
+  #qr-meja-print-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 6mm;
+    background: #ffffff;
+  }
 }

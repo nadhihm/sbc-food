@@ -100,6 +100,7 @@ interface CartContextType {
     rating: number;
     comment: string;
   }) => { ok: boolean; review?: MenuReview; message?: string };
+  deleteReview: (reviewId: string) => Promise<{ ok: boolean; error?: string }>;
   toggleTenantOpen: (tenantId: string) => void;
   setTenantOperatingHours: (
     tenantId: string,
@@ -551,8 +552,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     loadFromStorage();
     fetchCloudData();
 
-    const savedTable = localStorage.getItem(STORAGE_KEY_TABLE);
-    if (!savedTable) setShowTableModal(true);
+    const urlParams = new URLSearchParams(window.location.search);
+    const rawTableParam = urlParams.get('meja') || urlParams.get('table');
+    const parsedTableNum = rawTableParam ? Number.parseInt(rawTableParam.trim(), 10) : NaN;
+    if (!Number.isNaN(parsedTableNum) && parsedTableNum >= 1 && parsedTableNum <= 30) {
+      const normalizedTable = parsedTableNum.toString().padStart(2, '0');
+      setTableNumber(normalizedTable);
+      setOrderType('dine-in');
+      setShowTableModal(false);
+      try {
+        localStorage.setItem(STORAGE_KEY_TABLE, normalizedTable);
+        localStorage.setItem(STORAGE_KEY_TYPE, 'dine-in');
+      } catch {
+        // Fallback
+      }
+    } else {
+      const savedTable = localStorage.getItem(STORAGE_KEY_TABLE);
+      if (!savedTable) setShowTableModal(true);
+    }
 
     const handleStorageChange = (e: StorageEvent) => {
       if (
@@ -1009,6 +1026,81 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     return { ok: true, review: newReview };
+  };
+
+  const deleteReview = async (
+    reviewId: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const target = reviews.find((r) => r.id === reviewId);
+    if (!target) return { ok: false, error: 'Ulasan tidak ditemukan.' };
+
+    const previousReviews = reviews;
+    const nextReviewsList = reviews.filter((r) => r.id !== reviewId);
+    setReviews(nextReviewsList);
+    try {
+      localStorage.setItem(STORAGE_KEY_REVIEWS, JSON.stringify(nextReviewsList));
+    } catch {
+      // Fallback
+    }
+
+    if (!supabase) return { ok: true };
+
+    const tenantReviewsAfter = nextReviewsList.filter(
+      (r) => r.tenantId === target.tenantId
+    );
+    const nextTenantAvg =
+      tenantReviewsAfter.length > 0
+        ? Number(
+            (
+              tenantReviewsAfter.reduce((sum, r) => sum + r.rating, 0) /
+              tenantReviewsAfter.length
+            ).toFixed(1)
+          )
+        : 4.8;
+
+    let deletedInDb = false;
+    const { data: rpcData, error: rpcError } = await supabase.rpc('admin_delete_review', {
+      p_review_id: reviewId,
+    });
+    if (!rpcError) {
+      const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+      if (row?.ok) {
+        deletedInDb = true;
+      }
+    }
+
+    if (!deletedInDb) {
+      const { data: delRows, error: delErr } = await supabase
+        .from('reviews')
+        .delete()
+        .eq('id', reviewId)
+        .select('id');
+      if (!delErr && Array.isArray(delRows) && delRows.length > 0) {
+        deletedInDb = true;
+      }
+    }
+
+    if (!deletedInDb) {
+      setReviews(previousReviews);
+      try {
+        localStorage.setItem(STORAGE_KEY_REVIEWS, JSON.stringify(previousReviews));
+      } catch {
+        // Fallback
+      }
+      return {
+        ok: false,
+        error:
+          'Ulasan gagal dihapus di database. Jalankan SQL fungsi admin_delete_review / policy DELETE reviews di Supabase SQL Editor.',
+      };
+    }
+
+    await supabase
+      .from('tenants')
+      .update({ rating: nextTenantAvg })
+      .eq('id', target.tenantId);
+
+    scheduleCloudSync();
+    return { ok: true };
   };
 
   const addToCart = (item: MenuItem, notes: string = '') => {
@@ -1593,6 +1685,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         menuItems,
         reviews,
         addMenuReview,
+        deleteReview,
         toggleTenantOpen,
         setTenantOperatingHours,
         getTenantOperatingHours,

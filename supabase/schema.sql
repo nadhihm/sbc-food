@@ -364,6 +364,8 @@ BEGIN
 
   IF avg_score IS NOT NULL THEN
     UPDATE public.tenants SET rating = avg_score WHERE id = target_tenant;
+  ELSE
+    UPDATE public.tenants SET rating = 4.8 WHERE id = target_tenant;
   END IF;
   RETURN NULL;
 END;
@@ -386,6 +388,26 @@ DROP POLICY IF EXISTS "Public read reviews" ON public.reviews;
 CREATE POLICY "Public read reviews" ON public.reviews FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Allow insert verified reviews" ON public.reviews;
 CREATE POLICY "Allow insert verified reviews" ON public.reviews FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow delete reviews" ON public.reviews;
+CREATE POLICY "Allow delete reviews" ON public.reviews FOR DELETE USING (true);
+
+CREATE OR REPLACE FUNCTION public.admin_delete_review(p_review_id TEXT)
+RETURNS TABLE (
+  ok BOOLEAN,
+  message TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  DELETE FROM public.reviews WHERE id = p_review_id;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, 'Ulasan tidak ditemukan di database.';
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT true, 'Ulasan berhasil dihapus.';
+END;
+$$;
 
 -- 9. Fungsi RPC Manajemen User & Stan oleh Admin BLU (Tanpa mengekspos password_hash)
 CREATE OR REPLACE FUNCTION public.admin_list_portal_users()

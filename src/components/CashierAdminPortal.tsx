@@ -16,6 +16,8 @@ import {
 } from '@/lib/menuHelpers';
 import RupiahPriceInput from '@/components/RupiahPriceInput';
 import StrongPasswordField, { evaluateStrongPassword } from '@/components/StrongPasswordField';
+import AdminReviewModerationSection from '@/components/AdminReviewModerationSection';
+import AdminQrTableSection from '@/components/AdminQrTableSection';
 import {
   Banknote,
   QrCode,
@@ -58,6 +60,7 @@ import {
   Pencil,
   PackageCheck,
   PackageX,
+  MessageSquare,
 } from 'lucide-react';
 
 interface CashierSession {
@@ -241,7 +244,7 @@ export default function CashierAdminPortal({
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<
-    'loket' | 'walkin' | 'laporan' | 'menu' | 'users' | 'kontrol'
+    'loket' | 'walkin' | 'laporan' | 'menu' | 'users' | 'kontrol' | 'ulasan' | 'qrmeja'
   >(defaultTab);
   const [paymentFilter, setPaymentFilter] = useState<'pending' | 'lunas' | 'dibatalkan' | 'all'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
@@ -337,6 +340,8 @@ export default function CashierAdminPortal({
     updateMenuDetails,
     tenants,
     menuItems,
+    reviews,
+    deleteReview,
     refreshCloudData,
     syncStatus,
     isOrdersReady,
@@ -1218,7 +1223,7 @@ export default function CashierAdminPortal({
 
         {/* Role-Aware Navigation Tabs */}
         {isAdminPortal ? (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs">
             <button
               type="button"
               onClick={() => setActiveTab('laporan')}
@@ -1276,6 +1281,41 @@ export default function CashierAdminPortal({
             >
               <SlidersHorizontal className="w-4 h-4 shrink-0" />
               <span className="truncate">Stan &amp; Audit</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('ulasan')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'ulasan'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <MessageSquare className="w-4 h-4 shrink-0" />
+              <span className="truncate">Ulasan</span>
+              {reviews.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                    activeTab === 'ulasan' ? 'bg-amber-400 text-blue-950' : 'bg-blue-100 text-blue-900'
+                  }`}
+                >
+                  {reviews.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('qrmeja')}
+              className={`py-2 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                activeTab === 'qrmeja'
+                  ? 'bg-blue-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <QrCode className="w-4 h-4 shrink-0" />
+              <span className="truncate">QR Meja</span>
             </button>
           </div>
         ) : (
@@ -2816,6 +2856,20 @@ export default function CashierAdminPortal({
               )}
             </div>
           </div>
+        )}
+
+        {isAdminPortal && activeTab === 'ulasan' && (
+          <AdminReviewModerationSection
+            tenants={tenants}
+            menuItems={menuItems}
+            reviews={reviews}
+            onDeleteReview={deleteReview}
+            showToast={showToast}
+          />
+        )}
+
+        {isAdminPortal && activeTab === 'qrmeja' && (
+          <AdminQrTableSection showToast={showToast} />
         )}
       </main>
 
