@@ -18,6 +18,7 @@ import RupiahPriceInput from '@/components/RupiahPriceInput';
 import StrongPasswordField, { evaluateStrongPassword } from '@/components/StrongPasswordField';
 import AdminReviewModerationSection from '@/components/AdminReviewModerationSection';
 import AdminQrTableSection from '@/components/AdminQrTableSection';
+import AdminSalesAnalytics, { ExtendedPeriodFilter } from '@/components/AdminSalesAnalytics';
 import {
   Banknote,
   QrCode,
@@ -92,22 +93,71 @@ interface PortalUserRow {
   tenant_id: string | null;
 }
 
-type DatePeriodFilter = 'today' | 'week' | 'month' | 'all';
+type DatePeriodFilter = ExtendedPeriodFilter;
 
-const PERIOD_OPTIONS: Array<{ id: DatePeriodFilter; label: string }> = [
+const PERIOD_OPTIONS: Array<{ id: Exclude<DatePeriodFilter, 'custom'>; label: string }> = [
   { id: 'today', label: 'Hari Ini' },
   { id: 'week', label: 'Minggu Ini' },
   { id: 'month', label: 'Bulan Ini' },
   { id: 'all', label: 'Semua' },
 ];
 
-function getPeriodLabel(period: DatePeriodFilter): string {
+function parseDateInputMs(dateStr: string, endOfDay = false): number | null {
+  if (!dateStr) return null;
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const [y, m, d] = parts;
+  return endOfDay
+    ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime()
+    : new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+}
+
+function formatShortDateInput(dateStr: string): string {
+  const ms = parseDateInputMs(dateStr, false);
+  if (ms === null) return dateStr;
+  return new Date(ms).toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function getPeriodLabel(period: DatePeriodFilter, startDate = '', endDate = ''): string {
+  if (period === 'custom') {
+    if (startDate && endDate && startDate !== endDate) {
+      const [first, second] = startDate <= endDate ? [startDate, endDate] : [endDate, startDate];
+      return `${formatShortDateInput(first)} – ${formatShortDateInput(second)}`;
+    }
+    if (startDate || endDate) {
+      return formatShortDateInput(startDate || endDate);
+    }
+    return 'Rentang Tanggal';
+  }
   return PERIOD_OPTIONS.find((p) => p.id === period)?.label || 'Semua';
 }
 
-function matchesPeriodFilter(timestampMs: number | undefined, period: DatePeriodFilter): boolean {
+function matchesPeriodFilter(
+  timestampMs: number | undefined,
+  period: DatePeriodFilter,
+  startDate = '',
+  endDate = ''
+): boolean {
   if (period === 'all') return true;
   if (!timestampMs) return false;
+
+  if (period === 'custom') {
+    const rawStart = startDate || endDate;
+    const rawEnd = endDate || startDate;
+    if (!rawStart && !rawEnd) return true;
+    const minStr = rawStart <= rawEnd ? rawStart : rawEnd;
+    const maxStr = rawStart <= rawEnd ? rawEnd : rawStart;
+    const startMs = parseDateInputMs(minStr, false);
+    const endMs = parseDateInputMs(maxStr, true);
+    if (startMs !== null && timestampMs < startMs) return false;
+    if (endMs !== null && timestampMs > endMs) return false;
+    return true;
+  }
+
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   if (period === 'today') return timestampMs >= startOfToday;
@@ -123,6 +173,11 @@ function matchesPeriodFilter(timestampMs: number | undefined, period: DatePeriod
   }
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   return timestampMs >= startOfMonth;
+}
+
+function getOrderAmountForTenant(ord: Order, tenantId: string): number {
+  if (tenantId === 'all') return ord.totalAmount;
+  return ord.tenantOrders.find((to) => to.tenantId === tenantId)?.subtotal || 0;
 }
 
 function formatAuditDateTime(timestampMs: number | undefined, fallbackTime: string): string {
@@ -250,6 +305,9 @@ export default function CashierAdminPortal({
   const [searchQuery, setSearchQuery] = useState('');
   const [cashTenderedMap, setCashTenderedMap] = useState<Record<string, string>>({});
   const [revenuePeriod, setRevenuePeriod] = useState<DatePeriodFilter>('all');
+  const [revenueStartDate, setRevenueStartDate] = useState<string>('');
+  const [revenueEndDate, setRevenueEndDate] = useState<string>('');
+  const [revenueTenantFilter, setRevenueTenantFilter] = useState<string>('all');
   const [auditPeriod, setAuditPeriod] = useState<DatePeriodFilter>('all');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [toastMessage, setToastMessage] = useState<string>('');
@@ -619,14 +677,30 @@ export default function CashierAdminPortal({
     [pendingCashOrders]
   );
 
-  const revenueOrders = useMemo(
-    () => orders.filter((o) => matchesPeriodFilter(o.createdAtTimestamp, revenuePeriod)),
-    [orders, revenuePeriod]
+  const revenueDateOrders = useMemo(
+    () =>
+      orders.filter((o) =>
+        matchesPeriodFilter(o.createdAtTimestamp, revenuePeriod, revenueStartDate, revenueEndDate)
+      ),
+    [orders, revenuePeriod, revenueStartDate, revenueEndDate]
+  );
+
+  const revenueDatePaidOrders = useMemo(
+    () =>
+      paidOrders.filter((o) =>
+        matchesPeriodFilter(o.createdAtTimestamp, revenuePeriod, revenueStartDate, revenueEndDate)
+      ),
+    [paidOrders, revenuePeriod, revenueStartDate, revenueEndDate]
   );
 
   const revenuePaidOrders = useMemo(
-    () => paidOrders.filter((o) => matchesPeriodFilter(o.createdAtTimestamp, revenuePeriod)),
-    [paidOrders, revenuePeriod]
+    () =>
+      revenueTenantFilter === 'all'
+        ? revenueDatePaidOrders
+        : revenueDatePaidOrders.filter((o) =>
+            o.tenantOrders.some((to) => to.tenantId === revenueTenantFilter)
+          ),
+    [revenueDatePaidOrders, revenueTenantFilter]
   );
 
   const auditFilteredPaidOrders = useMemo(
@@ -641,16 +715,16 @@ export default function CashierAdminPortal({
     () =>
       revenuePaidOrders
         .filter((o) => o.paymentMethod === 'qris')
-        .reduce((acc, o) => acc + o.totalAmount, 0),
-    [revenuePaidOrders]
+        .reduce((acc, o) => acc + getOrderAmountForTenant(o, revenueTenantFilter), 0),
+    [revenuePaidOrders, revenueTenantFilter]
   );
 
   const cashPaidAmount = useMemo(
     () =>
       revenuePaidOrders
         .filter((o) => o.paymentMethod === 'tunai_kasir')
-        .reduce((acc, o) => acc + o.totalAmount, 0),
-    [revenuePaidOrders]
+        .reduce((acc, o) => acc + getOrderAmountForTenant(o, revenueTenantFilter), 0),
+    [revenuePaidOrders, revenueTenantFilter]
   );
 
   const totalPaidAmount = qrisPaidAmount + cashPaidAmount;
@@ -658,13 +732,18 @@ export default function CashierAdminPortal({
   const totalTenantNet = totalPaidAmount - totalBluShare;
 
   const tenantBreakdown = useMemo(() => {
-    return tenants.map((tenant) => {
+    const scopedTenants =
+      revenueTenantFilter === 'all'
+        ? tenants
+        : tenants.filter((t) => t.id === revenueTenantFilter);
+
+    return scopedTenants.map((tenant) => {
       let txCount = 0;
       let qrisTotal = 0;
       let cashPaidTotal = 0;
       let cashPendingTotal = 0;
 
-      revenueOrders.forEach((ord) => {
+      revenueDateOrders.forEach((ord) => {
         if (ord.paymentStatus === 'dibatalkan') return;
         const sub = ord.tenantOrders.find((to) => to.tenantId === tenant.id);
         if (!sub) return;
@@ -695,7 +774,7 @@ export default function CashierAdminPortal({
         netForTenant,
       };
     });
-  }, [tenants, revenueOrders, bluFeePercent]);
+  }, [tenants, revenueDateOrders, revenueTenantFilter, bluFeePercent]);
 
   const adminFilteredMenus = useMemo(() => {
     const q = adminMenuSearch.trim().toLowerCase();
@@ -821,11 +900,17 @@ export default function CashierAdminPortal({
     showToast(`Pesanan Walk-In ${created.id} dibuat & diteruskan ke dapur stan!`);
   };
 
+  const revenuePeriodLabel = getPeriodLabel(revenuePeriod, revenueStartDate, revenueEndDate);
+
   const handleCopyBluSummary = () => {
-    const periodLabel = getPeriodLabel(revenuePeriod);
+    const activeTenantName =
+      revenueTenantFilter === 'all'
+        ? 'Semua Kantin SBC'
+        : tenants.find((t) => t.id === revenueTenantFilter)?.name || revenueTenantFilter;
     const lines = [
       `LAPORAN KEUANGAN SENTRAL BLU - SBC FOOD UIN RADEN FATAH`,
-      `Periode: ${periodLabel}`,
+      `Periode: ${revenuePeriodLabel}`,
+      `Filter Kantin: ${activeTenantName}`,
       `Petugas: ${currentUser?.fullName || 'Admin BLU'}`,
       `Total Transaksi Lunas: ${revenuePaidOrders.length} transaksi`,
       `Omzet QRIS Sentral: ${formatRupiah(qrisPaidAmount)}`,
@@ -2054,17 +2139,105 @@ export default function CashierAdminPortal({
         {/* TAB 3: REKAP OMZET (Role-Aware: Shift Kasir vs Full BLU Admin) */}
         {activeTab === 'laporan' && (
           <div className="space-y-4">
-            <div className="bg-white rounded-lg p-3.5 border border-slate-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                <Calendar className="w-4 h-4 text-blue-900 shrink-0" />
-                <span>Filter Periode Omzet &amp; Bagi Hasil:</span>
+            <div className="bg-white rounded-lg p-3.5 sm:p-4 border border-slate-300 shadow-xs space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                  <Calendar className="w-4 h-4 text-blue-900 shrink-0" />
+                  <span>Filter Tanggal &amp; Periode:</span>
+                </div>
+
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <PeriodFilterBar
+                    value={revenuePeriod}
+                    onChange={(next) => {
+                      setRevenuePeriod(next);
+                      setRevenueStartDate('');
+                      setRevenueEndDate('');
+                    }}
+                  />
+
+                  <div className="flex items-center gap-1.5 flex-wrap bg-slate-50 border border-slate-300 rounded-md px-2 py-1">
+                    <span className="text-[11px] font-bold text-slate-600">Dari:</span>
+                    <input
+                      type="date"
+                      value={revenueStartDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setRevenueStartDate(val);
+                        setRevenuePeriod(val || revenueEndDate ? 'custom' : 'all');
+                      }}
+                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                    />
+                    <span className="text-[11px] font-bold text-slate-400">s/d</span>
+                    <input
+                      type="date"
+                      value={revenueEndDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setRevenueEndDate(val);
+                        setRevenuePeriod(revenueStartDate || val ? 'custom' : 'all');
+                      }}
+                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                    />
+                  </div>
+
+                  {(revenuePeriod === 'custom' || revenueTenantFilter !== 'all') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRevenuePeriod('all');
+                        setRevenueStartDate('');
+                        setRevenueEndDate('');
+                        setRevenueTenantFilter('all');
+                      }}
+                      className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer"
+                    >
+                      Reset Filter
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap">
-                <PeriodFilterBar value={revenuePeriod} onChange={setRevenuePeriod} />
-                <span className="text-[11px] font-semibold text-slate-500">
-                  {revenuePaidOrders.length} transaksi lunas
-                </span>
-              </div>
+
+              {isAdminBlu && (
+                <div className="pt-2.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <Store className="w-3.5 h-3.5 text-blue-900" />
+                      Filter Kantin:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRevenueTenantFilter('all')}
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold border transition cursor-pointer ${
+                        revenueTenantFilter === 'all'
+                          ? 'bg-blue-900 text-white border-blue-900'
+                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      Semua Kantin
+                    </button>
+                    {tenants.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setRevenueTenantFilter(t.id)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1 ${
+                          revenueTenantFilter === t.id
+                            ? 'bg-blue-900 text-white border-blue-900'
+                            : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span>{t.avatar}</span>
+                        <span>{t.name}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <span className="text-[11px] font-semibold text-slate-500 shrink-0">
+                    {revenuePaidOrders.length} transaksi lunas ({revenuePeriodLabel})
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2079,7 +2252,7 @@ export default function CashierAdminPortal({
                   {formatRupiah(totalPaidAmount)}
                 </p>
                 <span className="text-[11px] text-slate-500">
-                  Dari {revenuePaidOrders.length} transaksi ({getPeriodLabel(revenuePeriod)})
+                  Dari {revenuePaidOrders.length} transaksi ({revenuePeriodLabel})
                 </span>
               </div>
 
@@ -2133,6 +2306,18 @@ export default function CashierAdminPortal({
 
             {isAdminBlu ? (
               <>
+                <AdminSalesAnalytics
+                  tenants={tenants}
+                  dateFilteredPaidOrders={revenueDatePaidOrders}
+                  selectedTenantId={revenueTenantFilter}
+                  onSelectTenantId={setRevenueTenantFilter}
+                  period={revenuePeriod}
+                  startDate={revenueStartDate}
+                  endDate={revenueEndDate}
+                  periodLabel={revenuePeriodLabel}
+                  formatRupiah={formatRupiah}
+                />
+
                 <div className="bg-white rounded-lg p-4 border border-slate-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <span className="text-xs font-bold text-slate-700">
