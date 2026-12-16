@@ -397,11 +397,18 @@ export default function CashierAdminPortal({
   const [walkInSearch, setWalkInSearch] = useState<string>('');
   const [walkInCart, setWalkInCart] = useState<CartItem[]>([]);
   const [walkInCustomerName, setWalkInCustomerName] = useState<string>('');
-  const [walkInOrderType, setWalkInOrderType] = useState<'dine-in' | 'takeaway'>('dine-in');
-  const [walkInTable, setWalkInTable] = useState<string>('01');
-  const [walkInMethod, setWalkInMethod] = useState<'tunai_kasir' | 'qris'>('tunai_kasir');
+  const [walkInOrderType, setWalkInOrderType] = useState<'' | 'dine-in' | 'takeaway'>('');
+  const [walkInTable, setWalkInTable] = useState<string>('');
+  const [walkInMethod, setWalkInMethod] = useState<'' | 'tunai_kasir' | 'qris'>('');
   const [walkInCash, setWalkInCash] = useState<string>('');
   const [walkInError, setWalkInError] = useState<string>('');
+  const [walkInFieldErrors, setWalkInFieldErrors] = useState<{
+    cart?: string;
+    customerName?: string;
+    orderType?: string;
+    table?: string;
+    method?: string;
+  }>({});
 
   const knownPendingCashRef = useRef<Set<string> | null>(null);
 
@@ -858,6 +865,7 @@ export default function CashierAdminPortal({
 
   const handleAddWalkInItem = (menuItem: MenuItem) => {
     if (!isMenuAvailable(menuItem.id, menuItem.tenantId)) return;
+    setWalkInFieldErrors((prev) => ({ ...prev, cart: undefined }));
     setWalkInCart((prev) => {
       const idx = prev.findIndex((ci) => ci.menuItem.id === menuItem.id);
       if (idx > -1) {
@@ -883,22 +891,39 @@ export default function CashierAdminPortal({
 
   const handleSubmitWalkIn = () => {
     setWalkInError('');
-    if (walkInCart.length === 0) {
-      setWalkInError('Pilih minimal 1 menu terlebih dahulu.');
-      return;
-    }
-    if (!walkInCustomerName.trim()) {
-      setWalkInError('Nama pemesan wajib diisi.');
+    const fieldErrs: {
+      cart?: string;
+      customerName?: string;
+      orderType?: string;
+      table?: string;
+      method?: string;
+    } = {};
+
+    if (walkInCart.length === 0) fieldErrs.cart = 'Pilih minimal 1 menu terlebih dahulu.';
+    if (!walkInCustomerName.trim()) fieldErrs.customerName = 'Nama pemesan wajib diisi.';
+    if (!walkInOrderType) fieldErrs.orderType = 'Pilih jenis layanan.';
+    if (walkInOrderType === 'dine-in' && !walkInTable) fieldErrs.table = 'Pilih nomor meja.';
+    if (!walkInMethod) fieldErrs.method = 'Pilih metode pembayaran.';
+
+    if (
+      Object.keys(fieldErrs).length > 0 ||
+      !walkInOrderType ||
+      !walkInMethod
+    ) {
+      setWalkInFieldErrors(fieldErrs);
+      setWalkInError('Mohon lengkapi seluruh kolom wajib yang ditandai merah.');
       return;
     }
     if (isWalkInUnderpaid) {
+      setWalkInFieldErrors({});
       setWalkInError('Uang tunai diterima kurang dari total tagihan.');
       return;
     }
+    setWalkInFieldErrors({});
 
     const created = createWalkInOrder({
       customerName: walkInCustomerName.trim(),
-      tableNumber: walkInTable,
+      tableNumber: walkInOrderType === 'dine-in' ? walkInTable : 'Takeaway',
       orderType: walkInOrderType,
       paymentMethod: walkInMethod,
       items: walkInCart,
@@ -918,7 +943,11 @@ export default function CashierAdminPortal({
     if (soundEnabled) playKasirChime('verified');
     setWalkInCart([]);
     setWalkInCustomerName('');
+    setWalkInOrderType('');
+    setWalkInTable('');
+    setWalkInMethod('');
     setWalkInCash('');
+    setWalkInFieldErrors({});
     setReceiptOrder(created);
     showToast(`Pesanan Walk-In ${created.id} dibuat & diteruskan ke dapur stan!`);
   };
@@ -2021,40 +2050,75 @@ export default function CashierAdminPortal({
                   value={walkInCustomerName}
                   onChange={(e) => {
                     setWalkInCustomerName(e.target.value);
+                    setWalkInFieldErrors((prev) => ({ ...prev, customerName: undefined }));
                     if (walkInError) setWalkInError('');
                   }}
                   placeholder="Contoh: Pak Budi / Tamu BLU"
-                  className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-900 text-slate-900"
+                  className={`w-full px-3 py-2 text-xs font-bold border rounded-lg focus:outline-none focus:border-blue-900 text-slate-900 ${
+                    walkInFieldErrors.customerName
+                      ? 'border-rose-500 bg-rose-50/40'
+                      : 'bg-slate-50 border-slate-300'
+                  }`}
                 />
+                {walkInFieldErrors.customerName && (
+                  <p className="mt-1 text-[11px] font-bold text-rose-600">
+                    {walkInFieldErrors.customerName}
+                  </p>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className={walkInOrderType === 'dine-in' ? 'grid grid-cols-2 gap-2' : ''}>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
-                    Layanan
+                    Layanan <span className="text-red-600">*</span>
                   </label>
                   <select
                     value={walkInOrderType}
-                    onChange={(e) =>
-                      setWalkInOrderType(e.target.value as 'dine-in' | 'takeaway')
-                    }
-                    className="w-full px-2.5 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+                    onChange={(e) => {
+                      const next = e.target.value as '' | 'dine-in' | 'takeaway';
+                      setWalkInOrderType(next);
+                      if (next !== 'dine-in') setWalkInTable('');
+                      setWalkInFieldErrors((prev) => ({
+                        ...prev,
+                        orderType: undefined,
+                        table: undefined,
+                      }));
+                    }}
+                    className={`w-full px-2.5 py-2 text-xs font-bold border rounded-lg ${
+                      walkInFieldErrors.orderType
+                        ? 'border-rose-500 bg-rose-50/40'
+                        : 'bg-slate-50 border-slate-300'
+                    } ${!walkInOrderType ? 'text-slate-500' : 'text-slate-900'}`}
                   >
+                    <option value="">-- Pilih Layanan --</option>
                     <option value="dine-in">Makan di Meja</option>
                     <option value="takeaway">Bungkus</option>
                   </select>
+                  {walkInFieldErrors.orderType && (
+                    <p className="mt-1 text-[11px] font-bold text-rose-600">
+                      {walkInFieldErrors.orderType}
+                    </p>
+                  )}
                 </div>
 
                 {walkInOrderType === 'dine-in' && (
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
-                      Nomor Meja
+                      Nomor Meja <span className="text-red-600">*</span>
                     </label>
                     <select
                       value={walkInTable}
-                      onChange={(e) => setWalkInTable(e.target.value)}
-                      className="w-full px-2.5 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+                      onChange={(e) => {
+                        setWalkInTable(e.target.value);
+                        setWalkInFieldErrors((prev) => ({ ...prev, table: undefined }));
+                      }}
+                      className={`w-full px-2.5 py-2 text-xs font-bold border rounded-lg ${
+                        walkInFieldErrors.table
+                          ? 'border-rose-500 bg-rose-50/40'
+                          : 'bg-slate-50 border-slate-300'
+                      } ${!walkInTable ? 'text-slate-500' : 'text-slate-900'}`}
                     >
+                      <option value="">-- Pilih Meja --</option>
                       {Array.from({ length: 20 }, (_, i) =>
                         String(i + 1).padStart(2, '0')
                       ).map((num) => (
@@ -2063,15 +2127,28 @@ export default function CashierAdminPortal({
                         </option>
                       ))}
                     </select>
+                    {walkInFieldErrors.table && (
+                      <p className="mt-1 text-[11px] font-bold text-rose-600">
+                        {walkInFieldErrors.table}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
 
               {/* Cart Items */}
-              <div className="border-t border-b border-slate-200 py-2.5 space-y-2 max-h-48 overflow-y-auto">
+              <div
+                className={`border-t border-b py-2.5 space-y-2 max-h-48 overflow-y-auto ${
+                  walkInFieldErrors.cart ? 'border-rose-400 bg-rose-50/30 rounded-md px-2' : 'border-slate-200'
+                }`}
+              >
                 {walkInCart.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-4">
-                    Belum ada menu dipilih.
+                  <p
+                    className={`text-xs text-center py-4 ${
+                      walkInFieldErrors.cart ? 'text-rose-600 font-bold' : 'text-slate-400'
+                    }`}
+                  >
+                    {walkInFieldErrors.cart || 'Belum ada menu dipilih.'}
                   </p>
                 ) : (
                   walkInCart.map((ci) => (
@@ -2098,29 +2175,49 @@ export default function CashierAdminPortal({
               </div>
 
               {/* Payment Method */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setWalkInMethod('tunai_kasir')}
-                  className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${
-                    walkInMethod === 'tunai_kasir'
-                      ? 'bg-blue-900 text-white border-blue-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-300'
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  Metode Pembayaran <span className="text-red-600">*</span>
+                </label>
+                <div
+                  className={`grid grid-cols-2 gap-2 ${
+                    walkInFieldErrors.method ? 'p-1.5 rounded-lg border border-rose-500 bg-rose-50/40' : ''
                   }`}
                 >
-                  Tunai Loket
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWalkInMethod('qris')}
-                  className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${
-                    walkInMethod === 'qris'
-                      ? 'bg-blue-900 text-white border-blue-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-300'
-                  }`}
-                >
-                  QRIS Loket
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWalkInMethod('tunai_kasir');
+                      setWalkInFieldErrors((prev) => ({ ...prev, method: undefined }));
+                    }}
+                    className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${
+                      walkInMethod === 'tunai_kasir'
+                        ? 'bg-blue-900 text-white border-blue-900'
+                        : 'bg-slate-50 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Tunai Loket
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWalkInMethod('qris');
+                      setWalkInFieldErrors((prev) => ({ ...prev, method: undefined }));
+                    }}
+                    className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${
+                      walkInMethod === 'qris'
+                        ? 'bg-blue-900 text-white border-blue-900'
+                        : 'bg-slate-50 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    QRIS Loket
+                  </button>
+                </div>
+                {walkInFieldErrors.method && (
+                  <p className="mt-1 text-[11px] font-bold text-rose-600">
+                    {walkInFieldErrors.method}
+                  </p>
+                )}
               </div>
 
               {walkInMethod === 'tunai_kasir' && walkInTotal > 0 && (
