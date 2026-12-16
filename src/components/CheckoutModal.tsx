@@ -218,23 +218,15 @@ export default function CheckoutModal({
               </div>
 
               {paymentMethod === 'qris' && (
-                <div className="bg-blue-950 text-white rounded-lg p-4 text-center shadow-xs border border-blue-800">
-                  <div className="inline-flex items-center gap-1.5 text-xs text-blue-300 font-bold mb-2">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>NMID: ID10202611SBC01 (UIN RADEN FATAH)</span>
-                  </div>
-
-                  <div className="w-36 h-36 mx-auto bg-white rounded-lg p-2.5 flex flex-col items-center justify-center shadow-md">
-                    <div className="w-full h-full border border-slate-300 rounded flex flex-col items-center justify-center text-slate-900">
-                      <QrCode className="w-20 h-20 text-slate-900" />
-                      <span className="text-[8px] font-black uppercase tracking-widest text-slate-500 mt-1">
-                        QRIS RESMI SBC
-                      </span>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-blue-200 mt-2.5 leading-relaxed">
-                    Setelah klik konfirmasi, selesaikan pembayaran QRIS dalam <strong>5 menit</strong> agar pesanan tidak otomatis dibatalkan.
+                <div className="bg-blue-50 border border-blue-200 text-blue-950 rounded-lg p-3.5 text-xs sm:text-sm leading-relaxed">
+                  <p className="font-bold mb-1 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-blue-800 shrink-0" />
+                    <span>Petunjuk Pembayaran QRIS (Batas 5 Menit):</span>
+                  </p>
+                  <p className="text-xs text-blue-900">
+                    Kode QRIS pembayaran akan muncul <strong>setelah</strong> Anda menekan tombol{' '}
+                    <strong>Konfirmasi &amp; Buat Pesanan</strong>. Selesaikan pembayaran dalam{' '}
+                    <strong>5 menit</strong> agar pesanan tidak otomatis dibatalkan.
                   </p>
                 </div>
               )}
