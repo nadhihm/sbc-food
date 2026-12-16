@@ -16,7 +16,7 @@ interface ChatMessage {
 export default function VirtualConcierge() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
-  const { addToCart, isMenuAvailable, menuItems } = useCart();
+  const { addToCart, isMenuAvailable, menuItems, totalItems } = useCart();
   const [addedIds, setAddedIds] = useState<string[]>([]);
 
   const initialMessages: ChatMessage[] = [
@@ -120,9 +120,11 @@ export default function VirtualConcierge() {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2.5 px-4 py-3 bg-blue-900 hover:bg-blue-800 text-white rounded-lg shadow-lg cursor-pointer border border-blue-700 transition"
+        className={`fixed right-3 sm:right-6 z-40 flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 bg-blue-900 hover:bg-blue-800 text-white rounded-lg shadow-lg cursor-pointer border border-blue-700 transition-all ${
+          totalItems > 0 ? 'bottom-24 sm:bottom-24' : 'bottom-4 sm:bottom-6'
+        }`}
       >
-        <Bot className="w-5 h-5 text-blue-200" />
+        <Bot className="w-4 h-4 sm:w-5 sm:h-5 text-blue-200" />
         <span className="text-xs sm:text-sm font-bold">Tanya Menu SBC</span>
         <span className="w-2 h-2 rounded-full bg-emerald-400" />
       </button>
@@ -130,14 +132,14 @@ export default function VirtualConcierge() {
       {/* Chat Window Modal */}
       <AnimatePresence>
         {isOpen && (
-          <div className="fixed inset-0 sm:inset-auto sm:bottom-20 sm:right-6 z-50 sm:w-[420px] max-h-[85vh] flex flex-col p-3 sm:p-0">
+          <div className="fixed inset-0 sm:inset-auto sm:bottom-20 sm:right-6 z-50 sm:w-[420px] max-h-[92dvh] sm:max-h-[85dvh] flex flex-col p-3 sm:p-0">
             {/* Mobile Backdrop */}
             <div
               className="sm:hidden fixed inset-0 bg-black/60 backdrop-blur-xs"
               onClick={() => setIsOpen(false)}
             />
 
-            <div className="relative bg-white rounded-lg shadow-2xl border-2 border-slate-300 flex flex-col h-full max-h-[85vh] overflow-hidden z-10">
+            <div className="relative bg-white rounded-lg shadow-2xl border-2 border-slate-300 flex flex-col h-full max-h-[90dvh] sm:max-h-[85dvh] overflow-hidden z-10">
               {/* Header with High Contrast Close Button */}
               <div className="p-3.5 bg-blue-950 text-white flex items-center justify-between border-b border-blue-800 shrink-0">
                 <div className="flex items-center gap-2.5">

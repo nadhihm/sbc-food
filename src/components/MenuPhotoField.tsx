@@ -328,7 +328,7 @@ export default function MenuPhotoField({
       {/* Modal Konfirmasi & Pangkas Foto Menu */}
       {rawImageSrc && (
         <div className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[94vh] flex flex-col">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[94dvh] flex flex-col">
             <div className="p-3.5 sm:p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Crop className="w-4 h-4 text-amber-300" />

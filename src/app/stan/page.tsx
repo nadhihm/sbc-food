@@ -1405,7 +1405,7 @@ export default function StanKitchenPage() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-slate-100 flex flex-col justify-center items-center p-4">
+      <div className="min-h-dvh bg-slate-100 flex flex-col justify-center items-center p-4">
         <div className="max-w-md w-full bg-white rounded-xl shadow-xl border border-slate-300 p-6 sm:p-8">
           <div className="text-center mb-6">
             <div className="w-14 h-14 bg-blue-900 rounded-xl flex items-center justify-center text-white mx-auto mb-3 shadow-md">
@@ -1563,7 +1563,7 @@ export default function StanKitchenPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col pb-20">
+    <div className="min-h-dvh bg-slate-100 flex flex-col pb-20">
       {/* Top Navbar strictly for Authenticated Tenant */}
       <header className="sticky top-0 z-40 bg-blue-950 text-white border-b border-blue-900 shadow-sm">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
@@ -3184,7 +3184,7 @@ export default function StanKitchenPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Harga (Rp)
@@ -3357,7 +3357,7 @@ export default function StanKitchenPage() {
       {/* POP-UP MODAL 6: TAMBAH MENU BARU KE DATABASE */}
       {addMenuModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Plus className="w-4 h-4 text-amber-300" />
@@ -3472,7 +3472,7 @@ export default function StanKitchenPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Harga (Rp) <span className="text-rose-600">*</span>

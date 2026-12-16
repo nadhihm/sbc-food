@@ -1023,7 +1023,7 @@ export default function CashierAdminPortal({
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-slate-100 flex flex-col justify-center items-center p-4">
+      <div className="min-h-dvh bg-slate-100 flex flex-col justify-center items-center p-4">
         <div className="max-w-md w-full bg-white rounded-xl shadow-xl border border-slate-300 p-6 sm:p-8">
           <div className="text-center mb-6">
             <div className="w-14 h-14 bg-blue-950 rounded-xl flex items-center justify-center text-white mx-auto mb-3 shadow-md">
@@ -1216,10 +1216,10 @@ export default function CashierAdminPortal({
   const isAdminBlu = currentUser.role === 'admin_blu';
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col pb-20 print:min-h-0 print:pb-0 print:bg-white">
+    <div className="min-h-dvh bg-slate-100 flex flex-col pb-20 print:min-h-0 print:pb-0 print:bg-white">
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 bg-blue-950 text-white border-b border-blue-900 shadow-sm print:hidden">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center border border-blue-800 shrink-0">
               {isAdminPortal ? (
@@ -1289,7 +1289,7 @@ export default function CashierAdminPortal({
       </header>
 
       <main
-        className={`max-w-6xl mx-auto w-full px-4 py-4 space-y-4 ${
+        className={`max-w-6xl mx-auto w-full px-3 sm:px-4 py-3 sm:py-4 space-y-4 ${
           receiptOrder ? 'print:hidden' : ''
         }`}
       >
@@ -2070,7 +2070,7 @@ export default function CashierAdminPortal({
                 )}
               </div>
 
-              <div className={walkInOrderType === 'dine-in' ? 'grid grid-cols-2 gap-2' : ''}>
+              <div className={walkInOrderType === 'dine-in' ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : ''}>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
                     Layanan <span className="text-red-600">*</span>
@@ -2276,7 +2276,7 @@ export default function CashierAdminPortal({
                     }}
                   />
 
-                  <div className="flex items-center gap-1.5 flex-wrap bg-slate-50 border border-slate-300 rounded-md px-2 py-1">
+                  <div className="flex items-center gap-1.5 flex-wrap bg-slate-50 border border-slate-300 rounded-md px-2 py-1.5 w-full sm:w-auto">
                     <span className="text-[11px] font-bold text-slate-600">Dari:</span>
                     <input
                       type="date"
@@ -2286,7 +2286,7 @@ export default function CashierAdminPortal({
                         setRevenueStartDate(val);
                         setRevenuePeriod(val || revenueEndDate ? 'custom' : 'all');
                       }}
-                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer min-w-0 flex-1 sm:flex-none"
                     />
                     <span className="text-[11px] font-bold text-slate-400">s/d</span>
                     <input
@@ -2297,7 +2297,7 @@ export default function CashierAdminPortal({
                         setRevenueEndDate(val);
                         setRevenuePeriod(revenueStartDate || val ? 'custom' : 'all');
                       }}
-                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer min-w-0 flex-1 sm:flex-none"
                     />
                   </div>
 
@@ -3178,7 +3178,7 @@ export default function CashierAdminPortal({
       {/* Admin Modals: Tambah Menu, Edit Menu, Tambah User */}
       {adminAddMenuOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Plus className="w-4 h-4 text-amber-300" />
@@ -3321,7 +3321,7 @@ export default function CashierAdminPortal({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Harga (Rp) <span className="text-rose-600">*</span>
@@ -3503,7 +3503,7 @@ export default function CashierAdminPortal({
                   </p>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Harga (Rp) <span className="text-rose-600">*</span>
@@ -3574,7 +3574,7 @@ export default function CashierAdminPortal({
 
       {adminAddUserOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white rounded-xl max-w-md w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-amber-300" />
@@ -3774,7 +3774,7 @@ export default function CashierAdminPortal({
               </div>
 
               {newUserType === 'cashier' ? (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                       Hak Akses <span className="text-rose-600">*</span>
@@ -3820,7 +3820,7 @@ export default function CashierAdminPortal({
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                         Lokasi Stan (Opsional)
@@ -3942,7 +3942,7 @@ export default function CashierAdminPortal({
 
       {resetPwdTarget && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white rounded-xl max-w-sm w-full border border-slate-300 shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-amber-300" />

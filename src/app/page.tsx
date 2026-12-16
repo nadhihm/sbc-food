@@ -139,7 +139,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col pb-28">
+    <div className="min-h-dvh bg-slate-50 flex flex-col pb-24 sm:pb-28">
       <Header
         onOpenCart={() => setIsCartOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
@@ -239,7 +239,7 @@ export default function Home() {
           )}
         </div>
 
-        <div className="px-4 sm:px-6 py-2">
+        <div className="px-3 sm:px-6 py-2">
           {filteredMenuItems.length === 0 ? (
             <div className="bg-white rounded-lg border border-slate-300 p-10 text-center my-6 shadow-xs">
               <div className="w-16 h-16 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
@@ -264,7 +264,7 @@ export default function Home() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
               {filteredMenuItems.map((item) => (
                 <MenuCard
                   key={item.id}
@@ -277,9 +277,9 @@ export default function Home() {
         </div>
       </main>
 
-      <footer className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 border-t border-slate-200 mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <footer className="max-w-6xl mx-auto w-full px-3 sm:px-6 py-6 pb-24 sm:pb-6 border-t border-slate-200 mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 text-center sm:text-left">
         <span>SBC Food • Sentra Kuliner Terpadu UIN Raden Fatah Palembang</span>
-        <div className="flex items-center gap-3 font-bold">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-bold">
           <Link href="/stan" className="text-slate-600 hover:text-blue-900 transition">
             Portal Dapur Stan
           </Link>
@@ -296,31 +296,31 @@ export default function Home() {
 
       <AnimatePresence>
         {totalItems > 0 && (
-          <div className="fixed bottom-4 left-4 right-4 z-40 max-w-xl mx-auto">
+          <div className="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-40 max-w-xl mx-auto pb-[env(safe-area-inset-bottom)]">
             <div
               onClick={() => setIsCartOpen(true)}
-              className="bg-blue-950 text-white rounded-lg p-3.5 shadow-2xl flex items-center justify-between cursor-pointer hover:bg-blue-900 transition border border-blue-800"
+              className="bg-blue-950 text-white rounded-lg p-3 sm:p-3.5 shadow-2xl flex items-center justify-between gap-2 cursor-pointer hover:bg-blue-900 transition border border-blue-800"
             >
-              <div className="flex items-center gap-3">
-                <div className="relative w-11 h-11 rounded-md bg-blue-900 flex items-center justify-center text-white font-bold text-xs shadow-xs border border-blue-700">
-                  <ShoppingBag className="w-5 h-5 text-blue-100" />
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="relative w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-md bg-blue-900 flex items-center justify-center text-white font-bold text-xs shadow-xs border border-blue-700">
+                  <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-blue-100" />
                   <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-blue-950 rounded-full flex items-center justify-center text-xs font-black shadow">
                     {totalItems}
                   </span>
                 </div>
-                <div>
-                  <span className="text-xs text-blue-200 font-medium block">
-                    Total Pesanan ({totalItems} item)
+                <div className="min-w-0">
+                  <span className="text-[11px] sm:text-xs text-blue-200 font-medium block truncate">
+                    Total ({totalItems} item)
                   </span>
-                  <span className="text-base sm:text-lg font-black text-white">
+                  <span className="text-sm sm:text-lg font-black text-white whitespace-nowrap">
                     {formatRupiah(totalPrice)}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm px-4 py-2.5 rounded-md shadow-xs transition">
+              <div className="flex items-center gap-1.5 sm:gap-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-2.5 rounded-md shadow-xs transition shrink-0 whitespace-nowrap">
                 <span>Buka Keranjang</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
           </div>

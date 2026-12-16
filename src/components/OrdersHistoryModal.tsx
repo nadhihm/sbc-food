@@ -51,7 +51,7 @@ export default function OrdersHistoryModal({
           onClick={onClose}
         />
 
-        <div className="relative bg-white rounded-lg max-w-lg w-full shadow-2xl overflow-hidden border border-slate-300 flex flex-col max-h-[85vh] z-10">
+        <div className="relative bg-white rounded-lg max-w-lg w-full shadow-2xl overflow-hidden border border-slate-300 flex flex-col max-h-[88dvh] z-10">
           <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
             <div className="flex items-center gap-2.5">
               <ReceiptText className="w-5 h-5 text-blue-900" />

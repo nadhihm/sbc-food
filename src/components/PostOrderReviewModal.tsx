@@ -166,7 +166,7 @@ export default function PostOrderReviewModal({
 
   return (
     <div className="fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl max-w-lg w-full border border-slate-300 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-white rounded-xl max-w-lg w-full border border-slate-300 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
         <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2">

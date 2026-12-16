@@ -66,7 +66,7 @@ export default function CheckoutModal({
             onClick={onClose}
           />
 
-          <div className="relative bg-white rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-300 z-10 my-auto">
+          <div className="relative bg-white rounded-lg max-w-lg w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden border border-slate-300 z-10 my-auto">
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
               <div>
@@ -90,7 +90,7 @@ export default function CheckoutModal({
             <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0 bg-white">
               <div className="bg-slate-50 rounded-lg p-3.5 border border-slate-300">
                 <div className="mb-2.5">
-                  <div className="flex items-center justify-between gap-3 text-xs sm:text-sm">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 text-xs sm:text-sm">
                     <label
                       htmlFor="checkout-customer-name"
                       className="text-slate-700 font-bold shrink-0"
@@ -107,7 +107,7 @@ export default function CheckoutModal({
                         if (nameError) setNameError('');
                       }}
                       placeholder="Ketik nama Anda (wajib)"
-                      className={`rounded-md px-2.5 py-1.5 text-xs sm:text-sm font-extrabold w-48 text-right focus:outline-none focus:ring-2 transition ${
+                      className={`rounded-md px-2.5 py-2 sm:py-1.5 text-xs sm:text-sm font-extrabold w-full sm:w-48 text-left sm:text-right focus:outline-none focus:ring-2 transition ${
                         nameError
                           ? 'bg-red-50 border border-red-500 text-red-900 placeholder:text-red-300 focus:ring-red-500/20 focus:border-red-600'
                           : 'bg-white border border-blue-300 text-blue-950 placeholder:text-slate-400 focus:ring-blue-900/20 focus:border-blue-900'
@@ -115,21 +115,21 @@ export default function CheckoutModal({
                     />
                   </div>
                   {nameError && (
-                    <p className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center justify-end gap-1">
+                    <p className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center sm:justify-end gap-1">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>{nameError}</span>
                     </p>
                   )}
                 </div>
-                <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm mb-2">
                   <span className="text-slate-600 font-medium">Layanan</span>
-                  <span className="font-extrabold text-slate-900">
+                  <span className="font-extrabold text-slate-900 text-right">
                     {orderType === 'dine-in' ? `Makan di Tempat (Meja ${tableNumber || '01'})` : 'Bungkus (Takeaway)'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs sm:text-sm mb-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2 text-xs sm:text-sm mb-2.5">
                   <span className="text-slate-600 font-medium">Stan Dipesan</span>
-                  <div className="flex flex-wrap gap-1 justify-end max-w-[240px]">
+                  <div className="flex flex-wrap gap-1 justify-end max-w-full sm:max-w-[240px]">
                     {tenantGroups.map((g) => (
                       <span
                         key={g.tenantId}

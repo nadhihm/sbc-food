@@ -41,7 +41,7 @@ export default function TenantFilter({
   ];
 
   return (
-    <div className="px-4 sm:px-6 py-4 space-y-3.5">
+    <div className="px-3 sm:px-6 py-3 sm:py-4 space-y-3 sm:space-y-3.5">
       <div>
         <div className="flex items-center justify-between mb-2.5">
           <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-600">

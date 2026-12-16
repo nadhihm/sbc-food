@@ -75,7 +75,7 @@ export default function OrderReceiptModal({
             onClick={onClose}
           />
 
-          <div className="relative bg-white rounded-lg max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-300 z-10 my-auto">
+          <div className="relative bg-white rounded-lg max-w-lg w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden border border-slate-300 z-10 my-auto">
             {/* Modal Header */}
             <div
               className={`text-white p-4 sm:p-5 text-center relative border-b shrink-0 ${

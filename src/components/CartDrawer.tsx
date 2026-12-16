@@ -215,19 +215,19 @@ export default function CartDrawer({
               </div>
 
               {totalItems > 0 && (
-                <div className="p-5 border-t border-slate-300 bg-white space-y-3.5">
+                <div className="p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-300 bg-white space-y-3">
                   <div className="flex items-center justify-between text-xs sm:text-sm text-slate-600 font-medium">
                     <span>Stan Kuliner Dipesan</span>
                     <span className="font-extrabold text-blue-950">
                       {tenantGroups.length} Stan
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-xs text-slate-500 font-bold block uppercase tracking-wider">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[11px] sm:text-xs text-slate-500 font-bold block uppercase tracking-wider">
                         Total Tagihan
                       </span>
-                      <span className="text-xl font-black text-blue-950">
+                      <span className="text-lg sm:text-xl font-black text-blue-950 whitespace-nowrap">
                         {formatRupiah(totalPrice)}
                       </span>
                     </div>
@@ -237,7 +237,7 @@ export default function CartDrawer({
                         onClose();
                         onProceedCheckout();
                       }}
-                      className="flex items-center gap-2 px-6 py-3.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs sm:text-sm rounded-lg shadow-sm transition cursor-pointer"
+                      className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs sm:text-sm rounded-lg shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       <span>Lanjut Checkout</span>
                       <ArrowRight className="w-4 h-4" />
