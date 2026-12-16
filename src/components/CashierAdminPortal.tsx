@@ -1216,9 +1216,9 @@ export default function CashierAdminPortal({
   const isAdminBlu = currentUser.role === 'admin_blu';
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col pb-20">
+    <div className="min-h-screen bg-slate-100 flex flex-col pb-20 print:min-h-0 print:pb-0 print:bg-white">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-blue-950 text-white border-b border-blue-900 shadow-sm">
+      <header className="sticky top-0 z-40 bg-blue-950 text-white border-b border-blue-900 shadow-sm print:hidden">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center border border-blue-800 shrink-0">
@@ -1288,9 +1288,13 @@ export default function CashierAdminPortal({
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto w-full px-4 py-4 space-y-4">
+      <main
+        className={`max-w-6xl mx-auto w-full px-4 py-4 space-y-4 ${
+          receiptOrder ? 'print:hidden' : ''
+        }`}
+      >
         {toastMessage && (
-          <div className="bg-blue-900 text-white px-4 py-2.5 rounded-lg shadow-md border border-blue-700 flex items-center justify-between gap-2 text-xs font-bold">
+          <div className="bg-blue-900 text-white px-4 py-2.5 rounded-lg shadow-md border border-blue-700 flex items-center justify-between gap-2 text-xs font-bold print:hidden">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-amber-300 shrink-0" />
               <span>{toastMessage}</span>
@@ -1306,7 +1310,7 @@ export default function CashierAdminPortal({
         )}
 
         {/* Overview Banner */}
-        <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-950 text-white rounded-lg p-4 sm:p-5 border border-blue-900 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-950 text-white rounded-lg p-4 sm:p-5 border border-blue-900 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
           <div>
             <div className="flex items-center gap-2 flex-wrap mb-1.5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-blue-800/80 text-blue-200 text-xs font-bold border border-blue-700">
@@ -1360,7 +1364,7 @@ export default function CashierAdminPortal({
 
         {/* Role-Aware Navigation Tabs */}
         {isAdminPortal ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-white p-1.5 rounded-lg border border-slate-300 shadow-xs print:hidden">
             <button
               type="button"
               onClick={() => setActiveTab('laporan')}
@@ -1774,7 +1778,7 @@ export default function CashierAdminPortal({
                                         onClick={() =>
                                           setCashTenderedMap((prev) => ({
                                             ...prev,
-                                            [ord.id]: String(preset.val),
+                                            [ord.id]: formatThousandsInput(String(preset.val)),
                                           }))
                                         }
                                         className="px-2 py-1 text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded cursor-pointer"
@@ -1786,19 +1790,18 @@ export default function CashierAdminPortal({
                                 </div>
 
                                 <div className="flex items-center justify-between gap-3">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    placeholder="Nominal uang tunai..."
-                                    value={cashStr}
-                                    onChange={(e) =>
-                                      setCashTenderedMap((prev) => ({
-                                        ...prev,
-                                        [ord.id]: e.target.value,
-                                      }))
-                                    }
-                                    className="flex-1 px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:border-blue-900 text-slate-900"
-                                  />
+                                  <div className="flex-1">
+                                    <RupiahPriceInput
+                                      placeholder="Nominal tunai..."
+                                      value={cashStr}
+                                      onChange={(formatted) =>
+                                        setCashTenderedMap((prev) => ({
+                                          ...prev,
+                                          [ord.id]: formatted,
+                                        }))
+                                      }
+                                    />
+                                  </div>
                                   <div className="text-right shrink-0">
                                     <span className="text-[10px] text-slate-500 block font-semibold">
                                       Kembalian
@@ -2222,13 +2225,10 @@ export default function CashierAdminPortal({
 
               {walkInMethod === 'tunai_kasir' && walkInTotal > 0 && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-1.5">
-                  <input
-                    type="number"
-                    min={0}
+                  <RupiahPriceInput
                     value={walkInCash}
-                    onChange={(e) => setWalkInCash(e.target.value)}
+                    onChange={setWalkInCash}
                     placeholder="Uang diterima (kosongkan jika pas)"
-                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded text-slate-900"
                   />
                   {walkInCash !== '' && (
                     <p
@@ -4127,7 +4127,7 @@ export default function CashierAdminPortal({
             onClick={() => setReceiptOrder(null)}
           />
           <div className="relative bg-white rounded-lg max-w-sm w-full shadow-2xl border border-slate-300 z-10 overflow-hidden">
-            <div className="p-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <div className="p-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between print:hidden">
               <span className="text-xs font-extrabold text-blue-950 flex items-center gap-1.5">
                 <Printer className="w-4 h-4" />
                 <span>Pratinjau Struk Thermal BLU</span>
@@ -4234,7 +4234,7 @@ export default function CashierAdminPortal({
               </div>
             </div>
 
-            <div className="p-3.5 border-t border-slate-200 bg-slate-50 flex gap-2">
+            <div className="p-3.5 border-t border-slate-200 bg-slate-50 flex gap-2 print:hidden">
               <button
                 type="button"
                 onClick={() => setReceiptOrder(null)}

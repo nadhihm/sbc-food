@@ -17,6 +17,18 @@ input[type="password"]::-ms-clear {
 }
 
 @media print {
+  @page {
+    margin: 10mm;
+  }
+  html:has(#thermal-receipt-print),
+  body:has(#thermal-receipt-print) {
+    height: auto !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
   body * {
     visibility: hidden;
   }
@@ -26,15 +38,19 @@ input[type="password"]::-ms-clear {
   }
   #thermal-receipt-print {
     position: fixed;
-    left: 0;
-    top: 0;
-    width: 100%;
-    max-width: 80mm;
+    left: 50%;
+    top: 8mm;
+    transform: translateX(-50%);
+    width: calc(100% - 12mm);
+    max-width: 112mm;
     margin: 0;
-    padding: 12px;
+    padding: 18px 20px;
+    font-size: 13px !important;
+    line-height: 1.45 !important;
     background: #ffffff;
     box-shadow: none !important;
-    border: none !important;
+    border: 1px dashed #94a3b8 !important;
+    border-radius: 8px;
   }
   #qr-meja-print-sheet,
   #qr-meja-print-sheet * {
