@@ -12,10 +12,11 @@ import OrderReceiptModal from '@/components/OrderReceiptModal';
 import OrdersHistoryModal from '@/components/OrdersHistoryModal';
 import VirtualConcierge from '@/components/VirtualConcierge';
 import MenuReviewModal from '@/components/MenuReviewModal';
+import PostOrderReviewModal from '@/components/PostOrderReviewModal';
 import StarRating from '@/components/StarRating';
 import { useCart } from '@/context/CartContext';
 import { analyzeSentiment } from '@/lib/sentiment';
-import { ShoppingBag, ArrowRight, UtensilsCrossed, MessageSquareHeart, Clock } from 'lucide-react';
+import { ShoppingBag, ArrowRight, UtensilsCrossed, Clock, MessageSquare } from 'lucide-react';
 import { Order, MenuItem, Tenant } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -32,6 +33,7 @@ export default function Home() {
     menu?: MenuItem | null;
     tenant?: Tenant | null;
   } | null>(null);
+  const [reviewOrderTarget, setReviewOrderTarget] = useState<Order | null>(null);
 
   const {
     totalItems,
@@ -108,38 +110,18 @@ export default function Home() {
     tenantSentimentMap,
   ]);
 
-  const sortedStoreCards = useMemo(() => {
-    return tenants.map((t) => {
-      const summary = tenantSentimentMap.get(t.id)!;
-      const storePositiveComments = (summary?.positiveComments || []).filter(
-        (r) => r.menuId === '__store__'
-      );
-      const displayPositiveComments =
-        storePositiveComments.length > 0
-          ? storePositiveComments
-          : summary?.positiveComments || [];
-      return {
-        tenant: t,
-        summary,
-        displayPositiveComments,
-      };
-    }).sort((a, b) => {
-      if (a.summary.isNegativeMajority !== b.summary.isNegativeMajority) {
-        return a.summary.isNegativeMajority ? 1 : -1;
-      }
-      return b.summary.averageRating - a.summary.averageRating;
-    });
-  }, [tenants, tenantSentimentMap]);
-
   const selectedTenant = useMemo(() => {
     if (selectedTenantId === 'all') return null;
     return tenants.find((item) => item.id === selectedTenantId) || null;
   }, [tenants, selectedTenantId]);
 
-  const selectedTenantSummary = useMemo(() => {
+  const selectedStoreOnlySummary = useMemo(() => {
     if (!selectedTenant) return null;
-    return tenantSentimentMap.get(selectedTenant.id) || null;
-  }, [selectedTenant, tenantSentimentMap]);
+    const storeOnlyReviews = reviews.filter(
+      (r) => r.tenantId === selectedTenant.id && r.menuId === '__store__'
+    );
+    return analyzeSentiment(storeOnlyReviews, selectedTenant.rating);
+  }, [selectedTenant, reviews]);
 
   const activeTenantName = selectedTenant ? selectedTenant.name : 'Semua Menu SBC Food';
 
@@ -185,203 +167,74 @@ export default function Home() {
             </p>
           </div>
 
-          {/* All Stalls Positive Comments Overview above Menu Grid */}
-          {selectedTenantId === 'all' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              {sortedStoreCards.map(({ tenant, summary, displayPositiveComments }) => (
-                <button
-                  key={tenant.id}
-                  type="button"
-                  onClick={() => setReviewModalTarget({ tenant })}
-                  className={`text-left rounded-xl border p-3 transition cursor-pointer flex flex-col justify-between gap-2 ${
-                    summary.isNegativeMajority
-                      ? 'bg-slate-100 border-slate-300 hover:bg-slate-200/70'
-                      : 'bg-white border-slate-200 hover:border-blue-300 shadow-2xs'
-                  }`}
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-lg shrink-0">{tenant.avatar}</span>
-                      <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                        {tenant.name}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1">
-                        <Clock className="w-2.5 h-2.5 text-blue-700 shrink-0" />
-                        <span>
-                          {isTenantOpen(tenant.id)
-                            ? `${getTenantOperatingHours(tenant.id).openTime}–${getTenantOperatingHours(tenant.id).closeTime}`
-                            : 'Sedang Tutup'}
-                        </span>
-                      </span>
-                      {summary.totalReviews === 0 ? (
-                        <span className="text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded shrink-0">
-                          Baru
-                        </span>
-                      ) : (
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded shrink-0 border ${
-                            summary.isNegativeMajority
-                              ? 'bg-slate-200 border-slate-300'
-                              : 'bg-amber-50 border-amber-200'
-                          }`}
-                        >
-                          <StarRating
-                            rating={summary.averageRating}
-                            size="xs"
-                            muted={summary.isNegativeMajority}
-                            textClassName={`text-[11px] font-black ${
-                              summary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
-                            }`}
-                          />
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Positive store comment ONLY when NOT negative majority */}
-                  {summary.totalReviews === 0 ? (
-                    <div className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-500">
-                      Belum ada ulasan toko — klik untuk beri penilaian.
-                    </div>
-                  ) : (
-                    !summary.isNegativeMajority &&
-                    displayPositiveComments[0] && (
-                      <div className="bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px] text-emerald-900">
-                        <p className="line-clamp-2 leading-snug">
-                          &ldquo;{displayPositiveComments[0].comment}&rdquo;
-                        </p>
-                        <span className="text-[10px] font-bold text-emerald-700 block mt-0.5">
-                          — {displayPositiveComments[0].customerName}
-                        </span>
-                      </div>
-                    )
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Selected Stall Rating & Positive Store Comments Card */}
-          {selectedTenant && selectedTenantSummary && (
-            <div
-              className={`rounded-xl border p-4 shadow-xs transition ${
-                selectedTenantSummary.isNegativeMajority
-                  ? 'bg-slate-100 border-slate-300'
-                  : 'bg-white border-blue-200'
-              }`}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-2xl shrink-0">
-                    {selectedTenant.avatar}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm sm:text-base font-black text-slate-900">
-                        {selectedTenant.name}
-                      </span>
-                      {selectedTenantSummary.totalReviews === 0 ? (
-                        <span className="text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-md">
-                          Belum ada ulasan
-                        </span>
-                      ) : (
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-md border ${
-                            selectedTenantSummary.isNegativeMajority
-                              ? 'bg-slate-200 border-slate-300'
-                              : 'bg-amber-50 border-amber-200'
-                          }`}
-                        >
-                          <StarRating
-                            rating={selectedTenantSummary.averageRating}
-                            size="sm"
-                            muted={selectedTenantSummary.isNegativeMajority}
-                            textClassName={`text-xs font-black ${
-                              selectedTenantSummary.isNegativeMajority
-                                ? 'text-slate-700'
-                                : 'text-amber-900'
-                            }`}
-                          />
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                      <span>
-                        {selectedTenant.location} • {selectedTenant.category}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
-                        <Clock className="w-3 h-3 text-blue-700" />
-                        <span>
-                          {isTenantOpen(selectedTenant.id)
-                            ? `Buka ${getTenantOperatingHours(selectedTenant.id).openTime} – ${getTenantOperatingHours(selectedTenant.id).closeTime} WIB`
-                            : 'Sedang Tutup'}
-                        </span>
-                      </span>
-                    </p>
-                  </div>
+          {/* Compact Stall Header (Store rating & store-only reviews attached to stall name) */}
+          {selectedTenant && selectedStoreOnlySummary && (
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-2xl shrink-0">
+                  {selectedTenant.avatar}
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setReviewModalTarget({ tenant: selectedTenant })}
-                  className="px-3.5 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
-                >
-                  {selectedTenantSummary.isNegativeMajority
-                    ? 'Beri Rating Toko'
-                    : `Lihat & Beri Ulasan Toko (${selectedTenantSummary.totalReviews})`}
-                </button>
-              </div>
-
-              {/* Show positive store conclusion & positive comments ONLY if NOT negative majority */}
-              {!selectedTenantSummary.isNegativeMajority &&
-                selectedTenantSummary.positiveConclusion && (
-                  <div className="mt-3 pt-3 border-t border-slate-200 space-y-2">
-                    <div className="flex items-start gap-2 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
-                      <MessageSquareHeart className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                      <div>
-                        <strong className="block text-emerald-950">
-                          Kesimpulan Ulasan Toko &amp; Menu:
-                        </strong>
-                        <span>{selectedTenantSummary.positiveConclusion}</span>
-                      </div>
-                    </div>
-
-                    {selectedTenantSummary.positiveComments.length > 0 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {[...selectedTenantSummary.positiveComments]
-                          .sort((a, b) =>
-                            (a.menuId === '__store__' ? 0 : 1) -
-                            (b.menuId === '__store__' ? 0 : 1)
-                          )
-                          .slice(0, 2)
-                          .map((rev) => (
-                            <div
-                              key={rev.id}
-                              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-700"
-                            >
-                              <div className="flex items-center justify-between font-bold text-slate-900 mb-0.5 gap-2">
-                                <span className="truncate">
-                                  {rev.customerName}
-                                  {rev.menuId === '__store__' ? ' • Ulasan Toko' : ''}
-                                </span>
-                                <StarRating
-                                  rating={rev.rating}
-                                  size="xs"
-                                  textClassName="text-[11px] font-black text-amber-700"
-                                />
-                              </div>
-                              <p className="line-clamp-1 text-slate-600">
-                                &ldquo;{rev.comment}&rdquo;
-                              </p>
-                            </div>
-                          ))}
-                      </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm sm:text-base font-black text-slate-900">
+                      {selectedTenant.name}
+                    </span>
+                    {selectedStoreOnlySummary.totalReviews === 0 ? (
+                      <span className="text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                        Belum ada ulasan kedai
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setReviewModalTarget({ tenant: selectedTenant })}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-md border cursor-pointer transition ${
+                          selectedStoreOnlySummary.isNegativeMajority
+                            ? 'bg-slate-200 border-slate-300 hover:bg-slate-300'
+                            : 'bg-amber-50 border-amber-200 hover:bg-amber-100'
+                        }`}
+                      >
+                        <StarRating
+                          rating={selectedStoreOnlySummary.averageRating}
+                          size="sm"
+                          muted={selectedStoreOnlySummary.isNegativeMajority}
+                          textClassName={`text-xs font-black ${
+                            selectedStoreOnlySummary.isNegativeMajority
+                              ? 'text-slate-700'
+                              : 'text-amber-900'
+                          }`}
+                        />
+                      </button>
                     )}
                   </div>
-                )}
+                  <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                    <span>
+                      {selectedTenant.location} • {selectedTenant.category}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                      <Clock className="w-3 h-3 text-blue-700" />
+                      <span>
+                        {isTenantOpen(selectedTenant.id)
+                          ? `Buka ${getTenantOperatingHours(selectedTenant.id).openTime} – ${getTenantOperatingHours(selectedTenant.id).closeTime} WIB`
+                          : 'Sedang Tutup'}
+                      </span>
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setReviewModalTarget({ tenant: selectedTenant })}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-blue-50 text-blue-950 border border-slate-300 hover:border-blue-300 text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-blue-800" />
+                <span>
+                  {selectedStoreOnlySummary.isNegativeMajority ||
+                  selectedStoreOnlySummary.totalReviews === 0
+                    ? 'Rating Kedai'
+                    : `Ulasan Kedai (${selectedStoreOnlySummary.totalReviews})`}
+                </span>
+              </button>
             </div>
           )}
         </div>
@@ -491,12 +344,14 @@ export default function Home() {
       <OrderReceiptModal
         isOpen={isReceiptOpen}
         onClose={() => setIsReceiptOpen(false)}
+        onOpenReview={(ord) => setReviewOrderTarget(ord)}
       />
 
       <OrdersHistoryModal
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
         onSelectOrder={handleSelectHistoricalOrder}
+        onOpenReview={(ord) => setReviewOrderTarget(ord)}
       />
 
       <MenuReviewModal
@@ -505,6 +360,11 @@ export default function Home() {
         onClose={() => setReviewModalTarget(null)}
         targetMenu={reviewModalTarget?.menu}
         targetTenant={reviewModalTarget?.tenant}
+      />
+
+      <PostOrderReviewModal
+        order={reviewOrderTarget}
+        onClose={() => setReviewOrderTarget(null)}
       />
     </div>
   );

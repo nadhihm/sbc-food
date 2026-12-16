@@ -17,17 +17,21 @@ import {
   ShieldCheck,
   AlertCircle,
   XCircle,
+  Star,
 } from 'lucide-react';
+import { Order } from '@/types';
 import { AnimatePresence } from 'framer-motion';
 
 interface OrderReceiptModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenReview?: (order: Order) => void;
 }
 
 export default function OrderReceiptModal({
   isOpen,
   onClose,
+  onOpenReview,
 }: OrderReceiptModalProps) {
   const { activeOrder, confirmOrderPayment, cancelOrder } = useCart();
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -327,6 +331,19 @@ export default function OrderReceiptModal({
                   className="w-full py-2.5 bg-white hover:bg-red-50 text-red-700 border border-red-300 font-bold text-xs rounded-lg transition cursor-pointer"
                 >
                   Batalkan Pesanan Ini
+                </button>
+              )}
+              {isPaid && onOpenReview && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenReview(activeOrder);
+                  }}
+                  className="w-full py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-extrabold text-xs sm:text-sm rounded-lg transition cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                  <span>Beri Ulasan Menu &amp; Kedai</span>
                 </button>
               )}
               <button

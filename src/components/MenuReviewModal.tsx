@@ -1,20 +1,18 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import { MenuItem, Tenant } from '@/types';
 import { useCart } from '@/context/CartContext';
-import { analyzeSentiment, classifyReviewSentiment } from '@/lib/sentiment';
+import { analyzeSentiment } from '@/lib/sentiment';
 import StarRating from '@/components/StarRating';
 import {
-  Star,
-  X,
+  Clock,
+  Info,
   MessageSquareHeart,
-  Send,
-  CheckCircle2,
-  AlertCircle,
+  Plus,
   ShieldCheck,
-  Lock,
-  Receipt,
+  Store,
+  X,
 } from 'lucide-react';
 
 interface MenuReviewModalProps {
@@ -30,124 +28,22 @@ export default function MenuReviewModal({
   targetMenu,
   targetTenant,
 }: MenuReviewModalProps) {
-  const { reviews, menuItems, orders, addMenuReview } = useCart();
-
-  const [selectedMenuId, setSelectedMenuId] = useState<string>('');
-  const [orderCodeInput, setOrderCodeInput] = useState<string>('');
-  const [rating, setRating] = useState<number>(0);
-  const [hoverRating, setHoverRating] = useState<number>(0);
-  const [ratingError, setRatingError] = useState<string>('');
-  const [submitError, setSubmitError] = useState<string>('');
-  const [comment, setComment] = useState<string>('');
-  const [submittedNotice, setSubmittedNotice] = useState<string>('');
-
-  const tenantMenus = useMemo(() => {
-    if (!targetTenant) return [];
-    return menuItems.filter((m) => m.tenantId === targetTenant.id);
-  }, [targetTenant, menuItems]);
-
-  const effectiveMenuId = targetMenu?.id || selectedMenuId || '__store__';
-  const effectiveTenantId = targetMenu?.tenantId || targetTenant?.id || '';
-
-  // Paid orders matching this tenant/menu that have NOT been reviewed for this exact target yet
-  const eligiblePaidOrders = useMemo(() => {
-    if (!effectiveTenantId) return [];
-    return orders.filter((ord) => {
-      if (ord.paymentStatus !== 'lunas') return false;
-      const subOrder = ord.tenantOrders.find(
-        (to) => to.tenantId === effectiveTenantId && to.status !== 'dibatalkan'
-      );
-      if (!subOrder) return false;
-      if (
-        effectiveMenuId !== '__store__' &&
-        !subOrder.items.some((it) => it.menuId === effectiveMenuId)
-      ) {
-        return false;
-      }
-      const alreadyUsed = reviews.some(
-        (r) =>
-          r.verifiedOrderId?.toUpperCase() === ord.id.toUpperCase() &&
-          r.menuId === effectiveMenuId &&
-          r.tenantId === effectiveTenantId
-      );
-      return !alreadyUsed;
-    });
-  }, [orders, reviews, effectiveTenantId, effectiveMenuId]);
-
-  useEffect(() => {
-    if (eligiblePaidOrders.length > 0 && !orderCodeInput) {
-      setOrderCodeInput(eligiblePaidOrders[0].id);
-    }
-  }, [eligiblePaidOrders, orderCodeInput]);
-
-  const verificationResult = useMemo(() => {
-    const cleanCode = orderCodeInput.trim().toUpperCase();
-    if (!cleanCode) {
-      return {
-        valid: false as const,
-        reason:
-          eligiblePaidOrders.length === 0
-            ? 'Belum ada pesanan LUNAS yang dapat dipakai untuk ulasan ini.'
-            : 'Pilih atau masukkan Kode Pesanan LUNAS Anda.',
-      };
-    }
-
-    const foundOrder = orders.find((o) => o.id.toUpperCase() === cleanCode);
-    if (!foundOrder) {
-      return {
-        valid: false as const,
-        reason: 'Kode pesanan tidak ditemukan di transaksi sentra.',
-      };
-    }
-    if (foundOrder.paymentStatus !== 'lunas') {
-      return {
-        valid: false as const,
-        reason: 'Pesanan ini belum berstatus LUNAS.',
-      };
-    }
-    const subOrder = foundOrder.tenantOrders.find(
-      (to) => to.tenantId === effectiveTenantId && to.status !== 'dibatalkan'
-    );
-    if (!subOrder) {
-      return {
-        valid: false as const,
-        reason: 'Kode pesanan ini tidak memuat pembelian di stan ini.',
-      };
-    }
-    if (
-      effectiveMenuId !== '__store__' &&
-      !subOrder.items.some((it) => it.menuId === effectiveMenuId)
-    ) {
-      return {
-        valid: false as const,
-        reason: 'Kode pesanan ini tidak membeli menu yang dipilih.',
-      };
-    }
-    const alreadyReviewed = reviews.some(
-      (r) =>
-        r.verifiedOrderId?.toUpperCase() === foundOrder.id.toUpperCase() &&
-        r.menuId === effectiveMenuId &&
-        r.tenantId === effectiveTenantId
-    );
-    if (alreadyReviewed) {
-      return {
-        valid: false as const,
-        reason: 'Kode pesanan ini sudah pernah digunakan untuk ulasan menu/toko ini.',
-      };
-    }
-
-    return {
-      valid: true as const,
-      order: foundOrder,
-    };
-  }, [orderCodeInput, orders, reviews, effectiveTenantId, effectiveMenuId, eligiblePaidOrders.length]);
+  const {
+    reviews,
+    addToCart,
+    isMenuAvailable,
+    isTenantOpen,
+    getTenantOperatingHours,
+  } = useCart();
 
   const targetReviews = useMemo(() => {
     if (targetMenu) {
       return reviews.filter((r) => r.menuId === targetMenu.id);
     }
     if (targetTenant) {
-      return reviews.filter((r) => r.tenantId === targetTenant.id);
+      return reviews.filter(
+        (r) => r.tenantId === targetTenant.id && r.menuId === '__store__'
+      );
     }
     return [];
   }, [reviews, targetMenu, targetTenant]);
@@ -156,55 +52,27 @@ export default function MenuReviewModal({
     return analyzeSentiment(targetReviews, targetTenant?.rating ?? 4.8);
   }, [targetReviews, targetTenant]);
 
-  const liveSentimentPreview = useMemo(() => {
-    if (rating < 1 || !comment.trim()) return null;
-    return classifyReviewSentiment(rating, comment);
-  }, [rating, comment]);
-
   if (!isOpen || (!targetMenu && !targetTenant)) return null;
 
-  const title = targetMenu ? targetMenu.name : targetTenant?.name || 'Ulasan Stan';
+  const isStoreMode = !targetMenu && Boolean(targetTenant);
+  const title = targetMenu ? targetMenu.name : targetTenant?.name || 'Ulasan Kedai';
   const subtitle = targetMenu
     ? targetTenant?.name || targetMenu.tenantName
     : targetTenant?.location || '';
+  const menuAvailable = targetMenu
+    ? isMenuAvailable(targetMenu.id, targetMenu.tenantId)
+    : false;
+  const tenantHours = targetTenant
+    ? getTenantOperatingHours(targetTenant.id)
+    : null;
+  const tenantOpen = targetTenant ? isTenantOpen(targetTenant.id) : true;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setRatingError('');
-    setSubmitError('');
-
-    if (!verificationResult.valid) {
-      setSubmitError(verificationResult.reason);
-      return;
-    }
-
-    if (rating < 1) {
-      setRatingError('Harap pilih rating bintang (1–5) terlebih dahulu.');
-      return;
-    }
-
-    if (!effectiveMenuId || !effectiveTenantId || !comment.trim()) return;
-
-    const result = addMenuReview({
-      menuId: effectiveMenuId,
-      tenantId: effectiveTenantId,
-      orderId: verificationResult.order.id,
-      rating,
-      comment,
-    });
-
-    if (!result.ok) {
-      setSubmitError(result.message || 'Gagal mengirim ulasan.');
-      return;
-    }
-
-    setComment('');
-    setRating(0);
-    setHoverRating(0);
-    setOrderCodeInput('');
-    setSubmittedNotice('Ulasan terverifikasi Anda berhasil disimpan dan diproses filter sentimen.');
-    setTimeout(() => setSubmittedNotice(''), 4000);
-  };
+  const formatRupiah = (val: number) =>
+    new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      maximumFractionDigits: 0,
+    }).format(val);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -213,7 +81,7 @@ export default function MenuReviewModal({
         <div className="p-4 bg-blue-950 text-white flex items-center justify-between shrink-0">
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 block">
-              Rating &amp; Filter Sentimen Rasa
+              {isStoreMode ? 'Rating & Ulasan Kedai' : 'Detail Menu & Ulasan Pembeli'}
             </span>
             <h3 className="text-sm sm:text-base font-black truncate">{title}</h3>
             <p className="text-[11px] text-blue-200 truncate">{subtitle}</p>
@@ -229,6 +97,71 @@ export default function MenuReviewModal({
 
         {/* Body */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+          {/* Menu Detail Preview (when opened from MenuCard) */}
+          {targetMenu && (
+            <div className="flex flex-col sm:flex-row gap-3.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <img
+                src={targetMenu.imageUrl}
+                alt={targetMenu.name}
+                className="w-full sm:w-28 h-40 sm:h-24 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+              />
+              <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-800">
+                    {targetMenu.tenantName} • {targetMenu.category}
+                  </span>
+                  <p className="text-xs text-slate-600 leading-relaxed mt-1">
+                    {targetMenu.description}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-base font-black text-blue-950">
+                    {formatRupiah(targetMenu.price)}
+                  </span>
+                  {menuAvailable && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addToCart(targetMenu);
+                        onClose();
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tambah ke Keranjang</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Store Header Info (when opened from Stall Name) */}
+          {isStoreMode && targetTenant && (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-2xl shrink-0">{targetTenant.avatar}</span>
+                <div className="min-w-0">
+                  <span className="text-xs font-extrabold text-slate-900 block truncate">
+                    {targetTenant.category}
+                  </span>
+                  <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                    <Store className="w-3 h-3 text-blue-700" />
+                    {targetTenant.location}
+                  </span>
+                </div>
+              </div>
+              {tenantHours && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-md bg-white border border-slate-200 text-blue-900 shrink-0">
+                  <Clock className="w-3 h-3" />
+                  {tenantOpen
+                    ? `${tenantHours.openTime}–${tenantHours.closeTime}`
+                    : 'Tutup'}
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Numeric Rating Banner */}
           <div
             className={`p-3.5 rounded-lg border flex items-center justify-between gap-3 ${
@@ -265,14 +198,16 @@ export default function MenuReviewModal({
               <div>
                 <p className="text-xs font-extrabold text-slate-900">
                   {summary.totalReviews > 0
-                    ? `Berdasarkan ${summary.totalReviews} penilaian pembeli`
-                    : 'Belum ada ulasan pembeli'}
+                    ? `Berdasarkan ${summary.totalReviews} ulasan pembeli`
+                    : isStoreMode
+                      ? 'Belum ada ulasan kedai'
+                      : 'Belum ada ulasan menu ini'}
                 </p>
                 <p className="text-[11px] text-slate-500">
                   {summary.totalReviews === 0
-                    ? 'Jadilah pembeli pertama yang memberi ulasan resmi'
+                    ? 'Ulasan hanya dapat ditulis setelah pesanan berstatus LUNAS.'
                     : summary.isNegativeMajority
-                      ? 'Rating rendah — urutan diturunkan ke bagian akhir'
+                      ? 'Rating rendah — komentar disembunyikan & urutan diturunkan.'
                       : 'Sentimen positif dominan'}
                 </p>
               </div>
@@ -285,12 +220,16 @@ export default function MenuReviewModal({
               <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950">
                 <div className="flex items-center gap-1.5 font-extrabold text-emerald-800 mb-1">
                   <MessageSquareHeart className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Kesimpulan Ulasan Positif</span>
+                  <span>
+                    {isStoreMode
+                      ? 'Kesimpulan Ulasan Kedai Positif'
+                      : 'Kesimpulan Ulasan Menu Positif'}
+                  </span>
                 </div>
                 <p className="leading-relaxed">{summary.positiveConclusion}</p>
               </div>
 
-              <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                 {summary.positiveComments.map((rev) => (
                   <div
                     key={rev.id}
@@ -322,204 +261,15 @@ export default function MenuReviewModal({
             </div>
           )}
 
-          {/* Review Submission Form (Verified Paid Buyers Only) */}
-          <form onSubmit={handleSubmit} className="pt-3 border-t border-slate-200 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                Tulis Penilaian Pembeli
-              </h4>
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
-                <ShieldCheck className="w-3 h-3 text-blue-700" />
-                <span>Wajib Struk LUNAS</span>
-              </span>
-            </div>
-
-            {submittedNotice && (
-              <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{submittedNotice}</span>
-              </div>
-            )}
-
-            {submitError && (
-              <div className="p-2.5 rounded-lg bg-red-50 border border-red-300 text-red-700 text-xs font-semibold flex items-center gap-1.5">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{submitError}</span>
-              </div>
-            )}
-
-            {!targetMenu && (
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Objek Penilaian
-                </label>
-                <select
-                  value={effectiveMenuId}
-                  onChange={(e) => setSelectedMenuId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20"
-                >
-                  <option value="__store__">Penilaian Toko / Pelayanan Stan</option>
-                  {tenantMenus.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      Menu: {m.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Verified Receipt / Order Code Lookup (No Fake Name Input) */}
-            <div className="space-y-2">
-              <label className="block text-[11px] font-bold text-slate-600">
-                Kode Pesanan LUNAS (Otomatis Mengambil Nama dari Struk)
-              </label>
-
-              {eligiblePaidOrders.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {eligiblePaidOrders.slice(0, 3).map((ord) => (
-                    <button
-                      key={ord.id}
-                      type="button"
-                      onClick={() => {
-                        setOrderCodeInput(ord.id);
-                        setSubmitError('');
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
-                        orderCodeInput.trim().toUpperCase() === ord.id.toUpperCase()
-                          ? 'bg-blue-900 text-white border-blue-900'
-                          : 'bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100'
-                      }`}
-                    >
-                      <Receipt className="w-3 h-3" />
-                      <span>
-                        {ord.id} ({ord.customerName})
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <input
-                type="text"
-                value={orderCodeInput}
-                onChange={(e) => {
-                  setOrderCodeInput(e.target.value.toUpperCase());
-                  if (submitError) setSubmitError('');
-                }}
-                placeholder="Masukkan Kode Pesanan LUNAS, contoh: SBC-202612-1234"
-                className="w-full px-3 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 uppercase"
-              />
-
-              {verificationResult.valid ? (
-                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <span className="truncate">
-                      Pembeli Terverifikasi: <strong>{verificationResult.order.customerName}</strong>
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-black bg-emerald-700 text-white px-2 py-0.5 rounded shrink-0">
-                    STRUK LUNAS
-                  </span>
-                </div>
-              ) : (
-                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
-                  <span>{verificationResult.reason}</span>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div
-                className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border ${
-                  ratingError
-                    ? 'bg-red-50/70 border-red-400'
-                    : 'bg-slate-50 border-slate-200'
-                }`}
-              >
-                <span className="text-xs font-bold text-slate-700">
-                  {effectiveMenuId === '__store__' ? 'Rating Toko:' : 'Rating Rasa:'}
-                </span>
-                <div
-                  className="flex items-center gap-1"
-                  onMouseLeave={() => setHoverRating(0)}
-                >
-                  {[1, 2, 3, 4, 5].map((star) => {
-                    const active = star <= (hoverRating || rating);
-                    return (
-                      <button
-                        key={star}
-                        type="button"
-                        onMouseEnter={() => setHoverRating(star)}
-                        onClick={() => {
-                          setRating(star);
-                          if (ratingError) setRatingError('');
-                        }}
-                        className="p-1 cursor-pointer transition hover:scale-110"
-                        title={`${star} Bintang`}
-                      >
-                        <Star
-                          className={`w-5 h-5 ${
-                            active
-                              ? 'fill-amber-400 text-amber-500'
-                              : 'text-slate-300'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                  <span className="ml-1.5 text-xs font-black text-slate-700 min-w-[42px] text-right">
-                    {rating > 0 ? `${rating}/5` : 'Pilih'}
-                  </span>
-                </div>
-              </div>
-              {ratingError && (
-                <p className="mt-1 text-[11px] font-semibold text-red-600 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{ratingError}</span>
-                </p>
-              )}
-            </div>
-
-            <textarea
-              rows={2}
-              required
-              disabled={!verificationResult.valid}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder={
-                verificationResult.valid
-                  ? 'Ceritakan pengalaman/rasanya (misal: kuah gurih dan lembut, atau kurang asin)...'
-                  : 'Pesan dan lunasi pesanan terlebih dahulu untuk menulis ulasan...'
-              }
-              className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900/20 resize-none disabled:opacity-60 disabled:cursor-not-allowed"
-            />
-
-            {liveSentimentPreview && comment.trim().length > 0 && (
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-slate-500">Klasifikasi Sentimen Otomatis:</span>
-                <span
-                  className={`font-black px-2 py-0.5 rounded ${
-                    liveSentimentPreview === 'positive'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}
-                >
-                  {liveSentimentPreview === 'positive' ? 'Positif' : 'Negatif'}
-                </span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={!verificationResult.valid}
-              className="w-full py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Kirim Rating &amp; Ulasan Terverifikasi</span>
-            </button>
-          </form>
+          {/* Subtle read-only helper note (No write form inside browsing modal) */}
+          <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-[11px] text-blue-900 flex items-start gap-2">
+            <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+            <span>
+              Sudah membeli? Tombol <strong>Beri Ulasan</strong> akan muncul otomatis di halaman{' '}
+              <strong>Struk / Riwayat Pesanan</strong> setelah pembayaran Anda berstatus{' '}
+              <strong>LUNAS</strong>.
+            </span>
+          </div>
         </div>
       </div>
     </div>

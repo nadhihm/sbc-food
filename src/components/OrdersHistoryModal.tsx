@@ -7,19 +7,21 @@ import {
   formatCountdownMs,
 } from '@/context/CartContext';
 import { Order } from '@/types';
-import { X, ReceiptText, Clock, MapPin, Store, ChevronRight } from 'lucide-react';
+import { X, ReceiptText, Clock, MapPin, Store, ChevronRight, Star } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 
 interface OrdersHistoryModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectOrder: (order: Order) => void;
+  onOpenReview?: (order: Order) => void;
 }
 
 export default function OrdersHistoryModal({
   isOpen,
   onClose,
   onSelectOrder,
+  onOpenReview,
 }: OrdersHistoryModalProps) {
   const { orders } = useCart();
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -150,13 +152,29 @@ export default function OrdersHistoryModal({
                     ))}
                   </div>
 
-                  <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between">
+                  <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
                     <span className="text-sm font-black text-slate-900">
                       {formatRupiah(ord.totalAmount)}
                     </span>
-                    <div className="flex items-center gap-1 text-xs font-bold text-blue-900">
-                      <span>Lihat Tiket</span>
-                      <ChevronRight className="w-4 h-4" />
+                    <div className="flex items-center gap-2">
+                      {isPaid && onOpenReview && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onClose();
+                            onOpenReview(ord);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-extrabold cursor-pointer"
+                        >
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                          <span>Beri Ulasan</span>
+                        </button>
+                      )}
+                      <div className="flex items-center gap-1 text-xs font-bold text-blue-900">
+                        <span>Lihat Tiket</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </div>
                     </div>
                   </div>
                 </div>

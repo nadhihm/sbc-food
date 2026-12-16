@@ -52,7 +52,10 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
         }`}
       >
         <div>
-          <div className="relative w-full h-48 bg-slate-100 overflow-hidden">
+          <div
+            onClick={() => onOpenReviews?.(item)}
+            className="relative w-full h-48 bg-slate-100 overflow-hidden cursor-pointer"
+          >
             <Image
               src={item.imageUrl}
               alt={item.name}
@@ -91,7 +94,10 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
           </div>
 
           <div className="p-4 flex flex-col">
-            <h3 className="font-extrabold text-slate-900 text-base leading-snug line-clamp-1 mb-1.5 group-hover:text-blue-900 transition-colors">
+            <h3
+              onClick={() => onOpenReviews?.(item)}
+              className="font-extrabold text-slate-900 text-base leading-snug line-clamp-1 mb-1.5 group-hover:text-blue-900 transition-colors cursor-pointer"
+            >
               {item.name}
             </h3>
 
@@ -99,12 +105,12 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
               <button
                 type="button"
                 onClick={() => onOpenReviews?.(item)}
-                className={`inline-flex items-center px-2 py-0.5 rounded-md border w-fit mb-2 transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border w-fit mb-2 transition cursor-pointer ${
                   sentimentSummary.isNegativeMajority
                     ? 'bg-slate-100 border-slate-300 hover:bg-slate-200'
                     : 'bg-amber-50 border-amber-200 hover:bg-amber-100'
                 }`}
-                title="Lihat rating & ulasan rasa"
+                title="Lihat detail & ulasan menu ini"
               >
                 <StarRating
                   rating={sentimentSummary.averageRating}
@@ -114,6 +120,9 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
                     sentimentSummary.isNegativeMajority ? 'text-slate-700' : 'text-amber-800'
                   }`}
                 />
+                <span className="text-[10px] font-bold text-slate-600">
+                  ({sentimentSummary.totalReviews} ulasan)
+                </span>
               </button>
             ) : (
               <button
@@ -121,37 +130,13 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
                 onClick={() => onOpenReviews?.(item)}
                 className="inline-flex items-center px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 w-fit mb-2 hover:bg-slate-100 transition cursor-pointer"
               >
-                Belum ada ulasan
+                Detail &amp; Ulasan
               </button>
             )}
 
-            <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed mb-2.5">
+            <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">
               {item.description}
             </p>
-
-            {/* Sentiment filter: show positive conclusion ONLY when positive comments dominate */}
-            {!sentimentSummary.isNegativeMajority && sentimentSummary.positiveComments.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => onOpenReviews?.(item)}
-                className="text-left p-2 rounded-lg bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-900 hover:bg-emerald-100/80 transition cursor-pointer"
-              >
-                <span className="font-extrabold text-emerald-800 block mb-0.5">
-                  Kesimpulan Rasa ({sentimentSummary.positiveCount} ulasan positif)
-                </span>
-                <span className="line-clamp-1 text-emerald-700">
-                  &ldquo;{sentimentSummary.positiveComments[0].comment}&rdquo;
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onOpenReviews?.(item)}
-                className="text-left text-[11px] font-bold text-blue-800 hover:text-blue-950 transition cursor-pointer w-fit"
-              >
-                + Beri Rating &amp; Ulasan
-              </button>
-            )}
           </div>
         </div>
 
