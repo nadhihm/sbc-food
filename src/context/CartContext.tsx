@@ -15,7 +15,7 @@ interface TenantGroup {
 
 export type SyncStatus = 'connecting' | 'connected' | 'needs_policy' | 'offline';
 
-export const QRIS_TIMEOUT_MS = 5 * 60 * 1000;
+export const QRIS_TIMEOUT_MS = 10 * 60 * 1000;
 export const CASH_TIMEOUT_MS = 15 * 60 * 1000;
 
 export interface TenantOperatingHours {
@@ -1631,7 +1631,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [scheduleCloudSync]
   );
 
-  // Automatic payment deadline watcher (QRIS: 5 mins, Cash Cashier: 15 mins)
+  // Automatic payment deadline watcher (QRIS: 10 mins, Cash Cashier: 15 mins)
   useEffect(() => {
     const pendingList = orders.filter((o) => o.paymentStatus === 'menunggu_pembayaran');
     if (pendingList.length === 0) return;

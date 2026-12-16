@@ -176,11 +176,11 @@ export default function CheckoutModal({
                           QRIS Dinamis SBC Food
                         </span>
                         <span className="text-[11px] font-bold text-blue-900 bg-blue-100 px-2 py-0.5 rounded">
-                          BATAS 5 MENIT
+                          BATAS 10 MENIT
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 mt-0.5 leading-snug">
-                        Scan QRIS di HP dalam 5 menit (Gopay, OVO, Dana, ShopeePay, BCA, BRI, Mandiri).
+                        Scan QRIS di HP dalam 10 menit (Gopay, OVO, Dana, ShopeePay, BCA, BRI, Mandiri).
                       </p>
                     </div>
                   </div>
@@ -221,12 +221,12 @@ export default function CheckoutModal({
                 <div className="bg-blue-50 border border-blue-200 text-blue-950 rounded-lg p-3.5 text-xs sm:text-sm leading-relaxed">
                   <p className="font-bold mb-1 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-blue-800 shrink-0" />
-                    <span>Petunjuk Pembayaran QRIS (Batas 5 Menit):</span>
+                    <span>Petunjuk Pembayaran QRIS (Batas 10 Menit):</span>
                   </p>
                   <p className="text-xs text-blue-900">
                     Kode QRIS pembayaran akan muncul <strong>setelah</strong> Anda menekan tombol{' '}
                     <strong>Konfirmasi &amp; Buat Pesanan</strong>. Selesaikan pembayaran dalam{' '}
-                    <strong>5 menit</strong> agar pesanan tidak otomatis dibatalkan.
+                    <strong>10 menit</strong> agar pesanan tidak otomatis dibatalkan.
                   </p>
                 </div>
               )}

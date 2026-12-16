@@ -33,7 +33,7 @@ export default function OrderReceiptModal({
   onClose,
   onOpenReview,
 }: OrderReceiptModalProps) {
-  const { activeOrder, confirmOrderPayment, cancelOrder } = useCart();
+  const { activeOrder, cancelOrder } = useCart();
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -142,7 +142,7 @@ export default function OrderReceiptModal({
                   <div>
                     <span className="text-xs font-extrabold block">
                       {activeOrder.paymentMethod === 'qris'
-                        ? 'Batas Waktu Bayar QRIS (5 Menit)'
+                        ? 'Batas Waktu Bayar QRIS (10 Menit)'
                         : 'Batas Waktu Bayar Kasir Tunai (15 Menit)'}
                     </span>
                     <span className="text-[11px] opacity-85">
@@ -196,14 +196,10 @@ export default function OrderReceiptModal({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => confirmOrderPayment(activeOrder.id)}
-                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs rounded-lg shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Saya Sudah Bayar QRIS (Konfirmasi Lunas)</span>
-                  </button>
+                  <p className="text-[11px] text-blue-200 leading-relaxed pt-1">
+                    Menunggu transfer QRIS masuk. Status akan otomatis berubah menjadi{' '}
+                    <strong className="text-emerald-300">LUNAS</strong> setelah pembayaran terverifikasi.
+                  </p>
                 </div>
               )}
 
