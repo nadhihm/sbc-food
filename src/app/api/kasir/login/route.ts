@@ -13,7 +13,7 @@ interface CashierProfile {
 const SERVER_CASHIER_ACCOUNTS: CashierProfile[] = [
   {
     username: 'kasir01',
-    password: process.env.CASHIER_01_PASSWORD || 'KasirSBC#2026',
+    password: process.env.CASHIER_01_PASSWORD || '@Password123',
     fullName: 'Petugas Kasir Loket 1',
     role: 'kasir',
     roleLabel: 'Kasir Sentral BLU',
@@ -21,7 +21,7 @@ const SERVER_CASHIER_ACCOUNTS: CashierProfile[] = [
   },
   {
     username: 'adminblu',
-    password: process.env.ADMIN_BLU_PASSWORD || 'AdminBLU#2026',
+    password: process.env.ADMIN_BLU_PASSWORD || '@Password123',
     fullName: 'Pengelola Sentra BLU',
     role: 'admin_blu',
     roleLabel: 'Admin Keuangan BLU',

@@ -129,10 +129,10 @@ ON CONFLICT (id) DO NOTHING;
 -- Seed Akun Stan Resmi
 INSERT INTO public.tenant_accounts (tenant_id, username, password_hash)
 VALUES
-  ('t-3d', 'kantin3d', crypt('Kantin3D#2026', gen_salt('bf'))),
-  ('t-pempek', 'pempek', crypt('Pempek#2026', gen_salt('bf'))),
-  ('t-jus', 'jus', crypt('JusSegar#2026', gen_salt('bf'))),
-  ('t-kopi', 'kopi', crypt('SbcKopi#2026', gen_salt('bf')))
+  ('t-3d', 'kantin3d', crypt('@Password123', gen_salt('bf'))),
+  ('t-pempek', 'pempek', crypt('@Password123', gen_salt('bf'))),
+  ('t-jus', 'jus', crypt('@Password123', gen_salt('bf'))),
+  ('t-kopi', 'kopi', crypt('@Password123', gen_salt('bf')))
 ON CONFLICT (tenant_id) DO NOTHING;
 
 -- Seed Daftar Menu Awal
@@ -329,8 +329,8 @@ $$;
 
 INSERT INTO public.cashier_accounts (username, password_hash, full_name, role, role_label, counter)
 VALUES
-  ('kasir01', crypt('KasirSBC#2026', gen_salt('bf')), 'Petugas Kasir Loket 1', 'kasir', 'Kasir Sentral BLU', 'Loket Sentral 01'),
-  ('adminblu', crypt('AdminBLU#2026', gen_salt('bf')), 'Pengelola Sentra BLU', 'admin_blu', 'Admin Keuangan BLU', 'Kantor Pengelola SBC')
+  ('kasir01', crypt('@Password123', gen_salt('bf')), 'Petugas Kasir Loket 1', 'kasir', 'Kasir Sentral BLU', 'Loket Sentral 01'),
+  ('adminblu', crypt('@Password123', gen_salt('bf')), 'Pengelola Sentra BLU', 'admin_blu', 'Admin Keuangan BLU', 'Kantor Pengelola SBC')
 ON CONFLICT (username) DO NOTHING;
 
 -- 8. Tabel Ulasan Pembeli Terverifikasi (Wajib Struk LUNAS, Real-Time)
