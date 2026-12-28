@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { detectProfanity } from '@/lib/nlpEngine';
 
 interface IncomingMenuSummary {
   id: string;
@@ -49,6 +50,20 @@ export async function POST(req: NextRequest) {
         { error: 'Pesan tidak boleh kosong.' },
         { status: 400 }
       );
+    }
+
+    // Filter moderasi NLP lapis pertama di server sebelum memanggil LLM
+    const profanityCheck = detectProfanity(message);
+    if (profanityCheck.isAbusive) {
+      return NextResponse.json({
+        mode: 'moderation',
+        isAbusive: true,
+        banHours: 2,
+        reply:
+          'Pesan Anda terdeteksi mengandung bahasa kasar atau tidak pantas. Fitur Asisten Menu diblokir sementara selama 2 jam.',
+        detectedTags: ['Pelanggaran Bahasa'],
+        recommendations: [],
+      });
     }
 
     const validMenuIds = new Set(availableMenus.map((m) => m.id));
@@ -150,11 +165,12 @@ export async function POST(req: NextRequest) {
 
 ATURAN PENTING:
 1. Gaya bahasa: ramah, hangat, santai sopan ala asisten kampus Indonesia, ringkas (maksimal 2-4 kalimat kecuali ditanya detail).
-2. Jika pembeli hanya menyapa ("hai", "halo", "assalamualaikum", "pagi", dll), bertanya kabar, atau berterima kasih ("makasih", "oke"), balaslah dengan ramah dan tanyakan mau cari makanan/minuman apa — KOSONGKAN array "recommendations" ([]).
-3. Jika pembeli curhat santai ("bingung mau makan apa", "lagi bokek", "laper banget"), balas dengan empati/ramah dan boleh beri maksimal 3 rekomendasi menu yang paling relevan dari MENU TERSEDIA.
-4. DILARANG mengarang menu, harga, atau menuId yang tidak ada di daftar MENU TERSEDIA di bawah.
-5. Perhatikan negasi & budget pembeli (misal "tidak pedas" -> hanya pilih pedas:0 dan tidak mengandung sambal/geprek; "dibawah 15rb" -> harga <= 15000).
-6. Cara pemesanan di aplikasi: klik "+ Pesan" -> buka Keranjang -> isi nama & meja -> bayar QRIS Sentral atau Tunai di Kasir Sentral BLU.
+2. Jika pesan pembeli mengandung makian, kata kasar, umpatan, kata vulgar/alat kelamin, pelecehan seksual, atau penghinaan serius: isi "isAbusive": true, balas dengan teguran tegas bahwa chat diblokir sementara selama 2 jam, dan kosongkan "recommendations": [].
+3. Jika pembeli hanya menyapa ("hai", "halo", "assalamualaikum", "pagi", dll), bertanya kabar, atau berterima kasih ("makasih", "oke"), isi "isAbusive": false, balaslah dengan ramah dan tanyakan mau cari makanan/minuman apa — KOSONGKAN array "recommendations" ([]).
+4. Jika pembeli curhat santai ("bingung mau makan apa", "lagi bokek", "laper banget"), balas dengan empati/ramah dan boleh beri maksimal 3 rekomendasi menu yang paling relevan dari MENU TERSEDIA.
+5. DILARANG mengarang menu, harga, atau menuId yang tidak ada di daftar MENU TERSEDIA di bawah.
+6. Perhatikan negasi & budget pembeli (misal "tidak pedas" -> hanya pilih pedas:0 dan tidak mengandung sambal/geprek; "dibawah 15rb" -> harga <= 15000).
+7. Cara pemesanan di aplikasi: klik "+ Pesan" -> buka Keranjang -> isi nama & meja -> bayar QRIS Sentral atau Tunai di Kasir Sentral BLU.
 
 STATUS STAN SAAT INI:
 ${tenantLines || '- Data stan sedang dimuat'}
@@ -196,6 +212,10 @@ ${menuCatalogLines || '- Belum ada menu tersedia'}`;
                 responseSchema: {
                   type: 'OBJECT',
                   properties: {
+                    isAbusive: {
+                      type: 'BOOLEAN',
+                      description: 'True jika pesan berisi umpatan kasar, kata vulgar/kelamin, atau pelecehan.',
+                    },
                     reply: {
                       type: 'STRING',
                       description: 'Balasan obrolan ramah dalam Bahasa Indonesia.',
@@ -227,7 +247,7 @@ ${menuCatalogLines || '- Belum ada menu tersedia'}`;
                       },
                     },
                   },
-                  required: ['reply', 'detectedTags', 'recommendations'],
+                  required: ['isAbusive', 'reply', 'detectedTags', 'recommendations'],
                 },
               },
             }),
@@ -242,6 +262,20 @@ ${menuCatalogLines || '- Belum ada menu tersedia'}`;
             payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
           if (rawText) {
             const parsed = JSON.parse(rawText);
+            const isAbusive = Boolean(parsed?.isAbusive);
+            if (isAbusive) {
+              return NextResponse.json({
+                mode: 'gemini',
+                isAbusive: true,
+                banHours: 2,
+                reply:
+                  typeof parsed?.reply === 'string' && parsed.reply.trim()
+                    ? parsed.reply.trim()
+                    : 'Mohon gunakan bahasa yang sopan. Fitur chat diblokir sementara selama 2 jam.',
+                recommendations: [],
+                detectedTags: ['Moderasi AI', 'Diblokir 2 Jam'],
+              });
+            }
             const reply =
               typeof parsed?.reply === 'string' && parsed.reply.trim()
                 ? parsed.reply.trim()

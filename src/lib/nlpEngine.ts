@@ -610,3 +610,62 @@ export function searchMenusWithNLP(
     isFallbackPopular: true,
   };
 }
+
+export interface ProfanityCheckResult {
+  isAbusive: boolean;
+  category: 'kasar' | 'vulgar' | 'bersih';
+}
+
+const PROFANITY_PATTERNS: Array<{ pattern: RegExp; category: 'kasar' | 'vulgar' }> = [
+  {
+    category: 'kasar',
+    pattern:
+      /\b(?:anjing|anjg|anjink|ajg|babi|monyet|bangsat|bgst|goblok|gblk|tolol|tlol|bego|idiot|bajingan|keparat|brengsek|kampret|jancok|jancuk|cok|asu|setan|iblis|sialan|taik|tai|fuck|fck|shit|bitch|asshole|bastard)\b/,
+  },
+  {
+    category: 'vulgar',
+    pattern:
+      /\b(?:kontol|kntl|kontl|memek|mmk|pepek|puki|pukimak|ngentot|entot|ngntt|jembut|titit|penis|vagina|kelamin|tetek|toket|nenen|coli|colmek|bokep|porno|mesum|lonte|pelacur|jalang|pecun|perek|dick|pussy|cock|boobs|porn)\b/,
+  },
+];
+
+function normalizeForModeration(input: string): string {
+  const lowered = input.toLowerCase().trim();
+  const leet = lowered
+    .replace(/[4@]/g, 'a')
+    .replace(/[1!|]/g, 'i')
+    .replace(/3/g, 'e')
+    .replace(/0/g, 'o')
+    .replace(/[5$]/g, 's')
+    .replace(/7/g, 't')
+    .replace(/8/g, 'b');
+
+  // Hilangkan tanda baca penyisip (contoh: "a.n.j.i.n.g" -> "anjing")
+  const dePunctuated = leet.replace(/(?<=\w)[._\-*]+(?=\w)/g, '');
+  // Perkecil pengulangan huruf berlebihan (contoh: "anjiiinggg" -> "anjing")
+  const collapsedRepeats = dePunctuated.replace(/(.)\1{2,}/g, '$1$1').replace(/(.)\1+/g, '$1');
+  const spacedLettersCollapsed = dePunctuated.replace(/\b(?:[a-z]\s+){2,}[a-z]\b/g, (m) =>
+    m.replace(/\s+/g, '')
+  );
+
+  return `${dePunctuated} ${collapsedRepeats} ${spacedLettersCollapsed}`.replace(/[^a-z0-9\s]/g, ' ');
+}
+
+/**
+ * Detektor Kata Kasar & Konten Vulgar (NLP Profanity Moderation)
+ */
+export function detectProfanity(text: string): ProfanityCheckResult {
+  if (!text.trim()) {
+    return { isAbusive: false, category: 'bersih' };
+  }
+  const normalized = normalizeForModeration(text);
+  for (const rule of PROFANITY_PATTERNS) {
+    if (rule.pattern.test(normalized)) {
+      return {
+        isAbusive: true,
+        category: rule.category,
+      };
+    }
+  }
+  return { isAbusive: false, category: 'bersih' };
+}

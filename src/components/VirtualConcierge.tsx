@@ -1,11 +1,21 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, X, Sparkles, Send, Plus, Check, Loader2 } from 'lucide-react';
+import { Bot, X, Sparkles, Send, Plus, Check, Loader2, ShieldAlert, Clock } from 'lucide-react';
 import { MenuItem } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { AnimatePresence } from 'framer-motion';
-import { searchMenusWithNLP } from '@/lib/nlpEngine';
+import { detectProfanity, searchMenusWithNLP } from '@/lib/nlpEngine';
+
+const CHAT_BAN_STORAGE_KEY = 'sbc_chat_moderation_ban_v1';
+
+function formatBanCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 interface ChatMessage {
   id: string;
@@ -21,6 +31,9 @@ export default function VirtualConcierge() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [engineMode, setEngineMode] = useState<'beta' | 'gemini' | 'n8n'>('beta');
+  const [bannedUntil, setBannedUntil] = useState<number>(0);
+  const [violationCount, setViolationCount] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const {
     addToCart,
     isMenuAvailable,
@@ -33,6 +46,66 @@ export default function VirtualConcierge() {
   } = useCart();
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(CHAT_BAN_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const until = Number(parsed?.bannedUntil || 0);
+        const count = Number(parsed?.violationCount || 0);
+        setViolationCount(count);
+        if (until > Date.now()) {
+          setBannedUntil(until);
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
+  const remainingBanMs = Math.max(0, bannedUntil - nowMs);
+  const isBanned = remainingBanMs > 0;
+
+  useEffect(() => {
+    if (bannedUntil <= Date.now()) return;
+    setNowMs(Date.now());
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= bannedUntil) {
+        setBannedUntil(0);
+        try {
+          localStorage.setItem(
+            CHAT_BAN_STORAGE_KEY,
+            JSON.stringify({ bannedUntil: 0, violationCount })
+          );
+        } catch {
+          // Ignore storage error
+        }
+        clearInterval(timer);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [bannedUntil, violationCount]);
+
+  const applyChatBan = (baseHours = 2) => {
+    const nextCount = violationCount + 1;
+    const hours = nextCount >= 2 ? Math.max(baseHours, 6) : baseHours;
+    const until = Date.now() + hours * 60 * 60 * 1000;
+    setViolationCount(nextCount);
+    setBannedUntil(until);
+    setNowMs(Date.now());
+    try {
+      localStorage.setItem(
+        CHAT_BAN_STORAGE_KEY,
+        JSON.stringify({ bannedUntil: until, violationCount: nextCount })
+      );
+    } catch {
+      // Ignore storage error
+    }
+    return hours;
+  };
 
   const initialMessages: ChatMessage[] = [
     {
@@ -59,7 +132,7 @@ export default function VirtualConcierge() {
 
   const handleSend = async (userText: string) => {
     const trimmed = userText.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed || isLoading || isBanned) return;
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
@@ -74,6 +147,23 @@ export default function VirtualConcierge() {
 
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
+
+    // Moderasi kata kasar / vulgar lokal (langsung blokir 2 jam, hemat API)
+    const localModeration = detectProfanity(trimmed);
+    if (localModeration.isAbusive) {
+      const banHours = applyChatBan(2);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          sender: 'bot',
+          text: `Pesan Anda terdeteksi mengandung bahasa kasar atau tidak pantas. Sesuai aturan SBC Food, akses Asisten Menu diblokir sementara selama ${banHours} jam.`,
+          detectedTags: ['Moderasi NLP', `Diblokir ${banHours} Jam`],
+        },
+      ]);
+      return;
+    }
+
     setIsLoading(true);
 
     const availableMenus = menuItems.filter((m) => isMenuAvailable(m.id, m.tenantId));
@@ -110,6 +200,24 @@ export default function VirtualConcierge() {
 
       if (res.ok) {
         const data = await res.json();
+        if (data?.isAbusive) {
+          const banHours = applyChatBan(Number(data.banHours) || 2);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: (Date.now() + 1).toString(),
+              sender: 'bot',
+              text:
+                data.reply ||
+                `Mohon gunakan bahasa yang sopan. Fitur chat diblokir sementara selama ${banHours} jam.`,
+              detectedTags: Array.isArray(data.detectedTags)
+                ? data.detectedTags
+                : ['Moderasi AI', `Diblokir ${banHours} Jam`],
+            },
+          ]);
+          setIsLoading(false);
+          return;
+        }
         if (data?.mode === 'gemini' || data?.mode === 'n8n') {
           setEngineMode(data.mode);
           const menuById = new Map(availableMenus.map((m) => [m.id, m]));
@@ -254,8 +362,9 @@ export default function VirtualConcierge() {
                   <button
                     key={idx}
                     type="button"
+                    disabled={isBanned || isLoading}
                     onClick={() => handleSend(p.query)}
-                    className="text-xs font-bold bg-white border border-slate-300 hover:border-blue-900 text-slate-800 hover:text-blue-900 px-3 py-1 rounded-md whitespace-nowrap transition cursor-pointer shrink-0 shadow-2xs"
+                    className="text-xs font-bold bg-white border border-slate-300 hover:border-blue-900 text-slate-800 hover:text-blue-900 px-3 py-1 rounded-md whitespace-nowrap transition cursor-pointer shrink-0 shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {p.label}
                   </button>
@@ -366,28 +475,46 @@ export default function VirtualConcierge() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Chat Input */}
-              <div className="p-3 border-t border-slate-300 bg-white flex items-center gap-2 shrink-0">
-                <input
-                  type="text"
-                  placeholder="Sapa atau tanya menu... (contoh: hai / gak pedas < 15rb)"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSend(input);
-                  }}
-                  disabled={isLoading}
-                  className="flex-1 bg-slate-100 border border-slate-300 rounded-md px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 disabled:opacity-60"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleSend(input)}
-                  disabled={isLoading}
-                  className="p-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-md shadow-xs transition cursor-pointer disabled:opacity-60"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
-              </div>
+              {/* Chat Input / Ban Lock Notice */}
+              {isBanned ? (
+                <div className="p-3.5 border-t border-rose-200 bg-rose-50 text-rose-950 shrink-0 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-rose-800">
+                      <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>Chat Diblokir Sementara</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-700 text-white font-mono text-xs font-black">
+                      <Clock className="w-3 h-3" />
+                      {formatBanCountdown(remainingBanMs)}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-rose-800 leading-snug">
+                    Terdeteksi kata kasar/tidak pantas. Silakan tunggu hingga hitung mundur selesai untuk menggunakan Asisten Menu lagi.
+                  </p>
+                </div>
+              ) : (
+                <div className="p-3 border-t border-slate-300 bg-white flex items-center gap-2 shrink-0">
+                  <input
+                    type="text"
+                    placeholder="Sapa atau tanya menu... (contoh: hai / gak pedas < 15rb)"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSend(input);
+                    }}
+                    disabled={isLoading}
+                    className="flex-1 bg-slate-100 border border-slate-300 rounded-md px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSend(input)}
+                    disabled={isLoading}
+                    className="p-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-md shadow-xs transition cursor-pointer disabled:opacity-60"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
