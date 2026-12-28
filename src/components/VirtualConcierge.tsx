@@ -5,35 +5,39 @@ import { Bot, X, Sparkles, Send, Plus, Check, GraduationCap } from 'lucide-react
 import { MenuItem } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { AnimatePresence } from 'framer-motion';
+import { searchMenusWithNLP } from '@/lib/nlpEngine';
 
 interface ChatMessage {
   id: string;
   sender: 'bot' | 'user';
   text: string;
+  detectedTags?: string[];
   recommendations?: MenuItem[];
+  nlpMeta?: Record<string, { matchPercent: number; reasons: string[] }>;
 }
 
 export default function VirtualConcierge() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
-  const { addToCart, isMenuAvailable, menuItems, totalItems } = useCart();
+  const { addToCart, isMenuAvailable, menuItems, reviews, totalItems } = useCart();
   const [addedIds, setAddedIds] = useState<string[]>([]);
 
   const initialMessages: ChatMessage[] = [
     {
       id: '1',
       sender: 'bot',
-      text: 'Halo! Saya Asisten Menu SBC Food UIN Raden Fatah. Mau cari makanan pedas, menu hemat, atau minuman segar? Ketik atau pilih di bawah ya!',
+      text: 'Halo! Saya Asisten Menu SBC Food (Beta NLP). Coba ketik kalimat bebas, misal: "ayam tidak pedas dibawah 15rb" atau "minuman segar murah".',
     },
   ];
 
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
 
   const quickPrompts = [
+    { label: '🚫🌶️ Gak Pedas < 15k', query: 'makanan tidak pedas dibawah 15rb' },
     { label: '🔥 Menu Pedas', query: 'pedas' },
-    { label: '🥟 Pempek Palembang', query: 'pempek' },
-    { label: '🥤 Minuman Segar', query: 'minuman' },
-    { label: '💰 Budget < 15k', query: 'hemat' },
+    { label: '🥟 Pempek Palembang', query: 'pempek palembang' },
+    { label: '🥤 Minuman Segar', query: 'minuman segar' },
+    { label: '💰 Budget 12rb', query: 'budget 12rb terlaris' },
   ];
 
   const handleSend = (userText: string) => {
@@ -49,53 +53,27 @@ export default function VirtualConcierge() {
     setInput('');
 
     setTimeout(() => {
-      const q = userText.toLowerCase();
       const availableMenus = menuItems.filter((m) => isMenuAvailable(m.id, m.tenantId));
-      let matched: MenuItem[] = [];
-      let botReply = '';
-
-      if (q.includes('pedas') || q.includes('cuko') || q.includes('sambal') || q.includes('geprek')) {
-        matched = availableMenus.filter((m) => (m.spicyLevel && m.spicyLevel > 0) || m.description.toLowerCase().includes('cuko') || m.tenantId === 't-pempek');
-        botReply = 'Rekomendasi menu pedas & geprek mantap di SBC Food:';
-      } else if (q.includes('pempek') || q.includes('tekwan') || q.includes('model') || q.includes('palembang') || q.includes('kapal')) {
-        matched = availableMenus.filter((m) => m.tenantId === 't-3d');
-        botReply = 'Cita rasa khas Palembang dari Kantin 3D:';
-      } else if (q.includes('ayam') || q.includes('nasi') || q.includes('telur') || q.includes('rice') || q.includes('mbak')) {
-        matched = availableMenus.filter((m) => m.tenantId === 't-pempek');
-        botReply = "Menu favorit Ayam Geprek Mbak'e:";
-      } else if (q.includes('martabak') || q.includes('takoyaki') || q.includes('okonomiyaki')) {
-        matched = availableMenus.filter((m) => m.tenantId === 't-kopi');
-        botReply = 'Menu hangat favorit dari Martabak dan Takoyaki 73:';
-      } else if (q.includes('minum') || q.includes('haus') || q.includes('jus') || q.includes('segar') || q.includes('kopi')) {
-        matched = availableMenus.filter((m) => m.category === 'minuman');
-        botReply = 'Pelepas dahaga segar dari Kedai Mama Focus B:';
-      } else if (q.includes('hemat') || q.includes('murah') || q.includes('15') || q.includes('budget')) {
-        matched = availableMenus.filter((m) => m.price <= 14000);
-        botReply = 'Menu ramah kantong mahasiswa di bawah Rp 15.000:';
-      } else {
-        matched = availableMenus.filter(
-          (m) =>
-            m.name.toLowerCase().includes(q) ||
-            m.description.toLowerCase().includes(q) ||
-            m.tenantName.toLowerCase().includes(q)
-        );
-        if (matched.length > 0) {
-          botReply = `Berikut menu yang cocok dengan "${userText}":`;
-        } else {
-          matched = availableMenus.filter((m) => m.isPopular);
-          botReply = `Belum menemukan menu persis "${userText}". Tapi ini menu terlaris yang tersedia saat ini:`;
-        }
-      }
+      const nlpResult = searchMenusWithNLP(userText, availableMenus, reviews);
+      const meta: Record<string, { matchPercent: number; reasons: string[] }> = {};
+      nlpResult.recommendations.forEach((rec) => {
+        meta[rec.item.id] = {
+          matchPercent: rec.matchPercent,
+          reasons: rec.reasons,
+        };
+      });
 
       const botMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         sender: 'bot',
-        text: botReply,
-        recommendations: matched.slice(0, 3),
+        text: nlpResult.botReply,
+        detectedTags: nlpResult.intent.detectedTags,
+        recommendations: nlpResult.recommendations.map((r) => r.item),
+        nlpMeta: meta,
       };
 
       setMessages((prev) => [...prev, botMsg]);
-    }, 300);
+    }, 250);
   };
 
   const handleAddFromBot = (item: MenuItem) => {
@@ -147,12 +125,14 @@ export default function VirtualConcierge() {
                     <Bot className="w-4 h-4 text-blue-200" />
                   </div>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold flex items-center gap-1.5">
-                      <span>Asisten Menu SBC Food</span>
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    <h4 className="text-xs sm:text-sm font-bold flex items-center gap-1.5 flex-wrap">
+                      <span>Asisten Menu SBC</span>
+                      <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[10px] font-black tracking-wide">
+                        BETA NLP
+                      </span>
                     </h4>
                     <p className="text-[11px] text-blue-200">
-                      UIN Raden Fatah Palembang
+                      Pencarian Bahasa Alami &amp; Negasi
                     </p>
                   </div>
                 </div>
@@ -200,47 +180,77 @@ export default function VirtualConcierge() {
                       }`}
                     >
                       <p className="leading-relaxed">{msg.text}</p>
+                      {msg.sender === 'bot' && msg.detectedTags && msg.detectedTags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-slate-100">
+                          {msg.detectedTags.map((tag, tIdx) => (
+                            <span
+                              key={tIdx}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200 text-[10px] font-bold"
+                            >
+                              <Sparkles className="w-2.5 h-2.5 text-blue-700" />
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {msg.recommendations && msg.recommendations.length > 0 && (
                       <div className="mt-2.5 space-y-2 w-full max-w-[92%]">
-                        {msg.recommendations.map((item) => (
-                          <div
-                            key={item.id}
-                            className="bg-white border border-slate-300 rounded-lg p-3 flex items-center justify-between gap-2.5 shadow-xs"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <span className="text-[11px] text-blue-900 font-bold block">
-                                {item.tenantName}
-                              </span>
-                              <h5 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                                {item.name}
-                              </h5>
-                              <span className="text-xs font-bold text-slate-700">
-                                {formatRupiah(item.price)}
-                              </span>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => handleAddFromBot(item)}
-                              className={`p-2 rounded-md text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
-                                addedIds.includes(item.id)
-                                  ? 'bg-emerald-700 text-white border-emerald-700'
-                                  : 'bg-blue-50 hover:bg-blue-900 text-blue-900 hover:text-white border-blue-300'
-                              }`}
+                        {msg.recommendations.map((item) => {
+                          const meta = msg.nlpMeta?.[item.id];
+                          return (
+                            <div
+                              key={item.id}
+                              className="bg-white border border-slate-300 rounded-lg p-3 flex items-center justify-between gap-2.5 shadow-xs"
                             >
-                              {addedIds.includes(item.id) ? (
-                                <Check className="w-4 h-4" />
-                              ) : (
-                                <>
-                                  <Plus className="w-4 h-4" />
-                                  <span className="hidden sm:inline">Pesan</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        ))}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-[11px] text-blue-900 font-bold">
+                                    {item.tenantName}
+                                  </span>
+                                  {meta && (
+                                    <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">
+                                      {meta.matchPercent}% cocok
+                                    </span>
+                                  )}
+                                </div>
+                                <h5 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                                  {item.name}
+                                </h5>
+                                <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                  <span className="text-xs font-bold text-slate-700">
+                                    {formatRupiah(item.price)}
+                                  </span>
+                                  {meta && meta.reasons.length > 0 && (
+                                    <span className="text-[10px] text-slate-500 font-medium">
+                                      • {meta.reasons[0]}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleAddFromBot(item)}
+                                className={`p-2 rounded-md text-xs font-bold flex items-center gap-1 transition cursor-pointer border shrink-0 ${
+                                  addedIds.includes(item.id)
+                                    ? 'bg-emerald-700 text-white border-emerald-700'
+                                    : 'bg-blue-50 hover:bg-blue-900 text-blue-900 hover:text-white border-blue-300'
+                                }`}
+                              >
+                                {addedIds.includes(item.id) ? (
+                                  <Check className="w-4 h-4" />
+                                ) : (
+                                  <>
+                                    <Plus className="w-4 h-4" />
+                                    <span className="hidden sm:inline">Pesan</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

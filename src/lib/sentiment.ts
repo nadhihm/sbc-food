@@ -192,3 +192,197 @@ export function analyzeSentiment(
     positiveConclusion,
   };
 }
+
+export type ReviewAspectKey = 'rasa' | 'harga_porsi' | 'pelayanan' | 'kebersihan';
+
+export interface AspectSentimentStat {
+  key: ReviewAspectKey;
+  label: string;
+  positive: number;
+  negative: number;
+  totalMentions: number;
+  positiveRate: number;
+}
+
+export interface AspectNLPAnalysisResult {
+  aspects: AspectSentimentStat[];
+  topKeywords: Array<{ word: string; count: number }>;
+  totalAnalyzed: number;
+}
+
+const ASPECT_RULES: Array<{
+  key: ReviewAspectKey;
+  label: string;
+  posWords: string[];
+  negWords: string[];
+}> = [
+  {
+    key: 'rasa',
+    label: 'Rasa & Kualitas',
+    posWords: [
+      'enak',
+      'lezat',
+      'gurih',
+      'mantap',
+      'mantul',
+      'segar',
+      'empuk',
+      'lembut',
+      'nikmat',
+      'sedap',
+      'juara',
+      'nagih',
+      'manis',
+      'kental',
+      'kenyal',
+      'hangat',
+      'pas',
+    ],
+    negWords: [
+      'keasinan',
+      'asin',
+      'hambar',
+      'dingin',
+      'alot',
+      'keras',
+      'basi',
+      'amis',
+      'pahit',
+      'gosong',
+      'lembek',
+      'encer',
+      'asam',
+      'kecut',
+      'mentah',
+      'zonk',
+    ],
+  },
+  {
+    key: 'harga_porsi',
+    label: 'Harga & Porsi',
+    posWords: ['murah', 'hemat', 'kenyang', 'terjangkau', 'melimpah', 'worth', 'banyak'],
+    negWords: ['mahal', 'sedikit', 'dikit', 'pelit', 'kecil', 'kurang'],
+  },
+  {
+    key: 'pelayanan',
+    label: 'Pelayanan & Cepat',
+    posWords: ['cepat', 'ramah', 'cepet', 'sigap', 'bagus', 'puas', 'sopan', 'top'],
+    negWords: ['lama', 'lambat', 'lelet', 'antri', 'jutek', 'kecewa', 'parah', 'salah'],
+  },
+  {
+    key: 'kebersihan',
+    label: 'Kebersihan',
+    posWords: ['bersih', 'rapi', 'higienis', 'wangi', 'sehat'],
+    negWords: ['kotor', 'jorok', 'bau', 'kumuh'],
+  },
+];
+
+const REVIEW_STOPWORDS = new Set([
+  'yang',
+  'dan',
+  'di',
+  'ke',
+  'dari',
+  'ini',
+  'itu',
+  'nya',
+  'juga',
+  'sama',
+  'untuk',
+  'buat',
+  'tapi',
+  'kalau',
+  'kalo',
+  'banget',
+  'sangat',
+  'sekali',
+  'udah',
+  'sudah',
+  'lagi',
+  'aja',
+  'saja',
+  'kok',
+  'nih',
+  'sih',
+  'jadi',
+  'beli',
+  'pesan',
+  'makan',
+  'minum',
+  'stan',
+  'kantin',
+  'menu',
+  'saya',
+  'aku',
+  'kami',
+  'bisa',
+]);
+
+/**
+ * Ekstraksi Sentimen Berbasis Aspek (ABSA Beta NLP) + Frekuensi Kata Kunci
+ */
+export function analyzeReviewAspects(reviews: MenuReview[]): AspectNLPAnalysisResult {
+  const counts: Record<ReviewAspectKey, { pos: number; neg: number }> = {
+    rasa: { pos: 0, neg: 0 },
+    harga_porsi: { pos: 0, neg: 0 },
+    pelayanan: { pos: 0, neg: 0 },
+    kebersihan: { pos: 0, neg: 0 },
+  };
+
+  const wordFreq = new Map<string, number>();
+
+  reviews.forEach((rev) => {
+    const normalized = rev.comment
+      .toLowerCase()
+      .replace(/\b(ga|gak|gk|ngga|nggak|ndak|tdk)\b/g, 'tidak')
+      .replace(/[^a-z0-9\s]/g, ' ');
+
+    const tokens = normalized.split(/\s+/).filter(Boolean);
+
+    tokens.forEach((tok, idx) => {
+      if (tok.length >= 3 && !REVIEW_STOPWORDS.has(tok) && tok !== 'tidak') {
+        wordFreq.set(tok, (wordFreq.get(tok) || 0) + 1);
+      }
+
+      const prevToken = idx > 0 ? tokens[idx - 1] : '';
+      const isNegated =
+        prevToken === 'tidak' || prevToken === 'kurang' || prevToken === 'jangan' || prevToken === 'bukan';
+
+      ASPECT_RULES.forEach((rule) => {
+        if (rule.posWords.includes(tok)) {
+          if (isNegated) counts[rule.key].neg += 1;
+          else counts[rule.key].pos += 1;
+        } else if (rule.negWords.includes(tok)) {
+          // Contoh: "tidak pelit" / "tidak lama" bernilai positif
+          if (isNegated) counts[rule.key].pos += 1;
+          else counts[rule.key].neg += 1;
+        }
+      });
+    });
+  });
+
+  const aspects: AspectSentimentStat[] = ASPECT_RULES.map((rule) => {
+    const { pos, neg } = counts[rule.key];
+    const totalMentions = pos + neg;
+    const positiveRate = totalMentions > 0 ? Math.round((pos / totalMentions) * 100) : 0;
+    return {
+      key: rule.key,
+      label: rule.label,
+      positive: pos,
+      negative: neg,
+      totalMentions,
+      positiveRate,
+    };
+  });
+
+  const topKeywords = Array.from(wordFreq.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([word, count]) => ({ word, count }));
+
+  return {
+    aspects,
+    topKeywords,
+    totalAnalyzed: reviews.length,
+  };
+}
