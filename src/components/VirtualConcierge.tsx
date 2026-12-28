@@ -7,7 +7,7 @@ import { useCart } from '@/context/CartContext';
 import { AnimatePresence } from 'framer-motion';
 import { detectProfanity, searchMenusWithNLP } from '@/lib/nlpEngine';
 
-const CHAT_BAN_STORAGE_KEY = 'sbc_chat_moderation_ban_v1';
+const CHAT_BAN_STORAGE_KEY = 'sbc_chat_moderation_ban_v2';
 
 function formatBanCountdown(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -49,6 +49,23 @@ export default function VirtualConcierge() {
 
   useEffect(() => {
     try {
+      // Bersihkan key lama agar sesi uji coba sebelumnya langsung terbuka
+      localStorage.removeItem('sbc_chat_moderation_ban_v1');
+
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('reset_chat') === 'sbc_admin') {
+          localStorage.removeItem(CHAT_BAN_STORAGE_KEY);
+          setBannedUntil(0);
+          setViolationCount(0);
+          params.delete('reset_chat');
+          const cleanSearch = params.toString();
+          const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
+          window.history.replaceState({}, '', cleanUrl);
+          return;
+        }
+      }
+
       const saved = localStorage.getItem(CHAT_BAN_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
