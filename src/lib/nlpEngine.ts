@@ -181,11 +181,14 @@ function isFuzzyTokenMatch(queryToken: string, candidateText: string): boolean {
   if (queryToken.length < 3) return false;
   if (candidateText.includes(queryToken)) return true;
 
+  // Hindari salah cocok typo pada kata super pendek (<= 3 huruf seperti "hai", "apa", "kok")
+  if (queryToken.length < 4) return false;
+
   const words = candidateText
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3);
+    .filter((w) => w.length >= 4);
 
   const maxDist = queryToken.length >= 6 ? 2 : 1;
   return words.some((w) => {
@@ -312,8 +315,8 @@ export function extractQueryIntent(rawQuery: string): NLPQueryIntent {
       categoryHint === 'minuman'
         ? 'Minuman'
         : categoryHint === 'snack'
-        ? 'Camilan'
-        : 'Makanan'
+          ? 'Camilan'
+          : 'Makanan'
     );
   }
 
@@ -334,12 +337,72 @@ export function extractQueryIntent(rawQuery: string): NLPQueryIntent {
   };
 }
 
+function detectConversationalIntent(
+  rawQuery: string,
+  normalizedText: string
+): { botReply: string; tags: string[] } | null {
+  const q = normalizedText.trim();
+  const isGreeting =
+    /^(?:hai+|hay+|hei+|halo+|hallo+|hello+|hi+|p+|permisi|assalamualaikum|assalamu['\s]?alaikum|selamat\s+(?:pagi|siang|sore|malam)|pagi+|siang+|sore+|malam+)(?:\s+(?:kak|min|bot|bang|sbc|semua|admin))?$/.test(
+      q
+    );
+
+  if (isGreeting) {
+    return {
+      botReply:
+        'Hai! Selamat datang di Sentra SBC Food UIN Raden Fatah 👋 Ada yang lagi dicari? Kamu bisa tanya langsung misalnya "ayam yang tidak pedas di bawah 15rb", "pempek", atau "minuman segar murah"!',
+      tags: ['Sapaan'],
+    };
+  }
+
+  if (
+    /^(?:apa\s*kabar|kabar|siapa\s+kamu|kamu\s+siapa|bisa\s+apa|bantu\s+apa)/.test(q) ||
+    rawQuery.toLowerCase().includes('apa kabar')
+  ) {
+    return {
+      botReply:
+        'Alhamdulillah baik! Saya Asisten Menu SBC Food (Beta NLP). Saya bisa bantu carikan menu sesuai budget, tingkat pedas, atau stan favoritmu. Lagi pengen makan atau minum apa nih?',
+      tags: ['Asisten SBC'],
+    };
+  }
+
+  if (/\b(?:makasih|terima\s*kasih|terimakasih|thanks|thank\s*you|oke|ok|siap|mantap)\b/.test(q) && q.split(/\s+/).length <= 5) {
+    return {
+      botReply:
+        'Sama-sama! Kalau masih bingung mau pesan apa atau mau cek menu hemat di SBC Food, tinggal ketik saja di sini ya 😊',
+      tags: ['Terima Kasih'],
+    };
+  }
+
+  if (/\b(?:cara\s+pesan|cara\s+order|cara\s+bayar|gimana\s+pesan|qris|tunai|kasir)\b/.test(q)) {
+    return {
+      botReply:
+        'Cara pesannya gampang: pilih menu atau klik "+ Pesan" di sini → buka Keranjang → isi nama & nomor meja → pilih bayar via QRIS Sentral atau Tunai di Kasir Sentral BLU. Pesanan lunas otomatis masuk ke dapur stan!',
+      tags: ['Panduan Order'],
+    };
+  }
+
+  return null;
+}
+
 export function searchMenusWithNLP(
   rawQuery: string,
   availableMenus: MenuItem[],
   reviews: MenuReview[]
 ): NLPSearchResult {
   const intent = extractQueryIntent(rawQuery);
+  const chatOnlyReply = detectConversationalIntent(rawQuery, intent.normalizedText);
+  if (chatOnlyReply) {
+    return {
+      intent: {
+        ...intent,
+        detectedTags: chatOnlyReply.tags,
+      },
+      recommendations: [],
+      botReply: chatOnlyReply.botReply,
+      isFallbackPopular: false,
+    };
+  }
 
   // Filter awal berdasarkan batasan keras (budget & negasi pedas)
   let pool = availableMenus.filter((item) => {
@@ -534,11 +597,11 @@ export function searchMenusWithNLP(
     popularFallback.length > 0
       ? popularFallback
       : availableMenus.slice(0, 3).map((item) => ({
-          item,
-          score: 40,
-          matchPercent: 70,
-          reasons: ['Tersedia saat ini'],
-        }));
+        item,
+        score: 40,
+        matchPercent: 70,
+        reasons: ['Tersedia saat ini'],
+      }));
 
   return {
     intent,

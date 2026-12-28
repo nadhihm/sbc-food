@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Bot, X, Sparkles, Send, Plus, Check, GraduationCap } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bot, X, Sparkles, Send, Plus, Check, Loader2 } from 'lucide-react';
 import { MenuItem } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { AnimatePresence } from 'framer-motion';
@@ -19,20 +19,37 @@ interface ChatMessage {
 export default function VirtualConcierge() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
-  const { addToCart, isMenuAvailable, menuItems, reviews, totalItems } = useCart();
+  const [isLoading, setIsLoading] = useState(false);
+  const [engineMode, setEngineMode] = useState<'beta' | 'gemini' | 'n8n'>('beta');
+  const {
+    addToCart,
+    isMenuAvailable,
+    menuItems,
+    reviews,
+    tenants,
+    isTenantOpen,
+    getTenantOperatingHours,
+    totalItems,
+  } = useCart();
   const [addedIds, setAddedIds] = useState<string[]>([]);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const initialMessages: ChatMessage[] = [
     {
       id: '1',
       sender: 'bot',
-      text: 'Halo! Saya Asisten Menu SBC Food (Beta NLP). Coba ketik kalimat bebas, misal: "ayam tidak pedas dibawah 15rb" atau "minuman segar murah".',
+      text: 'Hai! Saya Asisten Menu SBC Food (Beta NLP). Kamu bisa sapa dulu atau langsung tanya menu, misal: "ayam tidak pedas dibawah 15rb" atau "lagi haus pengen yg seger".',
     },
   ];
 
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
 
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading, isOpen]);
+
   const quickPrompts = [
+    { label: '👋 Hai!', query: 'hai' },
     { label: '🚫🌶️ Gak Pedas < 15k', query: 'makanan tidak pedas dibawah 15rb' },
     { label: '🔥 Menu Pedas', query: 'pedas' },
     { label: '🥟 Pempek Palembang', query: 'pempek palembang' },
@@ -40,40 +57,118 @@ export default function VirtualConcierge() {
     { label: '💰 Budget 12rb', query: 'budget 12rb terlaris' },
   ];
 
-  const handleSend = (userText: string) => {
-    if (!userText.trim()) return;
+  const handleSend = async (userText: string) => {
+    const trimmed = userText.trim();
+    if (!trimmed || isLoading) return;
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
       sender: 'user',
-      text: userText,
+      text: trimmed,
     };
+
+    const nextHistory = [...messages, userMsg].slice(-8).map((m) => ({
+      sender: m.sender,
+      text: m.text,
+    }));
 
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
+    setIsLoading(true);
 
-    setTimeout(() => {
-      const availableMenus = menuItems.filter((m) => isMenuAvailable(m.id, m.tenantId));
-      const nlpResult = searchMenusWithNLP(userText, availableMenus, reviews);
-      const meta: Record<string, { matchPercent: number; reasons: string[] }> = {};
-      nlpResult.recommendations.forEach((rec) => {
-        meta[rec.item.id] = {
-          matchPercent: rec.matchPercent,
-          reasons: rec.reasons,
-        };
+    const availableMenus = menuItems.filter((m) => isMenuAvailable(m.id, m.tenantId));
+
+    try {
+      const res = await fetch('/api/nlp-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: trimmed,
+          history: nextHistory.slice(0, -1),
+          tenants: tenants.map((t) => {
+            const hrs = getTenantOperatingHours(t.id);
+            return {
+              id: t.id,
+              name: t.name,
+              location: t.location,
+              isOpen: isTenantOpen(t.id),
+              hours: `${hrs.openTime}–${hrs.closeTime}`,
+            };
+          }),
+          availableMenus: availableMenus.map((m) => ({
+            id: m.id,
+            name: m.name,
+            tenantName: m.tenantName,
+            price: m.price,
+            category: m.category,
+            description: m.description,
+            spicyLevel: m.spicyLevel || 0,
+            isPopular: Boolean(m.isPopular),
+          })),
+        }),
       });
 
-      const botMsg: ChatMessage = {
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.mode === 'gemini' || data?.mode === 'n8n') {
+          setEngineMode(data.mode);
+          const menuById = new Map(availableMenus.map((m) => [m.id, m]));
+          const matchedItems: MenuItem[] = [];
+          const meta: Record<string, { matchPercent: number; reasons: string[] }> = {};
+
+          if (Array.isArray(data.recommendations)) {
+            data.recommendations.forEach((rec: { menuId: string; matchPercent?: number; reason?: string }) => {
+              const found = menuById.get(rec.menuId);
+              if (found) {
+                matchedItems.push(found);
+                meta[found.id] = {
+                  matchPercent: rec.matchPercent || 92,
+                  reasons: rec.reason ? [rec.reason] : [],
+                };
+              }
+            });
+          }
+
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: (Date.now() + 1).toString(),
+              sender: 'bot',
+              text: data.reply,
+              detectedTags: Array.isArray(data.detectedTags) ? data.detectedTags : [],
+              recommendations: matchedItems,
+              nlpMeta: meta,
+            },
+          ]);
+          setIsLoading(false);
+          return;
+        }
+      }
+    } catch {
+      // Fall back cleanly to local Beta NLP engine below
+    }
+
+    const nlpResult = searchMenusWithNLP(trimmed, availableMenus, reviews);
+    const meta: Record<string, { matchPercent: number; reasons: string[] }> = {};
+    nlpResult.recommendations.forEach((rec) => {
+      meta[rec.item.id] = {
+        matchPercent: rec.matchPercent,
+        reasons: rec.reasons,
+      };
+    });
+
+    setMessages((prev) => [
+      ...prev,
+      {
         id: (Date.now() + 1).toString(),
         sender: 'bot',
         text: nlpResult.botReply,
         detectedTags: nlpResult.intent.detectedTags,
         recommendations: nlpResult.recommendations.map((r) => r.item),
         nlpMeta: meta,
-      };
-
-      setMessages((prev) => [...prev, botMsg]);
-    }, 250);
+      },
+    ]);
+    setIsLoading(false);
   };
 
   const handleAddFromBot = (item: MenuItem) => {
@@ -128,7 +223,11 @@ export default function VirtualConcierge() {
                     <h4 className="text-xs sm:text-sm font-bold flex items-center gap-1.5 flex-wrap">
                       <span>Asisten Menu SBC</span>
                       <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[10px] font-black tracking-wide">
-                        BETA NLP
+                        {engineMode === 'gemini'
+                          ? 'BETA NLP • GEMINI AI'
+                          : engineMode === 'n8n'
+                          ? 'BETA NLP • N8N'
+                          : 'BETA NLP'}
                       </span>
                     </h4>
                     <p className="text-[11px] text-blue-200">
@@ -255,24 +354,36 @@ export default function VirtualConcierge() {
                     )}
                   </div>
                 ))}
+
+                {isLoading && (
+                  <div className="flex items-start">
+                    <div className="bg-white border border-slate-300 text-slate-600 rounded-lg px-3.5 py-2.5 text-xs flex items-center gap-2 shadow-xs">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-900" />
+                      <span>Sedang memproses pertanyaan...</span>
+                    </div>
+                  </div>
+                )}
+                <div ref={messagesEndRef} />
               </div>
 
               {/* Chat Input */}
               <div className="p-3 border-t border-slate-300 bg-white flex items-center gap-2 shrink-0">
                 <input
                   type="text"
-                  placeholder="Ketik menu... (contoh: yang pedas)"
+                  placeholder="Sapa atau tanya menu... (contoh: hai / gak pedas < 15rb)"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleSend(input);
                   }}
-                  className="flex-1 bg-slate-100 border border-slate-300 rounded-md px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900"
+                  disabled={isLoading}
+                  className="flex-1 bg-slate-100 border border-slate-300 rounded-md px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 disabled:opacity-60"
                 />
                 <button
                   type="button"
                   onClick={() => handleSend(input)}
-                  className="p-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-md shadow-xs transition cursor-pointer"
+                  disabled={isLoading}
+                  className="p-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-md shadow-xs transition cursor-pointer disabled:opacity-60"
                 >
                   <Send className="w-4 h-4" />
                 </button>
