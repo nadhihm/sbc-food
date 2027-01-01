@@ -31,12 +31,80 @@ interface AIRecommendation {
   reason: string;
 }
 
+interface CachedChatPayload {
+  mode: 'gemini' | 'n8n';
+  reply: string;
+  recommendations: AIRecommendation[];
+  detectedTags: string[];
+  expiresAt: number;
+}
+
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
+const KEY_COOLDOWN_MS = 60 * 1000;
+
+const responseCache = new Map<string, CachedChatPayload>();
+const limitedKeysUntil = new Map<string, number>();
+
+function getConfiguredGeminiKeys(): string[] {
+  const multi = (process.env.GEMINI_API_KEYS || '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+  const single = process.env.GEMINI_API_KEY?.trim();
+  const merged = single ? [...multi, single] : multi;
+  return Array.from(new Set(merged));
+}
+
+function buildCatalogFingerprint(
+  menus: IncomingMenuSummary[],
+  tenants: IncomingTenantSummary[]
+): string {
+  const openTenants = tenants
+    .filter((t) => t.isOpen)
+    .map((t) => t.id)
+    .sort()
+    .join(',');
+  const menuSig = menus
+    .map((m) => `${m.id}:${m.price}`)
+    .sort()
+    .join('|');
+  return `${openTenants}__${menuSig.length}:${menus.length}`;
+}
+
+function getFromCache(cacheKey: string): CachedChatPayload | null {
+  const entry = responseCache.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    responseCache.delete(cacheKey);
+    return null;
+  }
+  return entry;
+}
+
+function saveToCache(cacheKey: string, payload: Omit<CachedChatPayload, 'expiresAt'>) {
+  if (responseCache.size >= MAX_CACHE_ENTRIES) {
+    const firstKey = responseCache.keys().next().value;
+    if (firstKey) responseCache.delete(firstKey);
+  }
+  responseCache.set(cacheKey, {
+    ...payload,
+    expiresAt: Date.now() + CACHE_TTL_MS,
+  });
+}
+
+function compactText(text: string, maxLen = 60): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > maxLen ? `${clean.slice(0, maxLen)}…` : clean;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const message = typeof body?.message === 'string' ? body.message.trim() : '';
+    // Batasi history maksimal 4 pesan terakhir agar hemat token input
     const history: IncomingHistoryItem[] = Array.isArray(body?.history)
-      ? body.history.slice(-8)
+      ? body.history.slice(-4)
       : [];
     const availableMenus: IncomingMenuSummary[] = Array.isArray(body?.availableMenus)
       ? body.availableMenus
@@ -67,6 +135,25 @@ export async function POST(req: NextRequest) {
     }
 
     const validMenuIds = new Set(availableMenus.map((m) => m.id));
+    const canUseCache = history.length <= 1;
+    const normalizedMsg = message.toLowerCase().replace(/\s+/g, ' ');
+    const cacheKey = canUseCache
+      ? `${normalizedMsg}__${buildCatalogFingerprint(availableMenus, tenants)}`
+      : '';
+
+    if (canUseCache) {
+      const cached = getFromCache(cacheKey);
+      if (cached) {
+        return NextResponse.json({
+          mode: cached.mode,
+          cached: true,
+          reply: cached.reply,
+          recommendations: cached.recommendations,
+          detectedTags: cached.detectedTags,
+        });
+      }
+    }
+
     const n8nWebhookUrl = process.env.N8N_CHAT_WEBHOOK_URL?.trim();
 
     // Jalur 1 (Opsional): Jika user menyambungkan workflow n8n (lokal atau cloud)
@@ -126,6 +213,15 @@ export async function POST(req: NextRequest) {
               ? data.detectedTags.map(String).slice(0, 4)
               : [];
 
+            if (canUseCache) {
+              saveToCache(cacheKey, {
+                mode: 'n8n',
+                reply,
+                recommendations,
+                detectedTags,
+              });
+            }
+
             return NextResponse.json({
               mode: 'n8n',
               reply,
@@ -139,44 +235,45 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Jalur 2 (Utama): Langsung Google Gemini API (Free Tier Google AI Studio)
-    const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
-    if (geminiApiKey) {
+    // Jalur 2 (Utama): Multi-Key Rotation Google Gemini API (hemat token + anti-limit)
+    const geminiKeys = getConfiguredGeminiKeys();
+    const now = Date.now();
+    const healthyKeys = geminiKeys.filter(
+      (k) => (limitedKeysUntil.get(k) || 0) <= now
+    );
+    const keysToTry = healthyKeys.length > 0 ? healthyKeys : geminiKeys;
+
+    if (keysToTry.length > 0) {
       const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+
+      // Format katalog ringkas agar hemat ~45% token TPM
       const menuCatalogLines = availableMenus
         .map(
           (m) =>
-            `- id:"${m.id}" | "${m.name}" (${m.tenantName}) | Rp ${m.price} | kategori:${m.category} | pedas:${
+            `${m.id}|${m.name}|${m.tenantName}|Rp${m.price}|${m.category}|p:${
               m.spicyLevel || 0
-            } | populer:${Boolean(m.isPopular)} | ket: ${m.description}`
+            }|${m.isPopular ? 'fav|' : ''}${compactText(m.description, 55)}`
         )
         .join('\n');
 
       const tenantLines = tenants
         .map(
           (t) =>
-            `- ${t.name} (${t.location}): ${t.isOpen ? 'BUKA' : 'TUTUP'}${
-              t.hours ? ` [${t.hours} WIB]` : ''
-            }`
+            `${t.name}:${t.isOpen ? 'BUKA' : 'TUTUP'}${t.hours ? `(${t.hours})` : ''}`
         )
-        .join('\n');
+        .join('; ');
 
-      const systemPrompt = `Kamu adalah "Asisten Menu SBC Food", asisten virtual ramah dan cerdas untuk foodcourt kampus Sentra Bisnis Center (SBC) BLU UIN Raden Fatah Palembang.
+      const systemPrompt = `Kamu "Asisten Menu SBC Food" UIN Raden Fatah Palembang.
+Aturan:
+1. Jawab ramah, ringkas (2-3 kalimat, Bahasa Indonesia santai sopan).
+2. Jika pesan mengandung makian/kata kasar/vulgar/kelamin/pelecehan: set isAbusive:true, tegur tegas diblokir 2 jam, recommendations:[].
+3. Jika hanya sapaan ("hai","halo")/terima kasih: isAbusive:false, balas ramah, recommendations:[].
+4. Jika tanya menu/curhat lapar/hemat: pilih HANYA id valid dari MENU TERSEDIA (max 3-4), patuhi negasi ("tidak pedas"=>p:0 tanpa sambal/geprek) & budget.
+5. Info order: klik "+ Pesan" -> Keranjang -> isi nama & meja -> bayar QRIS Sentral/Tunai Kasir BLU.
 
-ATURAN PENTING:
-1. Gaya bahasa: ramah, hangat, santai sopan ala asisten kampus Indonesia, ringkas (maksimal 2-4 kalimat kecuali ditanya detail).
-2. Jika pesan pembeli mengandung makian, kata kasar, umpatan, kata vulgar/alat kelamin, pelecehan seksual, atau penghinaan serius: isi "isAbusive": true, balas dengan teguran tegas bahwa chat diblokir sementara selama 2 jam, dan kosongkan "recommendations": [].
-3. Jika pembeli hanya menyapa ("hai", "halo", "assalamualaikum", "pagi", dll), bertanya kabar, atau berterima kasih ("makasih", "oke"), isi "isAbusive": false, balaslah dengan ramah dan tanyakan mau cari makanan/minuman apa — KOSONGKAN array "recommendations" ([]).
-4. Jika pembeli curhat santai ("bingung mau makan apa", "lagi bokek", "laper banget"), balas dengan empati/ramah dan boleh beri maksimal 3 rekomendasi menu yang paling relevan dari MENU TERSEDIA.
-5. DILARANG mengarang menu, harga, atau menuId yang tidak ada di daftar MENU TERSEDIA di bawah.
-6. Perhatikan negasi & budget pembeli (misal "tidak pedas" -> hanya pilih pedas:0 dan tidak mengandung sambal/geprek; "dibawah 15rb" -> harga <= 15000).
-7. Cara pemesanan di aplikasi: klik "+ Pesan" -> buka Keranjang -> isi nama & meja -> bayar QRIS Sentral atau Tunai di Kasir Sentral BLU.
-
-STATUS STAN SAAT INI:
-${tenantLines || '- Data stan sedang dimuat'}
-
-DAFTAR MENU TERSEDIA SAAT INI:
-${menuCatalogLines || '- Belum ada menu tersedia'}`;
+STAN: ${tenantLines || 'Memuat'}
+MENU TERSEDIA (id|nama|stan|harga|kat|pedas|ket):
+${menuCatalogLines || 'Kosong'}`;
 
       const contents = [
         ...history.map((h) => ({
@@ -189,142 +286,163 @@ ${menuCatalogLines || '- Belum ada menu tersedia'}`;
         },
       ];
 
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 14000);
+      for (const apiKey of keysToTry) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 14000);
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-            model
-          )}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              systemInstruction: {
-                parts: [{ text: systemPrompt }],
-              },
-              contents,
-              generationConfig: {
-                temperature: 0.5,
-                responseMimeType: 'application/json',
-                responseSchema: {
-                  type: 'OBJECT',
-                  properties: {
-                    isAbusive: {
-                      type: 'BOOLEAN',
-                      description: 'True jika pesan berisi umpatan kasar, kata vulgar/kelamin, atau pelecehan.',
-                    },
-                    reply: {
-                      type: 'STRING',
-                      description: 'Balasan obrolan ramah dalam Bahasa Indonesia.',
-                    },
-                    detectedTags: {
-                      type: 'ARRAY',
-                      items: { type: 'STRING' },
-                      description: 'Maksimal 3 tag singkat maksud pembeli, misal Sapaan, Tidak Pedas, Budget <= 15rb.',
-                    },
-                    recommendations: {
-                      type: 'ARRAY',
-                      items: {
-                        type: 'OBJECT',
-                        properties: {
-                          menuId: {
-                            type: 'STRING',
-                            description: 'ID menu PERSIS seperti di MENU TERSEDIA.',
+          const geminiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+              model
+            )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                systemInstruction: {
+                  parts: [{ text: systemPrompt }],
+                },
+                contents,
+                generationConfig: {
+                  temperature: 0.5,
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: 'OBJECT',
+                    properties: {
+                      isAbusive: {
+                        type: 'BOOLEAN',
+                        description:
+                          'True jika pesan berisi umpatan kasar, kata vulgar/kelamin, atau pelecehan.',
+                      },
+                      reply: {
+                        type: 'STRING',
+                        description: 'Balasan obrolan ramah dalam Bahasa Indonesia.',
+                      },
+                      detectedTags: {
+                        type: 'ARRAY',
+                        items: { type: 'STRING' },
+                        description:
+                          'Maksimal 3 tag singkat maksud pembeli, misal Sapaan, Tidak Pedas, Budget <= 15rb.',
+                      },
+                      recommendations: {
+                        type: 'ARRAY',
+                        items: {
+                          type: 'OBJECT',
+                          properties: {
+                            menuId: {
+                              type: 'STRING',
+                              description: 'ID menu PERSIS seperti di MENU TERSEDIA.',
+                            },
+                            matchPercent: {
+                              type: 'INTEGER',
+                              description: 'Skor kecocokan 70-99.',
+                            },
+                            reason: {
+                              type: 'STRING',
+                              description: 'Alasan singkat max 5 kata.',
+                            },
                           },
-                          matchPercent: {
-                            type: 'INTEGER',
-                            description: 'Skor kecocokan 70-99.',
-                          },
-                          reason: {
-                            type: 'STRING',
-                            description: 'Alasan singkat max 5 kata.',
-                          },
+                          required: ['menuId', 'matchPercent', 'reason'],
                         },
-                        required: ['menuId', 'matchPercent', 'reason'],
                       },
                     },
+                    required: ['isAbusive', 'reply', 'detectedTags', 'recommendations'],
                   },
-                  required: ['isAbusive', 'reply', 'detectedTags', 'recommendations'],
                 },
-              },
-            }),
-          }
-        );
+              }),
+            }
+          );
 
-        clearTimeout(timeout);
+          clearTimeout(timeout);
 
-        if (geminiRes.ok) {
-          const payload = await geminiRes.json();
-          const rawText =
-            payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          if (rawText) {
-            const parsed = JSON.parse(rawText);
-            const isAbusive = Boolean(parsed?.isAbusive);
-            if (isAbusive) {
+          if (geminiRes.ok) {
+            const payload = await geminiRes.json();
+            const rawText =
+              payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (rawText) {
+              const parsed = JSON.parse(rawText);
+              const isAbusive = Boolean(parsed?.isAbusive);
+              if (isAbusive) {
+                return NextResponse.json({
+                  mode: 'gemini',
+                  isAbusive: true,
+                  banHours: 2,
+                  reply:
+                    typeof parsed?.reply === 'string' && parsed.reply.trim()
+                      ? parsed.reply.trim()
+                      : 'Mohon gunakan bahasa yang sopan. Fitur chat diblokir sementara selama 2 jam.',
+                  recommendations: [],
+                  detectedTags: ['Moderasi AI', 'Diblokir 2 Jam'],
+                });
+              }
+
+              const reply =
+                typeof parsed?.reply === 'string' && parsed.reply.trim()
+                  ? parsed.reply.trim()
+                  : 'Halo! Ada menu di SBC Food yang ingin kamu cari?';
+
+              const recommendations: AIRecommendation[] = Array.isArray(
+                parsed?.recommendations
+              )
+                ? parsed.recommendations
+                    .map((r: Record<string, unknown>): AIRecommendation | null => {
+                      const id = String(r?.menuId || '');
+                      if (!validMenuIds.has(id)) return null;
+                      return {
+                        menuId: id,
+                        matchPercent: Math.min(
+                          99,
+                          Math.max(70, Number(r?.matchPercent) || 92)
+                        ),
+                        reason: String(r?.reason || 'Pilihan AI SBC'),
+                      };
+                    })
+                    .filter((x: AIRecommendation | null): x is AIRecommendation => x !== null)
+                    .slice(0, 4)
+                : [];
+
+              const detectedTags: string[] = Array.isArray(parsed?.detectedTags)
+                ? parsed.detectedTags.map(String).filter(Boolean).slice(0, 3)
+                : [];
+
+              if (canUseCache) {
+                saveToCache(cacheKey, {
+                  mode: 'gemini',
+                  reply,
+                  recommendations,
+                  detectedTags,
+                });
+              }
+
               return NextResponse.json({
                 mode: 'gemini',
-                isAbusive: true,
-                banHours: 2,
-                reply:
-                  typeof parsed?.reply === 'string' && parsed.reply.trim()
-                    ? parsed.reply.trim()
-                    : 'Mohon gunakan bahasa yang sopan. Fitur chat diblokir sementara selama 2 jam.',
-                recommendations: [],
-                detectedTags: ['Moderasi AI', 'Diblokir 2 Jam'],
+                reply,
+                recommendations,
+                detectedTags,
               });
             }
-            const reply =
-              typeof parsed?.reply === 'string' && parsed.reply.trim()
-                ? parsed.reply.trim()
-                : 'Halo! Ada menu di SBC Food yang ingin kamu cari?';
-
-            const recommendations: AIRecommendation[] = Array.isArray(
-              parsed?.recommendations
-            )
-              ? parsed.recommendations
-                  .map((r: Record<string, unknown>): AIRecommendation | null => {
-                    const id = String(r?.menuId || '');
-                    if (!validMenuIds.has(id)) return null;
-                    return {
-                      menuId: id,
-                      matchPercent: Math.min(
-                        99,
-                        Math.max(70, Number(r?.matchPercent) || 92)
-                      ),
-                      reason: String(r?.reason || 'Pilihan AI SBC'),
-                    };
-                  })
-                  .filter((x: AIRecommendation | null): x is AIRecommendation => x !== null)
-                  .slice(0, 4)
-              : [];
-
-            const detectedTags: string[] = Array.isArray(parsed?.detectedTags)
-              ? parsed.detectedTags.map(String).filter(Boolean).slice(0, 3)
-              : [];
-
-            return NextResponse.json({
-              mode: 'gemini',
-              reply,
-              recommendations,
-              detectedTags,
-            });
+          } else {
+            if (geminiRes.status === 429 || geminiRes.status === 503) {
+              limitedKeysUntil.set(apiKey, Date.now() + KEY_COOLDOWN_MS);
+            }
+            const errText = await geminiRes.text().catch(() => '');
+            console.warn(
+              'Gemini API non-OK, rotasi key/fallback:',
+              geminiRes.status,
+              errText.slice(0, 200)
+            );
           }
-        } else {
-          const errText = await geminiRes.text().catch(() => '');
-          console.warn('Gemini API returned non-OK:', geminiRes.status, errText);
+        } catch (err) {
+          console.warn('Gemini API error/timeout, rotasi key/fallback:', err);
         }
-      } catch (err) {
-        console.warn('Gemini API error/timeout, jatuh ke fallback lokal:', err);
       }
     }
 
-    // Jalur 3: Fallback ke mesin NLP lokal di client jika belum ada API key / sedang offline
+    // Jalur 3: Fallback ke mesin NLP lokal di client jika semua key limit / belum ada API key / offline
     return NextResponse.json({
       mode: 'local',
-      configured: Boolean(geminiApiKey || n8nWebhookUrl),
+      configured: Boolean(geminiKeys.length > 0 || n8nWebhookUrl),
     });
   } catch (error) {
     console.error('Error in /api/nlp-chat:', error);

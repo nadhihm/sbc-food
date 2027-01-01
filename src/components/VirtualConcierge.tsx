@@ -46,6 +46,7 @@ export default function VirtualConcierge() {
   } = useCart();
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const lastSentAtRef = useRef<number>(0);
 
   useEffect(() => {
     try {
@@ -151,13 +152,18 @@ export default function VirtualConcierge() {
     const trimmed = userText.trim();
     if (!trimmed || isLoading || isBanned) return;
 
+    // Anti-spam klik cepat (minimal jeda 1,2 detik antar pesan)
+    const now = Date.now();
+    if (now - lastSentAtRef.current < 1200) return;
+    lastSentAtRef.current = now;
+
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
       sender: 'user',
       text: trimmed,
     };
 
-    const nextHistory = [...messages, userMsg].slice(-8).map((m) => ({
+    const nextHistory = [...messages, userMsg].slice(-5).map((m) => ({
       sender: m.sender,
       text: m.text,
     }));
