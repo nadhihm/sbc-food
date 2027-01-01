@@ -47,14 +47,14 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
   return (
     <>
       <div
-        className={`bg-white rounded-lg border border-slate-200 overflow-hidden shadow-xs transition-shadow duration-200 flex flex-col justify-between group ${
+        className={`bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs transition-shadow duration-200 flex flex-col justify-between group ${
           !available ? 'opacity-75' : 'hover:shadow-md'
         }`}
       >
         <div>
           <div
             onClick={() => onOpenReviews?.(item)}
-            className="relative w-full h-48 bg-slate-100 overflow-hidden cursor-pointer"
+            className="relative w-full h-44 sm:h-48 bg-slate-100 overflow-hidden cursor-pointer"
           >
             <Image
               src={item.imageUrl}
@@ -74,19 +74,19 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
               </div>
             )}
 
-            <div className="absolute top-2.5 left-2.5 bg-blue-950/90 text-white text-xs font-bold px-2.5 py-1 rounded">
+            <div className="absolute top-2.5 left-2.5 bg-white/95 backdrop-blur-xs text-slate-800 border border-slate-200/80 text-[11px] font-bold px-2.5 py-1 rounded-md shadow-2xs">
               {item.tenantName}
             </div>
 
             <div className="absolute top-2.5 right-2.5 flex flex-col gap-1 items-end">
               {item.isPopular && (
-                <span className="bg-blue-800 text-white text-xs font-extrabold px-2.5 py-0.5 rounded shadow-xs">
-                  FAVORIT
+                <span className="bg-amber-400 text-slate-950 text-[11px] font-extrabold px-2.5 py-0.5 rounded-md shadow-2xs">
+                  Favorit
                 </span>
               )}
               {item.spicyLevel && item.spicyLevel > 0 && (
-                <span className="bg-rose-700 text-white text-xs font-bold px-2 py-0.5 rounded flex items-center gap-1 shadow-xs">
-                  <Flame className="w-3.5 h-3.5 fill-white" />
+                <span className="bg-rose-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs">
+                  <Flame className="w-3 h-3 fill-white" />
                   <span>Lvl {item.spicyLevel}</span>
                 </span>
               )}
@@ -140,12 +140,9 @@ export default function MenuCard({ item, onOpenReviews }: MenuCardProps) {
           </div>
         </div>
 
-        <div className="p-4 pt-0 flex items-center justify-between gap-3 border-t border-slate-100 mt-auto">
+        <div className="p-4 pt-3 flex items-center justify-between gap-3 border-t border-slate-100 mt-auto">
           <div>
-            <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">
-              Harga
-            </span>
-            <span className="text-base sm:text-lg font-black text-blue-950">
+            <span className="text-base sm:text-lg font-extrabold text-slate-900">
               {formatRupiah(item.price)}
             </span>
           </div>

@@ -1,56 +1,44 @@
 'use client';
 
 import React from 'react';
-import { Sparkles, Clock, QrCode, ShieldCheck, GraduationCap } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Store } from 'lucide-react';
+import { useCart } from '@/context/CartContext';
 
 export default function Banner() {
+  const { tenants, isTenantOpen } = useCart();
+  const openCount = tenants.filter((t) => isTenantOpen(t.id)).length;
+
   return (
-    <div className="px-3 sm:px-6 pt-3 sm:pt-4 pb-2">
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="relative overflow-hidden rounded-xl bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 text-white p-4 sm:p-7 shadow-sm border border-blue-800/40"
-      >
-        <div className="relative z-10 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2.5 sm:mb-3">
-            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-md bg-blue-500/20 border border-blue-400/30 backdrop-blur-md text-[11px] sm:text-xs font-bold text-blue-200">
-              <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-300" />
-              <span>SBC UIN Raden Fatah</span>
-            </div>
-
-            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-md bg-white/10 border border-white/20 backdrop-blur-md text-[11px] sm:text-xs font-bold text-white">
-              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-300" />
-              <span>Multi-Tenant Terpadu</span>
-            </div>
-          </div>
-
-          <h2 className="text-xl sm:text-3xl font-black tracking-tight text-white mb-1.5 sm:mb-2 leading-tight">
-            Pesan Sekali, Nikmati Kuliner Berbagai Stan Kampus
-          </h2>
-          <p className="text-xs sm:text-base text-blue-100/90 mb-4 sm:mb-5 leading-relaxed">
-            Kantin 3D, Ayam Geprek Mbak&apos;e, Kedai Mama Focus B, dan Martabak &amp; Takoyaki 73. Bayar praktis terpusat via QRIS atau Kasir Sentral BLU.
+    <div className="px-3 sm:px-6 pt-3 sm:pt-4 pb-1">
+      <div className="rounded-xl bg-white border border-slate-200 px-4 py-3.5 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <p className="text-[11px] sm:text-xs font-semibold text-slate-500 mb-0.5">
+            Sentra Bisnis Center • UIN Raden Fatah Palembang
           </p>
-
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-sm font-semibold text-white/95">
-            <div className="flex items-center gap-1.5 sm:gap-2 bg-white/10 backdrop-blur-xs px-2.5 sm:px-3 py-1.5 rounded-md border border-white/10">
-              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-300 shrink-0" />
-              <span>Pesanan Langsung ke Dapur</span>
-            </div>
-            <div className="flex items-center gap-1.5 sm:gap-2 bg-white/10 backdrop-blur-xs px-2.5 sm:px-3 py-1.5 rounded-md border border-white/10">
-              <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-300 shrink-0" />
-              <span>QRIS BLU Sentral</span>
-            </div>
-            <div className="flex items-center gap-1.5 sm:gap-2 bg-white/10 backdrop-blur-xs px-2.5 sm:px-3 py-1.5 rounded-md border border-white/10">
-              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-300 shrink-0" />
-              <span>Resmi Kampus UIN RF</span>
-            </div>
-          </div>
+          <h2 className="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight leading-snug">
+            Pesan Makanan &amp; Minuman Antar Stan
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Pilih menu dari beberapa stan sekaligus, lalu bayar via QRIS atau di loket kasir.
+          </p>
         </div>
 
-        <div className="absolute -right-8 -bottom-8 w-60 h-60 bg-blue-600/20 rounded-full blur-3xl pointer-events-none" />
-      </motion.div>
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          <Store className="w-4 h-4 text-slate-600 shrink-0" />
+          <div className="text-xs leading-tight">
+            <span className="font-bold text-slate-900 flex items-center gap-1.5">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  openCount > 0 ? 'bg-emerald-500' : 'bg-rose-500'
+                }`}
+              />
+              <span>
+                {openCount}/{tenants.length} Stan Buka
+              </span>
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
