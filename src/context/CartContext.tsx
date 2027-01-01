@@ -566,9 +566,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Fallback
       }
-    } else {
-      const savedTable = localStorage.getItem(STORAGE_KEY_TABLE);
-      if (!savedTable) setShowTableModal(true);
+    } else if (window.location.pathname === '/') {
+      setShowTableModal(true);
     }
 
     const handleStorageChange = (e: StorageEvent) => {
